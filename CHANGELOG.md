@@ -7,6 +7,15 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.247.3] - 2026-11-28
+
+Overview: the heart of the HealthCheck services no longer covers the label of the tile "Availability".
+
+### Fixed
+
+- **Heart on the iPad in landscape:** in the narrow tile "Availability" (text column of about 100 px) the heart at the top right slid behind the title "Availability". It now sits at the top left above the ring, where there is always room; on the phone, where the title stands above the ring, it stays at the top right (the title leaves room for it).
+- **Tests:** `healthheart-e2e` now checks the heart against the label, the ring, the figure and the lines at six tile widths from 260 px (the narrowest the grid allows) to 400 px.
+
 ## [2.247.2] - 2026-11-28
 
 Routines: the preview of a countdown across a time change shows the right time.
@@ -6535,6 +6544,7 @@ First pre-release.
   GitHub Actions for HACS/hassfest validation and tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.247.3]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.247.3
 [2.247.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.247.2
 [2.247.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.247.1
 [2.247.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.247.0

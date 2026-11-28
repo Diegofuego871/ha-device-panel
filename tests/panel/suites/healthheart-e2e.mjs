@@ -41,7 +41,22 @@ for (const lang of ["de", "en"]) {
     // Ein Dienst in Ordnung: grünes Herz in der Ecke der Kachel, Tipp öffnet das Protokoll des Dienstes
     await setSvc([svc("a", "Haus")]);
     check(`[${tag}] Ein Dienst in Ordnung: grünes Herz`, await wait(`const h = r.querySelector("${heart}"); return !!h && h.classList.contains("ok") && !h.classList.contains("bad") && !!h.querySelector("svg") && getComputedStyle(h).animationName === "none"`));
-    check(`[${tag}] Herz sitzt oben rechts in der Kachel "Verfügbarkeit", ohne die Beschriftung zu überdecken`, await ev(`const h = r.querySelector("${heart}").getBoundingClientRect(), t = r.querySelector(".hero .kt.ring").getBoundingClientRect(), kel = r.querySelector(".hero .kt.ring .k"), rg = document.createRange(); rg.selectNodeContents(kel); const k = rg.getBoundingClientRect(); return h.right <= t.right - 4 && t.right - h.right <= 16 && h.top >= t.top + 4 && h.top - t.top <= 16 && (h.left >= k.right + 2 || h.bottom <= k.top + 1 || h.top >= k.bottom - 1)`));
+    // Das Herz darf nie etwas berühren: weder den Text der Kopfzeile (alle Zeilen, nicht der Block bis zum Kachelrand) noch Ring, Zahl oder Zeilen
+    const overlap = `const h = r.querySelector("${heart}").getBoundingClientRect(), tile = r.querySelector(".hero .kt.ring"), t = tile.getBoundingClientRect(), rg = document.createRange(); rg.selectNodeContents(r.querySelector(".hero .kt.ring .k")); const boxes = [...rg.getClientRects()].filter((k) => k.width > 0); for (const sel of [".ringwrap svg", ".pct", ".pavg", ".lines"]) { const el = tile.querySelector(sel); if (el) for (const k of el.getClientRects()) if (k.width > 0) boxes.push(k); } const hit = boxes.some((k) => k.left < h.right + 2 && k.right > h.left - 2 && k.top < h.bottom + 2 && k.bottom > h.top - 2); return { corner: h.top >= t.top + 2 && h.top - t.top <= 20 && ((h.left >= t.left + 4 && h.left - t.left <= 24) || (h.right <= t.right - 4 && t.right - h.right <= 24)), hit, tile: Math.round(t.width) }`;
+    const pos = await ev(overlap);
+    check(`[${tag}] Herz sitzt in der oberen Ecke der Kachel "Verfügbarkeit" (links über dem Ring, auf dem Handy rechts), ohne etwas zu überdecken`, pos.corner && !pos.hit, JSON.stringify(pos));
+    // Über alle Kachelbreiten (iPad quer: Kachel nur 260 px, Handy, Desktop): das Herz bleibt frei (2.245.1)
+    if (!mobile) {
+      for (const w of [260, 270, 280, 300, 340, 400]) {
+        await ev(`r.querySelector(".hero").style.gridTemplateColumns = "${w}px 300px 280px"`);
+        await p.waitForTimeout(150);
+        const q = await ev(overlap);
+        check(`[${tag}] Kachel ${w} px breit: das Herz überdeckt nichts`, q.corner && !q.hit, JSON.stringify(q));
+        if (w === 260) await p.screenshot({ path: `${outDir}/healthheart-narrow-${tag.replace("/", "-")}.png` });
+      }
+      await ev(`r.querySelector(".hero").style.gridTemplateColumns = ""`);
+      await p.waitForTimeout(150);
+    }
     await p.screenshot({ path: `${outDir}/healthheart-ok-${tag.replace("/", "-")}.png` });
     await tap(heart);
     check(`[${tag}] Ein Dienst, alles in Ordnung: das Protokoll von "Haus" öffnet direkt`, await wait(`return r.querySelector("dialog.hl-dlg")?.open && r.querySelector("dialog.hl-dlg .hl-pick")?.textContent.trim() === "Haus"`));

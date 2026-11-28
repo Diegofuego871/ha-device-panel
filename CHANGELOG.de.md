@@ -7,6 +7,15 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.247.3] - 2026-11-28
+
+Übersicht: Das Herz der HealthCheck-Dienste verdeckt die Beschriftung der Kachel "Verfügbarkeit" nicht mehr.
+
+### Behoben
+
+- **Herz auf dem iPad im Querformat:** in der schmalen Kachel "Verfügbarkeit" (Textspalte von etwa 100 px) rutschte das Herz oben rechts hinter den Titel "Verfügbarkeit". Es sitzt jetzt oben links über dem Ring, wo immer Platz ist; auf dem Handy, wo der Titel über dem Ring steht, bleibt es oben rechts (der Titel lässt ihm Platz).
+- **Tests:** `healthheart-e2e` prüft das Herz jetzt gegen die Beschriftung, den Ring, die Zahl und die Zeilen bei sechs Kachelbreiten von 260 px (so schmal lässt das Raster sie höchstens werden) bis 400 px.
+
 ## [2.247.2] - 2026-11-28
 
 Routinen: Die Vorschau eines Countdowns über eine Zeitumstellung zeigt die richtige Zeit.
@@ -6636,6 +6645,7 @@ Erste Vorabversion.
   GitHub Actions für die Prüfungen von HACS und hassfest sowie die Tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.247.3]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.247.3
 [2.247.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.247.2
 [2.247.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.247.1
 [2.247.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.247.0

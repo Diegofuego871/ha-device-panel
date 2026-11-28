@@ -1600,6 +1600,9 @@ button.pill.live.off:hover { background: var(--dp-hover); }
   .kt.ring .pavg { grid-column: 1 / -1; margin: 10px 0 2px; font-size: 12.5px; }
   .kt.ring .lines { grid-column: 1 / -1; margin-top: 2px; }
   .kt.ring .lines div { font-size: 12.5px; }
+  /* Herz auf dem Handy: rechts oben, die Kopfzeile lässt ihm Platz */
+  .kt.ring .hc-heart { left: auto; right: 8px; top: 8px; width: 28px; height: 28px; }
+  .hc-heart ~ .rtxt .k { padding-right: 32px; }
   /* Gerade ausgefallen: kleinere Zahl, die zwei längsten Geräte, kurze Warnzeile */
   .kt.offl .top { margin: 2px 0 8px; gap: 8px; }
   .kt.offl .top .num { font-size: 38px; }
@@ -3037,8 +3040,10 @@ dialog.learn-dlg.lrn-embed { position: relative; inset: auto; margin: 0; width: 
 .hc-sum-st .hc-sdot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--dp-success); transform: translateY(0); align-self: center; }
 .hc-sum-st.bad { color: var(--dp-error); }
 .hc-sum-max { font-size: 12.5px; color: var(--dp-text3); }
-/* Herz in der Ecke der Kachel "Verfügbarkeit" (seit 2.245.0): grün = alle Dienste in Ordnung, rot und pulsierend = mindestens einer mit Fehler */
-.hc-heart { position: absolute; top: 10px; right: 10px; z-index: 2; display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 50%; border: 1px solid var(--dp-success-line, color-mix(in srgb, var(--dp-success) 45%, transparent));
+/* Herz in der Kachel "Verfügbarkeit" (seit 2.245.0): grün = alle Dienste in Ordnung, rot und pulsierend = mindestens einer mit Fehler. Oben links über dem Ring (seit 2.245.1):
+   rechts oben lief es bei schmaler Kachel (iPad quer, Textspalte ~100 px) unter die Beschriftung; links über dem Ring ist immer Platz. Auf dem Handy steht die Kopfzeile
+   über dem Ring, dort sitzt es rechts oben (siehe unten). */
+.hc-heart { position: absolute; top: 12px; left: 18px; z-index: 2; display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 50%; border: 1px solid var(--dp-success-line, color-mix(in srgb, var(--dp-success) 45%, transparent));
   background: var(--dp-success-soft); color: var(--dp-success); cursor: pointer; }
 .hc-heart.bad { border-color: var(--dp-error-line); background: var(--dp-error-soft); color: var(--dp-error); animation: hc-heart-pulse 1.6s ease-in-out infinite; }
 .hc-heart:hover { filter: brightness(1.12); }

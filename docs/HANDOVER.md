@@ -11,6 +11,10 @@ Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 
 - `charge.py` `known_rechargeable`: Lademeldung gilt (global + Gerät/Integration), oder am Gerät ausdrücklich "Ein", oder Live-Aktivität für das Gerät an; `rechargeable()` und `charging_of()` nutzen sie (vorher nur `enabled()` mit globalem Schalter). Test `test_rechargeable_by_device_charge_or_live`.
 
+## Stand (2.247.3, Herz oben links)
+
+- Nutzermeldung (iPad quer): das Herz (2.245.0, absolut oben rechts) lag hinter dem Titel "Verfügbarkeit", weil die Textspalte der Kachel bei 260 px Kachelbreite nur ~100 px misst. Jetzt oben links über dem Ring (`.hc-heart` in `styles.js`), auf dem Handy (≤ 600 px, Titel über dem Ring) oben rechts mit `.hc-heart ~ .rtxt .k { padding-right }`. Ein Ansatz mit dem Herz in der Kopfzeile (Flex, Umbruch) und einer Reserve per `padding-right` reichten nicht (Wort + Herz passen nicht in 100 px). `healthheart-e2e` misst gegen alle Textzeilen (Range), Ring, Zahl, Zeilen bei Kachelbreiten 260–400 (`.hero` Spalten per Stil gesetzt).
+
 ## Stand (2.247.2, Prüfung der Zeitumstellung)
 
 - Nutzerfrage (2026-11-28): Zeitumstellung bei Routinen und Magic Push. Ergebnis: Laufzeitdaten (`due`, `revert_due`, `since`, Erinnerungen) sind absolute Sekunden, die Timer laufen in UTC, Nachholen (`late`) und Zurückschalten nach Dauer sind damit unabhängig von der Umstellung. Wanduhr nur in `occurrence_after`/`_local` (Routinen, seit 2.204.1 mit Zeitstempelvergleich) und `next_send`/`time_met` (Magic Push): nicht existierende Zeit rutscht eine Stunde weiter, die doppelte Stunde läuft nie zweimal. Behoben: `next_runs` (Countdown-Vorschau) addierte zur Wanduhr, jetzt absolut. Tests in `test_routines_dst.py`.
