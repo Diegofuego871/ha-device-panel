@@ -657,7 +657,9 @@ def next_runs(routine: dict[str, Any], now: float, tz: Any, count: int = 3) -> l
     out: list[datetime] = []
     after = dt_util.utc_from_timestamp(now).astimezone(tz)
     if routine["kind"] == "countdown":
-        out.append(after + timedelta(seconds=float(routine["delay_s"])))
+        # Als absoluten Zeitpunkt (Sekunden) addieren: "after + timedelta" rechnet mit der Wanduhr und liegt bei einer Zeitumstellung
+        # innerhalb der Dauer eine Stunde daneben (die Ausführung selbst, first_due, rechnet schon absolut)
+        out.append(dt_util.utc_from_timestamp(now + float(routine["delay_s"])).astimezone(tz))
     elif routine["kind"] == "once":
         at = once_at(routine, tz, after)
         if at is not None:

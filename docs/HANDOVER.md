@@ -11,6 +11,11 @@ Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 
 - `charge.py` `known_rechargeable`: Lademeldung gilt (global + Gerät/Integration), oder am Gerät ausdrücklich "Ein", oder Live-Aktivität für das Gerät an; `rechargeable()` und `charging_of()` nutzen sie (vorher nur `enabled()` mit globalem Schalter). Test `test_rechargeable_by_device_charge_or_live`.
 
+## Stand (2.247.2, Prüfung der Zeitumstellung)
+
+- Nutzerfrage (2026-11-28): Zeitumstellung bei Routinen und Magic Push. Ergebnis: Laufzeitdaten (`due`, `revert_due`, `since`, Erinnerungen) sind absolute Sekunden, die Timer laufen in UTC, Nachholen (`late`) und Zurückschalten nach Dauer sind damit unabhängig von der Umstellung. Wanduhr nur in `occurrence_after`/`_local` (Routinen, seit 2.204.1 mit Zeitstempelvergleich) und `next_send`/`time_met` (Magic Push): nicht existierende Zeit rutscht eine Stunde weiter, die doppelte Stunde läuft nie zweimal. Behoben: `next_runs` (Countdown-Vorschau) addierte zur Wanduhr, jetzt absolut. Tests in `test_routines_dst.py`.
+- Bekannt, bewusst nicht geändert: Magic-Push-Zeitfenster mit Grenze in der doppelten Stunde (Herbst) werden im zweiten Durchgang nach Wanduhr als offen gewertet, die Grenzen-Timer (`_arm_clock`, `next_send`) überspringen aber den zweiten Durchgang; ohne Gerätereignis bleibt der Zustand bis zur nächsten Grenze. Höchstens eine Stunde im Jahr. `in_window` der Routinen ist ebenfalls Wanduhr (Bedingungsfenster).
+
 ## Stand (2.247.1, Unter-Schalter in den Einstellungen)
 
 - Nutzerwunsch (2026-11-24): der zweite Schalter je Reiter als Unter-Schalter. `subRow(key, parent, label, short)` in `_settingsSections` (`device-panel.js`): Klasse `.opt.sub` (eingerückt, Führungslinie, `styles.js`), `.locked` und deaktiviert, solange der Haupt-Schalter (`show_tab_routines`/`show_tab_magic`) aus ist; dessen Änderung zeichnet die Einstellungen neu. Suite `tabsetting-e2e` prüft es.

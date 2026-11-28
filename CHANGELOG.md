@@ -7,6 +7,15 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.247.2] - 2026-11-28
+
+Routines: the preview of a countdown across a time change shows the right time.
+
+### Fixed
+
+- **Countdown preview across summer/winter time:** the preview "next runs" of a countdown added the duration to the wall clock, so it was an hour off when the change fell within the duration (5 hours from 00:00 on the night of the change ended "05:00" instead of "04:00"). The run itself was always right (it counts real seconds); only the preview is corrected.
+- **Review of the time change:** repeated routines and Magic Push (send time, time windows, reminders) were checked around both changes (spring: a time that does not exist moves one hour on; autumn: the repeated hour never runs a message twice; catching up and reverting count in real seconds). New tests: `test_routines_dst.py`.
+
 ## [2.247.1] - 2026-11-24
 
 Settings: the second switch of the tabs "Routines" and "Magic Push" is a sub-switch.
@@ -6526,6 +6535,7 @@ First pre-release.
   GitHub Actions for HACS/hassfest validation and tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.247.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.247.2
 [2.247.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.247.1
 [2.247.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.247.0
 [2.246.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.246.0

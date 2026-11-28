@@ -7,6 +7,15 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.247.2] - 2026-11-28
+
+Routinen: Die Vorschau eines Countdowns über eine Zeitumstellung zeigt die richtige Zeit.
+
+### Behoben
+
+- **Countdown-Vorschau über die Sommer-/Winterzeit:** die Vorschau "nächste Ausführungen" eines Countdowns addierte die Dauer zur Wanduhr und lag daneben, wenn die Umstellung in die Dauer fiel (5 Stunden ab 00:00 in der Nacht der Umstellung endeten "05:00" statt "04:00"). Die Ausführung selbst war immer richtig (sie zählt echte Sekunden); nur die Vorschau ist korrigiert.
+- **Prüfung der Zeitumstellung:** wiederholte Routinen und Magic Push (Sendezeit, Zeitfenster, Erinnerungen) wurden rund um beide Umstellungen geprüft (Frühling: eine Uhrzeit, die es nicht gibt, rutscht eine Stunde weiter; Herbst: die doppelte Stunde führt nie zu einer doppelten Meldung; Nachholen und Zurückschalten zählen in echten Sekunden). Neue Tests: `test_routines_dst.py`.
+
 ## [2.247.1] - 2026-11-24
 
 Einstellungen: Der zweite Schalter der Reiter "Routinen" und "Magic Push" ist ein Unter-Schalter.
@@ -6627,6 +6636,7 @@ Erste Vorabversion.
   GitHub Actions für die Prüfungen von HACS und hassfest sowie die Tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.247.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.247.2
 [2.247.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.247.1
 [2.247.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.247.0
 [2.246.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.246.0
