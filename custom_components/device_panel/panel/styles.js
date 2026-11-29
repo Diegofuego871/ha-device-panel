@@ -3040,6 +3040,59 @@ dialog.learn-dlg.lrn-embed { position: relative; inset: auto; margin: 0; width: 
 .hc-sum-st .hc-sdot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--dp-success); transform: translateY(0); align-self: center; }
 .hc-sum-st.bad { color: var(--dp-error); }
 .hc-sum-max { font-size: 12.5px; color: var(--dp-text3); }
+.wz-rg { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--dp-divider); border-radius: 14px; background: var(--dp-card); }
+.wz-rg .wz-nm { flex: 1; min-width: 0; font-weight: 500; }
+.wz-rg .wz-nm small { display: block; font-weight: 400; color: var(--dp-text2); font-size: 12.5px; }
+@media (max-width: 600px) { .wz-rg { flex-wrap: wrap; } .wz-rg .wz-nm { flex: 1 1 0; min-width: 120px; } .wz-rg .dlg-btn { flex: 1 1 100%; } }
+.rg-ico { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: color-mix(in srgb, #00a7a0 18%, transparent); color: #00a7a0; flex: none; }
+/* Empfängergruppen (seit 2.248.0): ein Fenster für Liste und Formular, Zeilen wie eine Tabelle ab 700 px, auf dem Handy Karten */
+.dlg-avatar.app-groups { background: #00a7a0; }
+.rg-t2 { color: var(--dp-text2); font-size: 12.5px; }
+.rg-code { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; color: var(--dp-text2); overflow-wrap: anywhere; }
+.rg-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; padding: 4px 0 14px; border: 0; border-bottom: 1px solid var(--dp-divider); background: none; }
+.rg-sum-head { flex: 1 1 100%; display: flex; align-items: center; gap: 16px; min-width: 0; }
+.rg-sum-tx { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; margin: 0; }
+.rg-sum-tx b { font-size: 16px; font-weight: 600; }
+.rg-sum-btns { flex: 1 1 100%; display: flex; flex-wrap: nowrap; gap: 8px; }
+.rg-sum-btns .dlg-btn { flex: 1 1 0; min-width: 0; justify-content: center; }
+@media (max-width: 520px) { .rg-sum-btns .dlg-btn { padding: 0 8px; white-space: nowrap; } }
+.rg-filter { margin: 10px 0 12px; }
+.rg-filter .rg-t2 { margin-left: 6px; }
+@media (max-width: 600px) { .rg-filter .sub-tab { padding-left: 8px; padding-right: 8px; font-size: 14px; } }
+.rg-rows { display: grid; }
+.rg-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: start; padding: 12px; margin-bottom: 10px; border: 1px solid var(--dp-divider); border-radius: 14px; background: var(--dp-card); }
+.rg-row.ha { background: var(--dp-subtle); }
+.rg-row.rg-head { display: none; }
+.rg-name { grid-column: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.rg-svc { grid-column: 1; font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; color: var(--dp-text2); overflow-wrap: anywhere; }
+.rg-mem { grid-column: 1; }
+.rg-act { grid-column: 2; grid-row: 1 / span 3; display: flex; align-items: flex-start; }
+.rg-brand { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 99px; background: var(--dp-primary-soft); color: var(--dp-primary); font-size: 11px; }
+.rg-lock { display: inline-flex; color: var(--dp-text3); padding: 4px; }
+.rg-pills { display: flex; flex-wrap: wrap; gap: 5px; }
+.rg-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 99px; background: var(--dp-subtle); border: 1px solid var(--dp-divider); font-size: 12px; color: var(--dp-text); white-space: nowrap; }
+.rg-pill.x { padding-right: 3px; }
+.rg-pill.miss { border-style: dashed; color: var(--dp-text2); }
+.rg-x { display: inline-grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--dp-text2); cursor: pointer; }
+.rg-x:hover { background: var(--dp-divider); color: var(--dp-text); }
+.rg-note { margin: 10px 0; padding: 9px 12px; border-radius: 10px; background: var(--dp-primary-soft); font-size: 12.5px; line-height: 1.45; }
+.rg-chap { margin: 14px 0 6px; font-weight: 600; font-size: 14px; display: flex; gap: 8px; align-items: center; }
+.rg-chap i { width: 4px; height: 18px; background: #00a7a0; border-radius: 2px; display: inline-block; }
+.rg-field { width: 100%; box-sizing: border-box; min-height: 42px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--dp-divider); background: var(--dp-bg, var(--dp-card)); color: var(--dp-text); font: inherit; }
+.rg-field[readonly] { color: var(--dp-text2); background: var(--dp-subtle); }
+.rg-prev { margin-top: 8px; padding: 8px 12px; border-radius: 10px; background: var(--dp-primary-soft); font-size: 12.5px; line-height: 1.45; }
+.rg-sel { position: relative; display: block; }
+.rg-sel select { width: 100%; box-sizing: border-box; min-height: 42px; padding: 0 36px 0 12px; border-radius: 12px; border: 1px solid var(--dp-divider); background: var(--dp-bg, var(--dp-card)); color: var(--dp-text); font: inherit; appearance: none; }
+.rg-sel .ic { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--dp-text2); }
+.rg-chosen { margin-top: 10px; }
+.rg-hint { margin: 8px 0 0; font-size: 12.5px; color: var(--dp-text2); line-height: 1.45; }
+@media (min-width: 700px) {
+  .rg-row { grid-template-columns: minmax(120px, 1.1fr) minmax(130px, 1fr) minmax(0, 2fr) 84px; align-items: center; padding: 10px 12px; margin-bottom: 0; border-radius: 0; border-width: 0 0 1px; background: transparent; }
+  .rg-row.ha { background: color-mix(in srgb, var(--dp-subtle) 60%, transparent); }
+  .rg-row.rg-head { display: grid; padding-top: 6px; padding-bottom: 6px; font-size: 11.5px; letter-spacing: .04em; text-transform: uppercase; color: var(--dp-text2); font-weight: 500; }
+  .rg-name, .rg-svc, .rg-mem, .rg-act { grid-column: auto; grid-row: auto; }
+  .rg-act { justify-content: flex-end; align-items: center; }
+}
 /* Herz in der Kachel "Verfügbarkeit" (seit 2.245.0): grün = alle Dienste in Ordnung, rot und pulsierend = mindestens einer mit Fehler. Oben links über dem Ring (seit 2.245.1):
    rechts oben lief es bei schmaler Kachel (iPad quer, Textspalte ~100 px) unter die Beschriftung; links über dem Ring ist immer Platz. Auf dem Handy steht die Kopfzeile
    über dem Ring, dort sitzt es rechts oben (siehe unten). */
@@ -3059,17 +3112,17 @@ dialog.learn-dlg.lrn-embed { position: relative; inset: auto; margin: 0; width: 
 .hc-t2 { color: var(--dp-text2); font-size: 13px; }
 .hc-err { display: block; margin-top: 4px; font-size: 13px; }
 .hc-mono, .hc-addr { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-dialog.hc-dlg, dialog.hc-form-dlg, dialog.hl-dlg { padding: 0; border: none; border-radius: 22px; background: var(--dp-card); color: var(--dp-text); box-shadow: var(--dp-shadow); overflow: hidden; overscroll-behavior: contain; }
-dialog.hc-dlg, dialog.hl-dlg { width: min(880px, calc(100vw - 48px)); height: min(1100px, calc(100% - 48px)); max-height: none; }
-dialog.hc-form-dlg { width: min(600px, calc(100vw - 48px)); height: min(860px, calc(100% - 48px)); max-height: none; }
-dialog.hc-dlg[open], dialog.hc-form-dlg[open], dialog.hl-dlg[open] { display: flex; flex-direction: column; }
-dialog.hc-dlg::backdrop, dialog.hc-form-dlg::backdrop, dialog.hl-dlg::backdrop { background: rgba(0,0,0,0.5); }
-.hc-dlg .dlg-head, .hc-form-dlg .dlg-head, .hl-dlg .dlg-head { flex: none; position: static; }
+dialog.hc-dlg, dialog.hc-form-dlg, dialog.hl-dlg ,dialog.rg-dlg, dialog.rg-form-dlg{ padding: 0; border: none; border-radius: 22px; background: var(--dp-card); color: var(--dp-text); box-shadow: var(--dp-shadow); overflow: hidden; overscroll-behavior: contain; }
+dialog.hc-dlg, dialog.hl-dlg ,dialog.rg-dlg{ width: min(880px, calc(100vw - 48px)); height: min(1100px, calc(100% - 48px)); max-height: none; }
+dialog.hc-form-dlg ,dialog.rg-form-dlg { width: min(600px, calc(100vw - 48px)); height: min(860px, calc(100% - 48px)); max-height: none; }
+dialog.hc-dlg[open], dialog.hc-form-dlg[open], dialog.hl-dlg[open] ,dialog.rg-dlg[open], dialog.rg-form-dlg[open]{ display: flex; flex-direction: column; }
+dialog.hc-dlg::backdrop, dialog.hc-form-dlg::backdrop, dialog.hl-dlg::backdrop ,dialog.rg-dlg::backdrop, dialog.rg-form-dlg::backdrop{ background: rgba(0,0,0,0.5); }
+.hc-dlg .dlg-head, .hc-form-dlg .dlg-head, .hl-dlg .dlg-head ,.rg-dlg .dlg-head, .rg-form-dlg .dlg-head{ flex: none; position: static; }
 /* Die zwei Knöpfe am Fuss (Schliessen / Dienst hinzufügen, Abbrechen / Speichern) sind gleich breit */
-.hc-dlg .dlg-actions .dlg-btn, .hc-form-dlg .dlg-actions .dlg-btn { flex: 1 1 0; min-width: 0; }
-.hc-dlg .dlg-title, .hc-form-dlg .dlg-title { align-self: center; }
-.hc-dlg .dlg-title h2, .hc-form-dlg .dlg-title h2 { margin: 0; }
-.hc-dlg .dlg-body, .hc-form-dlg .dlg-body, .hl-dlg .dlg-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 0 22px 24px; }
+.hc-dlg .dlg-actions .dlg-btn, .hc-form-dlg .dlg-actions .dlg-btn ,.rg-dlg .dlg-actions .dlg-btn, .rg-form-dlg .dlg-actions .dlg-btn { flex: 1 1 0; min-width: 0; }
+.hc-dlg .dlg-title, .hc-form-dlg .dlg-title ,.rg-dlg .dlg-title, .rg-form-dlg .dlg-title { align-self: center; }
+.hc-dlg .dlg-title h2, .hc-form-dlg .dlg-title h2 ,.rg-dlg .dlg-title h2, .rg-form-dlg .dlg-title h2 { margin: 0; }
+.hc-dlg .dlg-body, .hc-form-dlg .dlg-body, .hl-dlg .dlg-body ,.rg-dlg .dlg-body, .rg-form-dlg .dlg-body{ flex: 1 1 auto; min-height: 0; overflow: auto; padding: 0 22px 24px; }
 .hc-form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 .hc-tools[hidden] { display: none; }
 .hc-listhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin: 10px 2px 8px; }
@@ -3137,8 +3190,8 @@ dialog.hc-dlg::backdrop, dialog.hc-form-dlg::backdrop, dialog.hl-dlg::backdrop {
 .hc-int .hc-in { width: auto; flex: 1 1 auto; }
 .hc-presets { margin: 4px 0 6px; }
 @media (max-width: 700px) {
-  dialog.hc-dlg, dialog.hc-form-dlg, dialog.hl-dlg { width: 100%; max-width: 100%; height: 100%; max-height: 100%; margin: 0; border-radius: 0; }
-  .hc-dlg .dlg-body, .hc-form-dlg .dlg-body, .hl-dlg .dlg-body { padding: 0 16px 20px; }
+  dialog.hc-dlg, dialog.hc-form-dlg, dialog.hl-dlg ,  dialog.rg-dlg, dialog.rg-form-dlg{ width: 100%; max-width: 100%; height: 100%; max-height: 100%; margin: 0; border-radius: 0; }
+  .hc-dlg .dlg-body, .hc-form-dlg .dlg-body, .hl-dlg .dlg-body ,  .rg-dlg .dlg-body, .rg-form-dlg .dlg-body{ padding: 0 16px 20px; }
   .hc-btns { flex: 1 1 100%; justify-content: flex-end; margin-left: 0; }
 }
 /* Protokoll der HealthCheck-Dienste (seit 2.236.0, healthlog.js): Kopf mit Auswahl, Reiter, Zeitraum, Kennzahlen, Grafiken (SVG, Farben über Klassen), Liste */

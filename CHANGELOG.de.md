@@ -7,6 +7,20 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.248.0] - 2026-11-29
+
+Empfängergruppen: mehrere Empfänger unter einem Namen, als eigener notify-Dienst.
+
+### Hinzugefügt
+
+- **Empfängergruppen (Administratoren):** eine Gruppe fasst mehrere Push-Ziele (zum Beispiel alle Handys der Familie) unter einem Namen zusammen und wird in Home Assistant als Dienst `notify.<name>` angemeldet; du wählst sie als Ziel der Meldungen, in Magic Push und in Routinen, und Automationen können sie aufrufen. Die Gruppe aus "Einstellungen › Helfer › Gruppe" kann das nicht: sie besteht aus notify-Entitäten, und die Companion-App hat nur den alten Dienst `notify.mobile_app_*`.
+- **Kapitel ganz oben in "Allgemein" von "Überwachung und Meldungen":** kurze Erklärung, die Zahl der Gruppen und zwei Knöpfe, "Gruppe anlegen" und "Alle Gruppen". Das Fenster "Empfängergruppen" hat eine Suche, einen Filter "Alle / Eigene / Home Assistant" und eine Zeile je Gruppe (Tabelle am Desktop, Karten auf dem Handy) mit Dienstname und Mitgliedern; das Formular hat einen Namen (mit Vorschau des Dienstnamens) und die Mitglieder.
+- **Gruppen von Home Assistant, nur lesbar:** Gruppen, die Home Assistant selbst mitbringt (`notify: - platform: group` in der Konfiguration), stehen im selben Fenster mit der Marke "Home Assistant" und einem Schloss, ohne Knöpfe. Woher sie stammen (Datei, Paket, Include), ist nicht zu sehen, darum heisst die Marke nicht "YAML". Gruppen der Helfer (Entitäten) bleiben weg.
+- **Einrichtungsassistent, Schritt "Meldungen":** ganz oben eine Zeile, die dasselbe Fenster öffnet (nichts wird doppelt gepflegt); eine neue Gruppe steht sofort in der Auswahl des Ziels.
+- **Sicherheitsregeln** (mit der Schwester-Integration Alarmageddon abgestimmt): jedes Mitglied wird einzeln aufgerufen, mit eigenem Zeitlimit, ein fehlendes, scheiterndes oder hängendes Mitglied hält die übrigen also nie auf (das Log nennt nur die Gruppe, den Dienst und die Art der Ausnahme, nie den Inhalt); `message`, `title` und `data` gehen unverändert weiter; keine Schleifen (eine Gruppe in einer Gruppe wird beim Speichern abgelehnt, ein Aufruf, der über einen fremden Dienst zurückkommt, wird übersprungen); ein Name, den es schon als Dienst gibt (auch `notify`, `send_message`, `persistent_notification`), wird abgelehnt und ein fremder Dienst nie überschrieben; der Name ist nach dem Anlegen fest, die Mitglieder lassen sich jederzeit ändern, und ein Mitglied, das gerade fehlt (Handy aus), bleibt in der Gruppe; höchstens 20 Gruppen, 20 Mitglieder, 40 Zeichen.
+- **Sicherung und Wiederherstellung:** die Gruppen gehören zur Sicherung (Teil "Meldungen und Überwachung"); beschädigte Einträge und Namen, die ein fremder Dienst belegt, werden übersprungen, eine ältere Sicherung ohne Gruppen lässt die vorhandenen stehen.
+- **Tests:** die Python-Tests (`test_recipient_groups.py`: Weiterleiten, kaputte Mitglieder, Kollisionen, Schleifen, Neuladen, Sicherung, Gruppen von Home Assistant) und die Suite `recipients-e2e` (Kapitel, Fenster, Formular, Fehler, Bearbeiten, Entfernen, Assistent; Desktop und Handy, Deutsch und Englisch). Mockups: `docs/mockups/recipient-groups-v1`.
+
 ## [2.247.3] - 2026-11-28
 
 Übersicht: Das Herz der HealthCheck-Dienste verdeckt die Beschriftung der Kachel "Verfügbarkeit" nicht mehr.
@@ -6645,6 +6659,7 @@ Erste Vorabversion.
   GitHub Actions für die Prüfungen von HACS und hassfest sowie die Tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.248.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.248.0
 [2.247.3]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.247.3
 [2.247.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.247.2
 [2.247.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.247.1

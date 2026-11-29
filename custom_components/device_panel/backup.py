@@ -22,6 +22,7 @@ from homeassistant.helpers import entity_registry as er
 
 from . import options_api
 from .healthcheck import valid_items as valid_healthcheck_items
+from .recipient_groups import MAX_GROUPS, RESERVED, service_name, valid_groups
 from .const import (
     BATTERY_OFF,
     LABEL_PREFIX,
@@ -44,6 +45,7 @@ from .const import (
     DATA_CHARGE,
     DATA_MAGIC,
     DATA_HEALTHCHECK,
+    DATA_RECIPIENT_GROUPS,
     DATA_ROUTINES,
     MAX_HEALTHCHECKS,
     DEVICE_TYPES,
@@ -206,6 +208,9 @@ async def async_export(hass: HomeAssistant, sections: list[str]) -> dict[str, An
             # HealthCheck-Dienste (seit 2.236.0): mit der URL (ein Geheimnis des Dienstes; Entscheid des Nutzers, wie bei Alarmageddon), ohne Zustand und Protokoll
             healthcheck = hass.data.get(DATA_HEALTHCHECK)
             body["healthchecks"] = [dict(i) for i in healthcheck.items()] if healthcheck is not None else []
+            # Empfängergruppen (seit 2.248.0): eigene Daten des Nutzers (Name, Mitglieder); die Gruppen von Home Assistant gehören nicht dazu
+            groups = hass.data.get(DATA_RECIPIENT_GROUPS)
+            body["recipient_groups"] = groups.items() if groups is not None else []
         if section == "devices":
             await async_load_type_overrides(hass)
             registry = dr.async_get(hass)
@@ -693,6 +698,47 @@ async def _healthchecks_part(hass: HomeAssistant, items: Any, dry_run: bool, rep
         await healthcheck.async_set_items(list(result.values()))
 
 
+async def _recipient_groups_part(hass: HomeAssistant, items: Any, dry_run: bool, replace: bool, rep: dict[str, Any]) -> None:
+    """
+    Empfängergruppen (seit 2.248.0): jede Gruppe wird wie im Panel geprüft, eine beschädigte fällt einzeln weg; ein älteres Backup ohne Gruppen lässt die
+    vorhandenen stehen. Ohne `replace` bleiben bestehende Gruppen mit anderer Kennung stehen (höchstens MAX_GROUPS), mit `replace` gilt die Liste der Datei.
+    Ein Dienstname, den ein fremder Dienst schon belegt, wird übersprungen (nie einen fremden Dienst überschreiben).
+    """
+    groups = hass.data.get(DATA_RECIPIENT_GROUPS)
+    if groups is None or not isinstance(items, list):
+        return
+    current = {g["id"]: g for g in groups.items()}
+    clean = {g["id"]: g for g in valid_groups(items)}
+    for raw in items:
+        gid = raw.get("id") if isinstance(raw, dict) else None
+        if gid not in clean:
+            rep["skipped"].append({"what": str(raw.get("name") or gid or "?") if isinstance(raw, dict) else "?", "reason": "invalid"})
+    result = dict(current) if not replace else {}
+    own_services = {service_name(g["name"]) for g in current.values()}
+    for gid, item in clean.items():
+        if gid in result and result[gid] == item:
+            _same(rep, item["name"])
+            continue
+        service = service_name(item["name"])
+        taken = service in RESERVED or (gid not in current and service not in own_services and hass.services.has_service("notify", service))
+        taken = taken or any(service_name(o["name"]) == service for k, o in result.items() if k != gid)
+        if taken:
+            rep["skipped"].append({"what": item["name"], "reason": "name_taken"})
+            continue
+        if gid not in result and len(result) >= MAX_GROUPS:
+            rep["skipped"].append({"what": item["name"], "reason": "too_many"})
+            continue
+        rep["changed"] += 1
+        _example(rep, item["name"], "–" if gid not in result else "geändert", "neu" if gid not in result else "angepasst", detail=f"{len(item['members'])} Mitglieder")
+        result[gid] = item
+    if replace:
+        for gid in [g for g in current if g not in clean]:
+            rep["changed"] += 1
+            _example(rep, current[gid]["name"], "vorhanden", "entfällt")
+    if not dry_run and result != current:
+        await groups.async_set_items(list(result.values()))
+
+
 async def async_import(hass: HomeAssistant, data: Any, sections: list[str] | None, *, dry_run: bool, replace: bool = False) -> dict[str, Any]:
     """Wiederherstellen (oder nur die Vorschau). Bericht je Bereich und Summen."""
     file_sections = check_file(data)
@@ -707,6 +753,7 @@ async def async_import(hass: HomeAssistant, data: Any, sections: list[str] | Non
         if section == "monitor":
             await _panel_part(hass, body.get("options"), dry_run, rep)
             await _healthchecks_part(hass, body.get("healthchecks"), dry_run, replace, rep)
+            await _recipient_groups_part(hass, body.get("recipient_groups"), dry_run, replace, rep)
         if section == "devices":
             await _devices_part(hass, body, dry_run, replace, rep)
         elif section in ("routines", "magic"):

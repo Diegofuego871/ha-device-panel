@@ -994,7 +994,7 @@
         const values = JSON.parse(JSON.stringify(window.__opts));
         // Wie options_api.values_from (seit 0.34.0): "Erst melden nach" nie kürzer als "Ausgefallen nach".
         values.notify_delay = Math.max(Number.isInteger(values.notify_delay) && values.notify_delay >= 1 ? values.notify_delay : 2, values.offline_after);
-        return { values, panel: { ...window.__panelSettings }, catalog: catalog(), limits: LIMITS, notify_targets: NOTIFY_TARGETS, overrides: overrides(), ai_prompt_default: AI_PROMPT_DEFAULT, emoji_defaults: EMOJI_DEFAULTS, emoji_max: 3 };
+        return { values, panel: { ...window.__panelSettings }, catalog: catalog(), limits: LIMITS, notify_targets: [...NOTIFY_TARGETS, ...((window.__rg?.own) || []).map((g) => ({ value: g.service, kind: "service" }))], overrides: overrides(), ai_prompt_default: AI_PROMPT_DEFAULT, emoji_defaults: EMOJI_DEFAULTS, emoji_max: 3 };
       }
       if (msg.type === "brands/access_token") {
         // Wie HA ab 2026.3; ältere HA kennen den Befehl nicht (?nobrands=1).
@@ -2274,6 +2274,48 @@
         }
         return out;
       };
+      }
+      // Empfängergruppen (2.248.0): window.__rg = { own: [{ id, name, service, members, registered }], ha: [{ name, service, members }], candidates: [Dienste] }; window.__rgCalls = [Befehle]
+      if (String(msg.type).startsWith("device_panel/recipient_group")) {
+        const rg = (window.__rg ||= { own: [], ha: [], candidates: ["notify.mobile_app_handy_anna", "notify.mobile_app_handy_ben", "notify.mobile_app_ipad_kueche", "notify.fernseher"] });
+        (window.__rgCalls ||= []).push(JSON.parse(JSON.stringify(msg)));
+        const info = () => JSON.parse(JSON.stringify({ own: rg.own, ha: rg.ha, candidates: rg.candidates.filter((c) => !rg.own.some((g) => g.service === c)), max: 20, max_members: 20, name_max: 40 }));
+        const err = (code) => Object.assign(new Error(code), { code });
+        const slug = (n) => (/[a-z0-9]/i.test(n) ? n.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") : "");
+        const check = (members, existing = []) => {
+          for (const m of members) {
+            if (rg.own.some((g) => g.service === m) || rg.ha.some((g) => g.service === m)) throw err("group_member");
+            if (!existing.includes(m) && !rg.candidates.includes(m)) throw err("unknown_member");
+          }
+          return [...new Set(members)];
+        };
+        const act = msg.type.slice("device_panel/recipient_group".length);
+        if (msg.type === "device_panel/recipient_groups") {
+          if (window.__rgError) throw err("home_assistant_error");
+          return info();
+        }
+        if (act === "_add") {
+          const name = String(msg.name || "").trim().replace(/\s+/g, " ");
+          if (!slug(name) || name.length > 40) throw err("name_required");
+          const service = `notify.${slug(name)}`;
+          if (rg.own.some((g) => g.service === service) || ["notify.notify", "notify.send_message", "notify.persistent_notification"].includes(service) || rg.candidates.includes(service) || rg.ha.some((g) => g.service === service)) throw err("name_taken");
+          if (rg.own.length >= 20) throw err("too_many");
+          const id = Math.random().toString(16).slice(2, 18).padEnd(16, "0");
+          rg.own.push({ id, name, service, members: check(msg.members), registered: true });
+          return { id, ...info() };
+        }
+        if (act === "_update") {
+          const g = rg.own.find((x) => x.id === msg.group_id);
+          if (!g) throw err("not_found");
+          g.members = check(msg.members, g.members);
+          return info();
+        }
+        if (act === "_remove") {
+          const i = rg.own.findIndex((x) => x.id === msg.group_id);
+          if (i < 0) throw err("not_found");
+          rg.own.splice(i, 1);
+          return info();
+        }
       }
       // HealthCheck-Dienste (2.236.0): window.__hc = Liste der Dienste { id, name, url, interval, cases: [{ kind, suffix }], status, log }; window.__hcPing = [Aufrufe]
       if (String(msg.type).startsWith("device_panel/healthcheck_")) {

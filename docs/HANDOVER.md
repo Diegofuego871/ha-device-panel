@@ -11,6 +11,13 @@ Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 
 - `charge.py` `known_rechargeable`: Lademeldung gilt (global + Gerät/Integration), oder am Gerät ausdrücklich "Ein", oder Live-Aktivität für das Gerät an; `rechargeable()` und `charging_of()` nutzen sie (vorher nur `enabled()` mit globalem Schalter). Test `test_rechargeable_by_device_charge_or_live`.
 
+## Stand (2.248.0, Empfängergruppen)
+
+- Nutzerwunsch (2026-11-29): wie Alarmageddon (1.100.0) eigene Benachrichtigungsgruppen. Entscheide des Nutzers: Kapitel ganz oben im Reiter "Allgemein" von "Überwachung und Meldungen" (nicht eigener Abschnitt), Bearbeiten in einem Schritt, im Assistenten (Schritt "Meldungen", ganz oben) dasselbe Fenster. Name "Empfängergruppen" (von Alarmageddon übernommen). Mockups: `docs/mockups/recipient-groups-v1`.
+- Backend: `recipient_groups.py` (Gruppen als Dienst `notify.<name>`, Sicherheitsregeln siehe Kopf der Datei; `RecipientGroups`, `valid_groups`, `ha_groups`), `recipient_groups_ws.py` (`recipient_groups`, `_add`, `_update`, `_remove`; feste Fehlercodes `name_required`, `name_taken`, `too_many`, `invalid_member`, `group_member`, `unknown_member`, `not_found`), Ablage `device_panel.recipient_groups`, Sicherung im Bereich "monitor" (`recipient_groups`, `_recipient_groups_part`). Start in `async_setup_entry`, Abmelden beim Entladen (nur eigene Dienste).
+- Panel: `recipients.js` (`RecipientGroupsUi`: Kapitel `chapterHtml`, Liste, Formular), eingebunden in `device-panel.js` (`_rg`, Dialoge `rg-dlg`, `rg-form-dlg`, Kapitel vor "Ziel der Meldungen", `data-set="rg-add|rg-open"`), `wizard.js` (Zeile `.wz-rg`, `refreshTargets()`), Strings `rg*`, `wzGroups*`, Stile `.rg-*`. Simulator: `window.__rg`, `__rgCalls`; Suite `recipients-e2e.mjs`, Python `tests/test_recipient_groups.py`.
+- Offen: Der Code der Schwester-Integration lag beim Bau noch nicht in main (nur die Mockups); der Serverteil ist nach deren Nachricht gebaut. Gleiche Gruppennamen in beiden Integrationen: die erste gewinnt (`name_taken`). Änderungen später in beiden Repos nachführen.
+
 ## Stand (2.247.3, Herz oben links)
 
 - Nutzermeldung (iPad quer): das Herz (2.245.0, absolut oben rechts) lag hinter dem Titel "Verfügbarkeit", weil die Textspalte der Kachel bei 260 px Kachelbreite nur ~100 px misst. Jetzt oben links über dem Ring (`.hc-heart` in `styles.js`), auf dem Handy (≤ 600 px, Titel über dem Ring) oben rechts mit `.hc-heart ~ .rtxt .k { padding-right }`. Ein Ansatz mit dem Herz in der Kopfzeile (Flex, Umbruch) und einer Reserve per `padding-right` reichten nicht (Wort + Herz passen nicht in 100 px). `healthheart-e2e` misst gegen alle Textzeilen (Range), Ring, Zahl, Zeilen bei Kachelbreiten 260–400 (`.hero` Spalten per Stil gesetzt).

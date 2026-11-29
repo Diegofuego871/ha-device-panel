@@ -13,7 +13,7 @@ PANEL_HTML_FILE = "panel.html"
 STATIC_URL_PATH = f"/{DOMAIN}"
 PANEL_STATIC_URL_PATH = f"{STATIC_URL_PATH}/panel"
 # Cache-Buster: bei jeder Änderung unter panel/ von Hand erhöhen.
-PANEL_VERSION = "563"
+PANEL_VERSION = "564"
 PANEL_PAGE_URL = f"{PANEL_STATIC_URL_PATH}/{PANEL_HTML_FILE}?v={PANEL_VERSION}"
 # Dashboard-Karten (seit 2.216.0): ES-Modul im Ordner des Panels; ?v= ist der Cache-Buster
 CARD_URL = f"{PANEL_STATIC_URL_PATH}/card.js?v={PANEL_VERSION}"
@@ -619,6 +619,8 @@ HEALTHCHECK_TICK = 10
 HEALTHCHECK_START_DELAY = 30
 HEALTHCHECK_STORE_KEY = f"{DOMAIN}.healthcheck"
 DATA_HEALTHCHECK = f"{DOMAIN}_healthcheck"
+# Empfängergruppen (seit 2.248.0): eigene Gruppen als notify-Dienst
+DATA_RECIPIENT_GROUPS = f"{DOMAIN}_recipient_groups"
 # Protokoll je Dienst (healthcheck_log.py): einzelne Aufrufe HEALTHLOG_CALL_HOURS Stunden, Stundenwerte HEALTHLOG_HOUR_DAYS Tage, Tageswerte
 # HEALTHLOG_DAY_DAYS Tage, Ereignisse HEALTHLOG_EVENT_DAYS Tage und höchstens HEALTHLOG_EVENT_MAX je Dienst. Geschrieben gesammelt, nie bei jedem Aufruf.
 HEALTHLOG_STORE_KEY = f"{DOMAIN}.healthcheck_log"

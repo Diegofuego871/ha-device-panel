@@ -139,6 +139,7 @@ export const MDI = {
 // Beginnt ein Eintrag mit "<", ist er fertiges SVG-Innenleben (siehe mdiPath), sonst ein einzelner Pfad.
 MDI.viewSettings = `<defs><mask id="dp-vs-mask"><rect width="24" height="24" fill="#fff"/><circle cx="17.7" cy="17.5" r="6.4" fill="#000"/></mask></defs><g mask="url(#dp-vs-mask)"><path fill="currentColor" transform="translate(-0.5 -1.6) scale(.92)" d="${MDI.eye}"/></g><path fill="currentColor" transform="translate(11.5 11.3) scale(.52)" d="${MDI.gear}"/>`;
 // Herz mit Pulslinie (seit 2.236.0) für die HealthCheck-Dienste: Strichzeichnung, damit das Symbol auch klein lesbar bleibt
+MDI.accountMultiple = "M16 17V19H2V17S2 13 9 13 16 17 16 17M12.5 7.5A3.5 3.5 0 1 0 9 11A3.5 3.5 0 0 0 12.5 7.5M15.94 13A5.32 5.32 0 0 1 18 17V19H22V17S22 13.37 15.94 13M15 4A3.39 3.39 0 0 0 13.07 4.59A5 5 0 0 1 13.07 10.41A3.39 3.39 0 0 0 15 11A3.5 3.5 0 0 0 15 4Z";
 MDI.heartPulse = `<g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20.3C5.4 15.2 3 11.8 3 8.6A4.6 4.6 0 0 1 12 6.7 4.6 4.6 0 0 1 21 8.6c0 3.2-2.4 6.6-9 11.7Z"/><path d="M6.4 12.3h2.9l1.5-2.9 2.3 5 1.6-2.1h2.9"/></g>`;
 export const mdiPath = (d, size) =>
   `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">${d.startsWith("<") ? d : `<path fill="currentColor" d="${d}"/>`}</svg>`;

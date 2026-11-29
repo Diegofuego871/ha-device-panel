@@ -7,6 +7,20 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.248.0] - 2026-11-29
+
+Recipient groups: several recipients under one name, as an own notify service.
+
+### Added
+
+- **Recipient groups (administrators):** a group joins several push targets (for example all phones of the family) under one name and is registered in Home Assistant as the service `notify.<name>`; you choose it as the target of the notifications, in Magic Push and in routines, and automations can call it. The group of "Settings › Helpers › Group" cannot do that: it consists of notify entities, and the Companion app only has the old service `notify.mobile_app_*`.
+- **Chapter at the top of "General" in "Monitoring and notifications":** short explanation, the number of groups and two buttons, "Add group" and "All groups". The window "Recipient groups" has a search, a filter "All / Own / Home Assistant" and one row per group (table on the desktop, cards on the phone) with the service name and the members; the form has a name (with a preview of the service name) and the members.
+- **Groups of Home Assistant, read-only:** groups that Home Assistant brings itself (`notify: - platform: group` in its configuration) are listed in the same window with the mark "Home Assistant" and a lock, without buttons. Where they come from (file, package, include) is not visible, so the mark does not say "YAML". Groups of the helpers (entities) are left out.
+- **Setup assistant, step "Notifications":** a row at the very top opens the same window (nothing is kept twice); a new group appears in the choice of the target at once.
+- **Safety rules** (agreed with the sister integration Alarmageddon): every member is called on its own with its own time limit, so a missing, failing or hanging member never holds the others up (the log names only the group, the service and the type of the exception, never the content); `message`, `title` and `data` go on unchanged; no loops (a group in a group is refused when saving, and a call that comes back through a foreign service is skipped); a name that already exists as a service (also `notify`, `send_message`, `persistent_notification`) is refused and a foreign service is never overwritten; the name is fixed after creating, the members can be changed at any time, and a member that is missing right now (phone off) stays in the group; at most 20 groups, 20 members, 40 characters.
+- **Backup and restore:** the groups are part of the backup (part "Monitoring and notifications"); damaged entries and names taken by a foreign service are skipped, an older backup without groups leaves the existing ones.
+- **Tests:** the Python tests (`test_recipient_groups.py`: forwarding, broken members, collisions, loops, reload, backup, Home Assistant groups) and the suite `recipients-e2e` (chapter, window, form, errors, edit, remove, assistant; desktop and phone, German and English). Mockups: `docs/mockups/recipient-groups-v1`.
+
 ## [2.247.3] - 2026-11-28
 
 Overview: the heart of the HealthCheck services no longer covers the label of the tile "Availability".
@@ -6544,6 +6558,7 @@ First pre-release.
   GitHub Actions for HACS/hassfest validation and tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.248.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.248.0
 [2.247.3]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.247.3
 [2.247.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.247.2
 [2.247.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.247.1

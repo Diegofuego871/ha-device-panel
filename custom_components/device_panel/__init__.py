@@ -54,6 +54,9 @@ from .system_stats import COMMANDS as SYSTEM_COMMANDS
 from .backup_alert import BackupAlert
 from .healthcheck import async_get_healthcheck, async_stop_healthcheck
 from .healthcheck_ws import COMMANDS as HEALTHCHECK_COMMANDS
+from .recipient_groups import async_get_groups, async_stop_groups
+from .recipient_groups import STORE_KEY as RECIPIENT_GROUPS_STORE_KEY
+from .recipient_groups_ws import COMMANDS as RECIPIENT_GROUP_COMMANDS
 from .status import StatusWatch
 from .ai_assessment import ASK_ANSWER_MAX, ASK_MAX, ASK_QUESTION_MAX, AiError, async_ask, async_assess, async_clear, async_last, async_preview
 from .ai_prompt import DEFAULT_PROMPT
@@ -265,6 +268,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         (await async_get_healthcheck(hass)).async_start()
     except Exception:  # noqa: BLE001 - Zusatz: das Panel läuft auch ohne die Lebenszeichen
         _LOGGER.exception("Starting the health check services failed; the panel runs without them")
+    # Empfängergruppen (seit 2.248.0): eigene Dienste notify.<name>; ein Fehler hier darf das Panel nicht verhindern
+    try:
+        await (await async_get_groups(hass)).async_start()
+    except Exception:  # noqa: BLE001 - Zusatz: das Panel läuft auch ohne die Gruppen
+        _LOGGER.exception("Starting the recipient groups failed; the panel runs without them")
     # Eigene Entitäten (seit 2.122.0): ein Fehler hier darf das Panel nicht verhindern, die Entitäten bleiben dann nur nicht verfügbar
     if DATA_SUMMARY not in hass.data:
         summary_coordinator = SummaryCoordinator(hass, entry)
@@ -350,6 +358,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if (magic_push := hass.data.pop(DATA_MAGIC, None)) is not None:
         await magic_push.async_stop()
     await async_stop_healthcheck(hass)
+    await async_stop_groups(hass)
     if (backup_alert := hass.data.pop(DATA_BACKUP_ALERT, None)) is not None:
         await backup_alert.async_stop()
     if (status_watch := hass.data.pop(DATA_STATUS, None)) is not None:
@@ -380,7 +389,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
         protocol_log = Protocol(hass)
         await protocol_log.async_load()
     await protocol_log.async_remove_all()
-    for key in (AVAILABILITY_STORE_KEY, DEVICES_STORE_KEY, NOTIFY_STORE_KEY, BATTERY_STORE_KEY, NEW_STORE_KEY, UPDATES_STORE_KEY, CHARGE_STORE_KEY, SIGNAL_STORE_KEY, MAGIC_STORE_KEY, ROUTINES_STORE_KEY, AI_MEMORY_STORE_KEY, SUMMARY_STORE_KEY, PUSH_STORE_KEY, update_check.PANEL_STORE_KEY):
+    for key in (AVAILABILITY_STORE_KEY, DEVICES_STORE_KEY, NOTIFY_STORE_KEY, BATTERY_STORE_KEY, NEW_STORE_KEY, UPDATES_STORE_KEY, CHARGE_STORE_KEY, SIGNAL_STORE_KEY, MAGIC_STORE_KEY, RECIPIENT_GROUPS_STORE_KEY, ROUTINES_STORE_KEY, AI_MEMORY_STORE_KEY, SUMMARY_STORE_KEY, PUSH_STORE_KEY, update_check.PANEL_STORE_KEY):
         await Store(hass, STORAGE_VERSION, key).async_remove()
     # Heruntergeladene Icons der Meldungen; der statische Pfad bleibt bis zum
     # Neustart angemeldet, der Ordner wird bei Bedarf neu angelegt.
@@ -1505,7 +1514,7 @@ def _async_register_websocket_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, _ws_set_panel)
     for command in (_ws_magic_get, _ws_magic_list, _ws_magic_entity_search, _ws_magic_save, _ws_magic_delete, _ws_magic_enable, _ws_magic_preview, _ws_magic_test, _ws_magic_history):
         websocket_api.async_register_command(hass, command)
-    for command in (*ROUTINE_COMMANDS, *PROTOCOL_COMMANDS, *STORAGE_COMMANDS, *STATUS_COMMANDS, *SYSTEM_COMMANDS, *WIZARD_COMMANDS, *HEALTHCHECK_COMMANDS):
+    for command in (*ROUTINE_COMMANDS, *PROTOCOL_COMMANDS, *STORAGE_COMMANDS, *STATUS_COMMANDS, *SYSTEM_COMMANDS, *WIZARD_COMMANDS, *HEALTHCHECK_COMMANDS, *RECIPIENT_GROUP_COMMANDS):
         websocket_api.async_register_command(hass, command)
     websocket_api.async_register_command(hass, _ws_get_options)
     websocket_api.async_register_command(hass, _ws_charges)

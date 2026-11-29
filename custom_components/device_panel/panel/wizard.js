@@ -761,12 +761,28 @@ export class WizardUi {
       const chev = !PER_INTEGRATION.includes(id) ? `<span class="wz-mx"></span>` : `<button type="button" class="wz-mx" data-wz-mopen="${id}" aria-expanded="${open}" title="${escape(this.t("wzMInteg"))}" aria-label="${escape(this.t("wzMInteg"))}"><span class="wz-chev${open ? " open" : ""}">${mdi("chevronRight", 16)}</span></button>`;
       return `<div class="wz-msg${d.on[id] && !none ? " on" : ""}"><div class="wz-li">${chev}<span class="wz-ic">${mdi(MSG_ICON[id], 18)}</span><div class="wz-nm">${escape(this.t(`wzM_${id}`))}${this.infoBtn(id)}<small>${escape(this.t(`wzM_${id}_s`))}</small></div>${this.toggle("data-wz-msg", id, d.on[id] && !none, this.t(`wzM_${id}`)).replace("<input", none ? "<input disabled" : "<input")}</div><div class="wz-vals">${vals}</div>${hint}${list}</div>`;
     }).join("");
-    return `<h2 class="wz-h2">${escape(this.t("wzMTitle"))}</h2><p class="wz-p">${escape(this.t("wzMText"))}</p>
+    // Empfängergruppen (seit 2.248.0): ganz oben eine Zeile, die dasselbe Fenster öffnet wie die Einstellungen (nichts doppelt gepflegt); nur Administratoren
+    const groups = this.host._hass?.user?.is_admin === false ? "" : `<div class="wz-rg"><span class="wz-ic rg-ico">${mdi("accountMultiple", 18)}</span><div class="wz-nm">${escape(this.t("wzGroupsTitle"))}<small>${escape(this.t("wzGroupsText"))}</small></div><button type="button" class="dlg-btn" data-wz="rgroups">${escape(this.t("wzGroupsBtn"))}</button></div>`;
+    return `${groups}<h2 class="wz-h2">${escape(this.t("wzMTitle"))}</h2><p class="wz-p">${escape(this.t("wzMText"))}</p>
       <div class="wz-lab">${escape(this.t("wzMTarget"))}${this.infoBtn("target")}</div><label class="wz-sel"><select data-wz-target aria-label="${escape(this.t("wzMTarget"))}">${targets}</select>${mdi("chevronDown", 18)}</label>
       ${none ? `<p class="wz-p small">${escape(this.t("wzMNoTargetHint"))}</p>` : `<div class="wz-testrow"><button type="button" class="dlg-btn" data-wz="test"${this.s.testing ? " disabled" : ""}>${mdi("send", 18)}${escape(this.t("wzTest"))}</button><span class="wz-testres ${this.s.test ? this.s.test.split(":")[0] : ""}" data-wz-testres role="status">${escape(this.testText())}</span></div>`}
       <div class="wz-lab">${escape(this.t("wzMRows"))}</div>${rows}
       <div class="opt-error wz-err" data-wz-err role="alert">${escape(this.invalid())}</div>
       <p class="wz-p small">${escape(this.t("wzMLater"))}</p>`;
+  }
+
+  // Nach einer Änderung der Empfängergruppen (seit 2.248.0): die Auswahl des Ziels neu holen (die Gruppen sind Dienste und stehen dort); der gewählte Wert bleibt
+  async refreshTargets() {
+    const s = this.s;
+    if (!s?.opts || s.step !== "messages") return;
+    try {
+      const opts = await this.host._hass.callWS({ type: "device_panel/get_options" });
+      if (this.s !== s) return;
+      s.opts = { ...s.opts, notify_targets: opts.notify_targets };
+      this.render();
+    } catch {
+      // Die Auswahl bleibt, wie sie war
+    }
   }
 
   // Aufgeklappt: die Integrationen der Meldungsart, je ein Schalter; Ausfall, Batterie und Laden lassen sich weiter bis zu den Geräten aufklappen
@@ -1219,6 +1235,7 @@ export class WizardUi {
       else if (a === "finish") this.finish();
       else if (a === "retry") this.load();
       else if (a === "test") this.test();
+      else if (a === "rgroups") this.host._rg.openList();
     });
     // Schritt "Labels": ein Label der Liste öffnen oder entfernen (Entwurf)
     dlg.addEventListener("click", (ev) => {

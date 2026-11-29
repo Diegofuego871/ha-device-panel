@@ -12,7 +12,7 @@
  */
 
 const MODULE_VERSION = new URL(import.meta.url).search;
-const [{ escape, MDI, mdiPath, mdi }, { initSeg }, { STRINGS, pickLang }, { PANEL_CSS }, { MagicPush }, { RoutineUi, DOMAIN_EMOJI }, { AppLauncher }, { StatusUi }, { ProtocolUi }, { WizardUi }, { UpdApp }, { ChargesUi }, { LearnUi }, { HealthCheckUi }, { HealthLogUi }] = await Promise.all([
+const [{ escape, MDI, mdiPath, mdi }, { initSeg }, { STRINGS, pickLang }, { PANEL_CSS }, { MagicPush }, { RoutineUi, DOMAIN_EMOJI }, { AppLauncher }, { StatusUi }, { ProtocolUi }, { WizardUi }, { UpdApp }, { ChargesUi }, { LearnUi }, { HealthCheckUi }, { HealthLogUi }, { RecipientGroupsUi }] = await Promise.all([
   import(`./icons.js${MODULE_VERSION}`),
   import(`./seg.js${MODULE_VERSION}`),
   import(`./strings.js${MODULE_VERSION}`),
@@ -28,6 +28,7 @@ const [{ escape, MDI, mdiPath, mdi }, { initSeg }, { STRINGS, pickLang }, { PANE
   import(`./learn.js${MODULE_VERSION}`),
   import(`./healthcheck.js${MODULE_VERSION}`),
   import(`./healthlog.js${MODULE_VERSION}`),
+  import(`./recipients.js${MODULE_VERSION}`),
 ]);
 
 const POLL_INTERVAL_MS = 10000;
@@ -843,6 +844,7 @@ class DevicePanel extends HTMLElement {
     this._charges = new ChargesUi(this, { escape, mdi, errText });
     // HealthCheck-Dienste (seit 2.236.0): Lebenszeichen an externe Dienste, Kapitel in den Einstellungen, Liste und Formular (healthcheck.js)
     this._hc = new HealthCheckUi(this, { escape, mdi, errText });
+    this._rg = new RecipientGroupsUi(this, { escape, mdi, errText });
     this._hl = new HealthLogUi(this, { escape, mdi, errText });
     // Protokoll einer Meldung oder Routine (seit 2.104.0): eigenes Fenster, geöffnet von den Knöpfen mit data-proto
     this._protocol = new ProtocolUi(this, { escape, mdi, errText });
@@ -1474,7 +1476,7 @@ class DevicePanel extends HTMLElement {
       </div>
       <div class="area-pop" role="dialog" aria-label="${escape(this._t("areaTitle"))}" hidden></div>
       <div class="content"><div class="hstrip"></div><div class="hero"></div><div class="chips"></div><div class="viewline"></div><div class="list"></div><div class="foot"></div></div>
-      <dialog class="device"></dialog><dialog class="magic-dlg"></dialog><dialog class="magic-dlg routine-dlg"></dialog><dialog class="stat-dlg"></dialog><dialog class="settings"></dialog><dialog class="area-sheet"></dialog><dialog class="pulse-dlg"></dialog><dialog class="log-dlg proto-dlg"></dialog><dialog class="apps-dlg"></dialog><dialog class="app-dlg"></dialog><dialog class="rtall-dlg"></dialog><dialog class="mgall-dlg"></dialog><dialog class="status-dlg"></dialog><dialog class="prompt-dlg"></dialog><dialog class="notes-dlg"></dialog><dialog class="notes-dlg backup-dlg"></dialog><dialog class="notes-dlg upd-dlg"></dialog><dialog class="updapp-dlg"></dialog><dialog class="charges-dlg"></dialog><dialog class="hc-dlg"></dialog><dialog class="hc-form-dlg"></dialog><dialog class="hl-dlg"></dialog><dialog class="rename-dlg"></dialog><dialog class="discard-dlg"></dialog><dialog class="discard-dlg pause-dlg"></dialog><dialog class="discard-dlg dpz-dlg"></dialog><dialog class="wizard-dlg"></dialog><dialog class="learn-dlg"></dialog>
+      <dialog class="device"></dialog><dialog class="magic-dlg"></dialog><dialog class="magic-dlg routine-dlg"></dialog><dialog class="stat-dlg"></dialog><dialog class="settings"></dialog><dialog class="area-sheet"></dialog><dialog class="pulse-dlg"></dialog><dialog class="log-dlg proto-dlg"></dialog><dialog class="apps-dlg"></dialog><dialog class="app-dlg"></dialog><dialog class="rtall-dlg"></dialog><dialog class="mgall-dlg"></dialog><dialog class="status-dlg"></dialog><dialog class="prompt-dlg"></dialog><dialog class="notes-dlg"></dialog><dialog class="notes-dlg backup-dlg"></dialog><dialog class="notes-dlg upd-dlg"></dialog><dialog class="updapp-dlg"></dialog><dialog class="charges-dlg"></dialog><dialog class="hc-dlg"></dialog><dialog class="hc-form-dlg"></dialog><dialog class="rg-dlg"></dialog><dialog class="rg-form-dlg"></dialog><dialog class="hl-dlg"></dialog><dialog class="rename-dlg"></dialog><dialog class="discard-dlg"></dialog><dialog class="discard-dlg pause-dlg"></dialog><dialog class="discard-dlg dpz-dlg"></dialog><dialog class="wizard-dlg"></dialog><dialog class="learn-dlg"></dialog>
       <div class="toast" role="status" aria-live="polite" hidden></div>`;
     const root = this.shadowRoot;
     this._apps.bind(root);
@@ -1621,6 +1623,7 @@ class DevicePanel extends HTMLElement {
     this._updApp.bind(root.querySelector("dialog.updapp-dlg"));
     this._charges.bind(root.querySelector("dialog.charges-dlg"));
     this._hc.bind(root.querySelector("dialog.hc-dlg"), root.querySelector("dialog.hc-form-dlg"));
+    this._rg.bind(root.querySelector("dialog.rg-dlg"), root.querySelector("dialog.rg-form-dlg"));
     this._hl.bind(root.querySelector("dialog.hl-dlg"));
     this._protocol.bind(root.querySelector("dialog.proto-dlg"));
     root.addEventListener("click", (ev) => {
@@ -6631,6 +6634,8 @@ class DevicePanel extends HTMLElement {
     if (!view) this._loadVersion(!busyVersion, { open: true });
     // HealthCheck-Dienste für das Kapitel "Überwachung und Meldungen" (nur Administratoren, auf Abruf)
     if (!view) this._hc.load();
+    // Empfängergruppen (seit 2.248.0): ebenso für das Kapitel ganz oben in "Allgemein"
+    if (!view) this._rg.load();
     const st = this._settings;
     if (view && !viewAdmin) return;
     try {
@@ -9157,6 +9162,7 @@ class DevicePanel extends HTMLElement {
     // Ohne Ziel kommt kein Push: Warnung, sobald ein Reiter mit eingeschaltetem Push weder ein eigenes noch das globale Ziel hat
     const warn = [["outage", d.notify_outage || d.notify_online], ["battery", d.battery_push], ["new", d.notify_new], ["charge", d.notify_charge], ["updates", d.notify_updates]].some(([topic, on]) => on && !tg(topic)) ? t("noTargetWarn") : null;
     return (
+      (this._hass?.user?.is_admin === false ? "" : `<div class="mon-grp">${escape(t("grpRecipients"))}</div>${this._rg.chapterHtml()}`) +
       `<div class="mon-grp">${escape(t("grpTarget"))}</div>` +
       ui.row("notify_service", t("optNotifyTarget"), ui.select("notify_service", ui.targets, t("optNotifyTarget")), t("optNotifyTargetShort"), t("optNotifyTargetInfo"), warn) +
       ui.row("notify_click_target", t("optClick"), ui.select("notify_click_target", [["panel", t("clickPanel")], ["device", t("clickDevice")]], t("optClick")), t("optClickShort"), null) +
@@ -10641,6 +10647,11 @@ class DevicePanel extends HTMLElement {
         this._hc.openForm();
       } else if (action === "hc-open") {
         this._hc.openList();
+      } else if (action === "rg-add") {
+        // Empfängergruppen (seit 2.248.0): sofort gespeichert, der Entwurf hier bleibt stehen
+        this._rg.openForm();
+      } else if (action === "rg-open") {
+        this._rg.openList();
       } else if (action === "status-open") {
         // Meldungen der Status-App (Systemteile, Backup, Auslastung): ihre Einstellungen öffnen (der Entwurf hier bleibt stehen)
         this._status.open("settings");
