@@ -15,6 +15,8 @@ Push targets: the choices are shorter and in blocks; recipient groups: a new gro
 
 - **Choice of the push target without "notify." and in blocks:** in every drop-down with a push target (target of the notifications, own target per tab, default recipient of Magic Push, recipient of the routines, the status app, the setup assistant) the entries no longer start with "notify." (the value stays `notify.<name>`, the full name is the tooltip) and stand in blocks: "Groups" (your own recipient groups first, then those of Home Assistant), "Services", "Entities". The addition "(entity)" is gone; "no target" and a target that no longer exists stand without a block. On the phone most entries now fit on one line.
 
+- **Recipient group form:** the choice of the members shows only the name (like the marks), without the service name in brackets; the service name is the tooltip and stays in brackets only if two services would give the same name.
+
 ### Fixed
 
 - **A new recipient group was not selectable:** the choice of the target is loaded when the settings open, so a group created in the open settings showed up only after reopening them. After adding or removing a group the choice is reloaded.

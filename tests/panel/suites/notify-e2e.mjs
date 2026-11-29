@@ -25,7 +25,7 @@ const TEXT = {
     outageShort: "Sobald \"Erst melden nach\" um ist, an das Ziel im Reiter \"Allgemein\".",
     bFields: "Stand|Bereich|Integration|Hersteller / Modell", bTitle: "🪫 Batterie schwach: Temperatur Keller", bText: "0 % · Keller", bTextInteg: "0 % · Keller · BTHome",
     popBatPushOff: "Push für die Integration aus", muted: /^Stumm bis /, notifyOn: "Globale Einstellung",
-    stdTarget: "Standard (notify.mobile_app_testhandy)", stdTargetNone: "Standard (kein Ziel)", recipient: "Empfänger",
+    stdTarget: "Standard (mobile_app_testhandy)", stdTargetNone: "Standard (kein Ziel)", recipient: "Empfänger",
   },
   en: {
     sum0: "Offline after 2 min, no push · Battery low from 15 %, no push",
@@ -39,7 +39,7 @@ const TEXT = {
     outageShort: "Once \"Report only after\" has passed, to the target in the tab \"General\".",
     bFields: "Level|Area|Integration|Manufacturer / model", bTitle: "🪫 Low battery: Temperatur Keller", bText: "0 % · Keller", bTextInteg: "0 % · Keller · BTHome",
     popBatPushOff: "Push off for the integration", muted: /^Muted until /, notifyOn: "Global setting",
-    stdTarget: "Default (notify.mobile_app_testhandy)", stdTargetNone: "Default (no target)", recipient: "Recipient",
+    stdTarget: "Default (mobile_app_testhandy)", stdTargetNone: "Default (no target)", recipient: "Recipient",
   },
 };
 

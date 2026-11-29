@@ -27,7 +27,7 @@ const TEXT = {
     sumDispBoth: "Dienst-Geräte und deaktivierte Geräte angezeigt", grpDis: "Deaktiviert", ofTotal: "von 17", four: "4 Änderungen", five: "5 Änderungen",
    
     noTarget: "Ohne Ziel kommt kein Push. Ziel wählen: Reiter \"Allgemein\".",
-    notifyNone: "Kein Ziel (keine Push-Meldungen)", entity: "notify.fernseher (Entität)",
+    notifyNone: "Kein Ziel (keine Push-Meldungen)", entity: "fernseher",
     rangeBat: "Erlaubt: 1 bis 50",
    
     batDef: (p) => `Standard (${p} %)`, batModes: "Standard (15 %)|Eigene|Aus", popDefOff: "Wie Integration (aus)",
@@ -64,7 +64,7 @@ const TEXT = {
     sumDispBoth: "Service devices and disabled devices shown", grpDis: "Disabled", ofTotal: "of 17", four: "4 changes", five: "5 changes",
    
     noTarget: "Without a target no push is sent. Choose a target: tab \"General\".",
-    notifyNone: "No target (no push notifications)", entity: "notify.fernseher (entity)",
+    notifyNone: "No target (no push notifications)", entity: "fernseher",
     rangeBat: "Allowed: 1 to 50",
    
     batDef: (p) => `Default (${p} %)`, batModes: "Default (15 %)|Own|Off", popDefOff: "Same as integration (off)",

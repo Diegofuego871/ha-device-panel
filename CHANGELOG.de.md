@@ -15,6 +15,8 @@ Push-Ziele: Die Auswahl ist kürzer und in Blöcken; Empfängergruppen: eine neu
 
 - **Auswahl des Push-Ziels ohne "notify." und in Blöcken:** in jedem Auswahlfeld mit einem Push-Ziel (Ziel der Meldungen, eigenes Ziel je Reiter, Standard-Empfänger von Magic Push, Empfänger der Routinen, Status-App, Einrichtungsassistent) beginnen die Einträge nicht mehr mit "notify." (der Wert bleibt `notify.<name>`, die volle Kennung steht im Tooltip) und stehen in Blöcken: "Gruppen" (zuerst deine Empfängergruppen, dann die von Home Assistant), "Dienste", "Entitäten". Der Zusatz "(Entität)" entfällt; "Kein Ziel" und ein nicht mehr vorhandenes Ziel stehen ohne Block. Auf dem Handy passen die meisten Einträge jetzt auf eine Zeile.
 
+- **Formular der Empfängergruppe:** die Auswahl der Mitglieder zeigt nur den Namen (wie die Marken), ohne den Dienstnamen in Klammern; der Dienstname steht im Tooltip und nur dann in Klammern, wenn zwei Dienste denselben Namen ergäben.
+
 ### Behoben
 
 - **Eine neue Empfängergruppe war nicht wählbar:** die Auswahl des Ziels wird beim Öffnen der Einstellungen geladen, eine in den offenen Einstellungen angelegte Gruppe stand also erst nach dem Neuöffnen darin. Nach dem Anlegen und Entfernen einer Gruppe wird die Auswahl neu geholt.

@@ -240,7 +240,10 @@ export class RecipientGroupsUi {
     const edit = Boolean(f.id);
     const slug = serviceName(f.name);
     const chosen = new Set(f.members);
-    const options = this.candidates.filter((c) => !chosen.has(c)).map((c) => `<option value="${escape(c)}">${escape(`${memberLabel(c)} (${c})`)}</option>`).join("");
+    // Nur der lesbare Name (wie in den Marken); die Kennung steht im Tooltip und nur dann in Klammern, wenn zwei Dienste denselben Namen ergäben
+    const names = new Map();
+    for (const c of this.candidates) names.set(memberLabel(c), (names.get(memberLabel(c)) || 0) + 1);
+    const options = this.candidates.filter((c) => !chosen.has(c)).map((c) => `<option value="${escape(c)}" title="${escape(c)}">${escape(names.get(memberLabel(c)) > 1 ? `${memberLabel(c)} (${c})` : memberLabel(c))}</option>`).join("");
     const pills = f.members.map((m) => `<span class="rg-pill x${this.candidates.includes(m) ? "" : " miss"}" title="${escape(this.candidates.includes(m) ? m : this.t("rgMissing", m))}">${escape(memberLabel(m))}<button type="button" class="rg-x" data-rg="rm" data-m="${escape(m)}" aria-label="${escape(this.t("rgRemoveMember", memberLabel(m)))}">${mdi("close", 12)}</button></span>`).join("");
     const blocked = Boolean(this.problems(f)) || f.saving;
     const state = `<div class="rg-chap"><i></i>${escape(this.t("rgChapName"))}</div>

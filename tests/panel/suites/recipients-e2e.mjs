@@ -57,6 +57,7 @@ for (const lang of ["de", "en"]) {
     await ev(`const s = r.querySelector('${FORM} [data-rg="f-add"]'); s.value = "notify.mobile_app_handy_anna"; s.dispatchEvent(new Event("change", { bubbles: true }))`);
     await ev(`const s = r.querySelector('${FORM} [data-rg="f-add"]'); s.value = "notify.mobile_app_handy_ben"; s.dispatchEvent(new Event("change", { bubbles: true }))`);
     check(`[${tag}] zwei Mitglieder als Marken mit x, die Auswahl bietet sie nicht mehr an`, await ev(`const pills = [...r.querySelectorAll('${FORM} .rg-chosen .rg-pill')].map((x) => x.textContent.trim()); const opts = [...r.querySelectorAll('${FORM} [data-rg="f-add"] option')].map((o) => o.value); return pills.join() === "Handy Anna,Handy Ben" && !opts.includes("notify.mobile_app_handy_anna") && opts.includes("notify.fernseher")`));
+    check(`[${tag}] Auswahl der Mitglieder: nur der Name, keine Kennung in Klammern (Tooltip mit der Kennung)`, await ev(`const o = [...r.querySelectorAll('${FORM} [data-rg="f-add"] option')].filter((x) => x.value); return o.length >= 2 && o.every((x) => !x.textContent.includes("(") && x.title === x.value) && o.some((x) => x.textContent === "Ipad Kueche")`));
     check(`[${tag}] Name bleibt beim Wählen der Mitglieder stehen`, await ev(`return r.querySelector('${FORM} [data-rg="f-name"]').value === "Nachtwache"`));
     await p.screenshot({ path: `${outDir}/rg-form-${tag.replace("/", "-")}.png` });
     await tap(`${FORM} [data-rg="save"]`);
