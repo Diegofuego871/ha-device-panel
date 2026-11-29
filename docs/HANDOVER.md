@@ -11,6 +11,10 @@ Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 
 - `charge.py` `known_rechargeable`: Lademeldung gilt (global + Gerät/Integration), oder am Gerät ausdrücklich "Ein", oder Live-Aktivität für das Gerät an; `rechargeable()` und `charging_of()` nutzen sie (vorher nur `enabled()` mit globalem Schalter). Test `test_rechargeable_by_device_charge_or_live`.
 
+## Stand (2.248.2, Mitglieder-Auswahl ohne Kennung)
+
+- Nutzerwunsch: im Formular der Empfängergruppe zeigt die Auswahl der Mitglieder nur den Namen (`memberLabel`), die Kennung steht im Tooltip. Lehre: Tag-Stand (`list_tags`) unmittelbar vor dem Push **auswerten**, nicht nur abfragen: v2.248.1 existierte schon, der Push mit gleicher Nummer war falsch und wurde mit 2.248.2 korrigiert (der Tag wurde nie verschoben). Ausserdem: den Monitor auf die Schlusszeile des Panel-Laufs warten lassen ("Alle ... Suiten bestanden" oder "Suite(n) fehlgeschlagen"), nicht auf das erste "SOME FAILED" (das erscheint je Suite).
+
 ## Stand (2.248.1, Filterleiste der Empfängergruppen gleitet)
 
 - Auswahl der Push-Ziele (Wunsch des Nutzers): überall ohne "notify." und in Blöcken (Gruppen: eigene zuerst, dann von Home Assistant; Dienste; Entitäten). Gemeinsam in `panel/targets.js` (`targetRows`, `optionsHtml`; über `deps` an `StatusUi` und `WizardUi` gegeben, weil die Module mit `?v=` geladen werden und keine eigenen Importe haben); Backend: `options_api.notify_targets` kennzeichnet Gruppen mit `"group": "own"|"ha"` (`recipient_groups.group_services`). Magic Push hat eine eigene Liste (`targetListHtml`, Blöcke schon vorher). Die Liste der Ziele in den offenen Einstellungen wird nach dem Anlegen oder Entfernen einer Gruppe neu geholt (`_refreshSettingsTargets`). `manifest.json`: `notify` in `after_dependencies`.

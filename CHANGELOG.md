@@ -7,6 +7,18 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.248.2] - 2026-11-29
+
+Recipient groups: the choice of the members shows only the name.
+
+### Changed
+
+- **Recipient group form:** the choice of the members shows only the name (like the marks), without the service name in brackets; the service name is the tooltip and stays in brackets only if two services would give the same name.
+
+### Fixed
+
+- **Tests:** `notify-e2e` and `settings-e2e` expect the choice of the push target without "notify." (the continuous test run of 2.248.1 was red because of that; the program itself was right).
+
 ## [2.248.1] - 2026-11-29
 
 Push targets: the choices are shorter and in blocks; recipient groups: a new group is selectable at once and the filter bar slides again.
@@ -15,7 +27,6 @@ Push targets: the choices are shorter and in blocks; recipient groups: a new gro
 
 - **Choice of the push target without "notify." and in blocks:** in every drop-down with a push target (target of the notifications, own target per tab, default recipient of Magic Push, recipient of the routines, the status app, the setup assistant) the entries no longer start with "notify." (the value stays `notify.<name>`, the full name is the tooltip) and stand in blocks: "Groups" (your own recipient groups first, then those of Home Assistant), "Services", "Entities". The addition "(entity)" is gone; "no target" and a target that no longer exists stand without a block. On the phone most entries now fit on one line.
 
-- **Recipient group form:** the choice of the members shows only the name (like the marks), without the service name in brackets; the service name is the tooltip and stays in brackets only if two services would give the same name.
 
 ### Fixed
 
@@ -6576,6 +6587,7 @@ First pre-release.
   GitHub Actions for HACS/hassfest validation and tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.248.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.248.2
 [2.248.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.248.1
 [2.248.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.248.0
 [2.247.3]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.247.3

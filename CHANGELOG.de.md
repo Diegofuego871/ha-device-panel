@@ -7,6 +7,18 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.248.2] - 2026-11-29
+
+Empfängergruppen: Die Auswahl der Mitglieder zeigt nur den Namen.
+
+### Geändert
+
+- **Formular der Empfängergruppe:** die Auswahl der Mitglieder zeigt nur den Namen (wie die Marken), ohne den Dienstnamen in Klammern; der Dienstname steht im Tooltip und nur dann in Klammern, wenn zwei Dienste denselben Namen ergäben.
+
+### Behoben
+
+- **Tests:** `notify-e2e` und `settings-e2e` erwarten die Auswahl des Push-Ziels ohne "notify." (der laufende Testlauf von 2.248.1 war deshalb rot; das Programm selbst war richtig).
+
 ## [2.248.1] - 2026-11-29
 
 Push-Ziele: Die Auswahl ist kürzer und in Blöcken; Empfängergruppen: eine neue Gruppe ist sofort wählbar, und die Filterleiste gleitet wieder.
@@ -15,7 +27,6 @@ Push-Ziele: Die Auswahl ist kürzer und in Blöcken; Empfängergruppen: eine neu
 
 - **Auswahl des Push-Ziels ohne "notify." und in Blöcken:** in jedem Auswahlfeld mit einem Push-Ziel (Ziel der Meldungen, eigenes Ziel je Reiter, Standard-Empfänger von Magic Push, Empfänger der Routinen, Status-App, Einrichtungsassistent) beginnen die Einträge nicht mehr mit "notify." (der Wert bleibt `notify.<name>`, die volle Kennung steht im Tooltip) und stehen in Blöcken: "Gruppen" (zuerst deine Empfängergruppen, dann die von Home Assistant), "Dienste", "Entitäten". Der Zusatz "(Entität)" entfällt; "Kein Ziel" und ein nicht mehr vorhandenes Ziel stehen ohne Block. Auf dem Handy passen die meisten Einträge jetzt auf eine Zeile.
 
-- **Formular der Empfängergruppe:** die Auswahl der Mitglieder zeigt nur den Namen (wie die Marken), ohne den Dienstnamen in Klammern; der Dienstname steht im Tooltip und nur dann in Klammern, wenn zwei Dienste denselben Namen ergäben.
 
 ### Behoben
 
@@ -6677,6 +6688,7 @@ Erste Vorabversion.
   GitHub Actions für die Prüfungen von HACS und hassfest sowie die Tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.248.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.248.2
 [2.248.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.248.1
 [2.248.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.248.0
 [2.247.3]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.247.3
