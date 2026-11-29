@@ -7,6 +7,22 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.248.1] - 2026-11-29
+
+Push-Ziele: Die Auswahl ist kürzer und in Blöcken; Empfängergruppen: eine neue Gruppe ist sofort wählbar, und die Filterleiste gleitet wieder.
+
+### Geändert
+
+- **Auswahl des Push-Ziels ohne "notify." und in Blöcken:** in jedem Auswahlfeld mit einem Push-Ziel (Ziel der Meldungen, eigenes Ziel je Reiter, Standard-Empfänger von Magic Push, Empfänger der Routinen, Status-App, Einrichtungsassistent) beginnen die Einträge nicht mehr mit "notify." (der Wert bleibt `notify.<name>`, die volle Kennung steht im Tooltip) und stehen in Blöcken: "Gruppen" (zuerst deine Empfängergruppen, dann die von Home Assistant), "Dienste", "Entitäten". Der Zusatz "(Entität)" entfällt; "Kein Ziel" und ein nicht mehr vorhandenes Ziel stehen ohne Block. Auf dem Handy passen die meisten Einträge jetzt auf eine Zeile.
+
+### Behoben
+
+- **Eine neue Empfängergruppe war nicht wählbar:** die Auswahl des Ziels wird beim Öffnen der Einstellungen geladen, eine in den offenen Einstellungen angelegte Gruppe stand also erst nach dem Neuöffnen darin. Nach dem Anlegen und Entfernen einer Gruppe wird die Auswahl neu geholt.
+
+- **Filter "Alle / Eigene / Home Assistant" im Fenster "Empfängergruppen":** die Kapsel sprang zum neuen Reiter, statt wie in jeder anderen Reiterleiste zu gleiten. Das Fenster rief bei jedem Zeichnen die Einrichtung der gleitenden Kapseln auf; sie löscht die gemerkte Lage aller Kapseln. Dieser Aufruf entfällt (das Panel richtet die Kapseln einmal ein). Auf schmalen Handys ist die Leiste kompakter, "Home Assistant" mit der Zahl wird nicht mehr abgeschnitten.
+- **Manifest:** `notify` steht unter `after_dependencies` (das Panel liest `homeassistant.components.notify.legacy` für die Gruppen von Home Assistant).
+- **Tests:** `recipients-e2e` prüft, dass die Kapsel beim Wechsel des Filters gleitet, dass eine neue Gruppe sofort wählbar ist und dass die Auswahl Blöcke und kein "notify." zeigt; ein Python-Test für die Kennzeichnung der Gruppen bei den Zielen.
+
 ## [2.248.0] - 2026-11-29
 
 Empfängergruppen: mehrere Empfänger unter einem Namen, als eigener notify-Dienst.
@@ -6659,6 +6675,7 @@ Erste Vorabversion.
   GitHub Actions für die Prüfungen von HACS und hassfest sowie die Tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.248.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.248.1
 [2.248.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.248.0
 [2.247.3]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.247.3
 [2.247.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.247.2

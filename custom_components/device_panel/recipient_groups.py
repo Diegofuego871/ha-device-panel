@@ -157,6 +157,15 @@ def ha_groups(hass: HomeAssistant) -> list[dict[str, Any]]:
     return sorted(out, key=lambda g: g["name"].casefold())
 
 
+def group_services(hass: HomeAssistant) -> dict[str, str]:
+    """Alle Gruppen als Dienst "notify.<name>" -> "own" (Empfängergruppen dieser Integration) oder "ha" (Gruppen von Home Assistant); für die Auswahl der Ziele."""
+    out = {f"notify.{g['service']}": "ha" for g in ha_groups(hass)}
+    groups = hass.data.get(DATA_RECIPIENT_GROUPS)
+    if groups is not None:
+        out.update({f"notify.{service}": "own" for service in groups._registered})
+    return out
+
+
 # -- Die Gruppen -----------------------------------------------------------------------------------
 
 

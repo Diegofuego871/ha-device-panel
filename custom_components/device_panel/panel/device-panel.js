@@ -12,7 +12,7 @@
  */
 
 const MODULE_VERSION = new URL(import.meta.url).search;
-const [{ escape, MDI, mdiPath, mdi }, { initSeg }, { STRINGS, pickLang }, { PANEL_CSS }, { MagicPush }, { RoutineUi, DOMAIN_EMOJI }, { AppLauncher }, { StatusUi }, { ProtocolUi }, { WizardUi }, { UpdApp }, { ChargesUi }, { LearnUi }, { HealthCheckUi }, { HealthLogUi }, { RecipientGroupsUi }] = await Promise.all([
+const [{ escape, MDI, mdiPath, mdi }, { initSeg }, { STRINGS, pickLang }, { PANEL_CSS }, { MagicPush }, { RoutineUi, DOMAIN_EMOJI }, { AppLauncher }, { StatusUi }, { ProtocolUi }, { WizardUi }, { UpdApp }, { ChargesUi }, { LearnUi }, { HealthCheckUi }, { HealthLogUi }, { RecipientGroupsUi }, { targetRows, optionsHtml }] = await Promise.all([
   import(`./icons.js${MODULE_VERSION}`),
   import(`./seg.js${MODULE_VERSION}`),
   import(`./strings.js${MODULE_VERSION}`),
@@ -29,6 +29,7 @@ const [{ escape, MDI, mdiPath, mdi }, { initSeg }, { STRINGS, pickLang }, { PANE
   import(`./healthcheck.js${MODULE_VERSION}`),
   import(`./healthlog.js${MODULE_VERSION}`),
   import(`./recipients.js${MODULE_VERSION}`),
+  import(`./targets.js${MODULE_VERSION}`),
 ]);
 
 const POLL_INTERVAL_MS = 10000;
@@ -839,7 +840,7 @@ class DevicePanel extends HTMLElement {
     this._routines = new RoutineUi(this, { escape, mdi, errText, logo: LOGO_SMALL, typeIcon });
     // App-Launcher (seit 2.31.0): Knopf in der Kopfzeile, Favoriten, eigene Links (apps.js)
     this._apps = new AppLauncher(this, { escape, mdi, accents: ACCENTS });
-    this._status = new StatusUi(this, { escape, mdi, errText });
+    this._status = new StatusUi(this, { escape, mdi, errText, targetRows, optionsHtml });
     this._updApp = new UpdApp(this, { escape, mdi, errText, isConnectionError });
     this._charges = new ChargesUi(this, { escape, mdi, errText });
     // HealthCheck-Dienste (seit 2.236.0): Lebenszeichen an externe Dienste, Kapitel in den Einstellungen, Liste und Formular (healthcheck.js)
@@ -849,7 +850,7 @@ class DevicePanel extends HTMLElement {
     // Protokoll einer Meldung oder Routine (seit 2.104.0): eigenes Fenster, geöffnet von den Knöpfen mit data-proto
     this._protocol = new ProtocolUi(this, { escape, mdi, errText });
     // Einrichtungsassistent (seit 2.135.0): poppt nach der Installation einmal auf, Kachel im Launcher bis zum ersten Abschluss (wizard.js)
-    this._wizard = new WizardUi(this, { escape, mdi, errText });
+    this._wizard = new WizardUi(this, { escape, mdi, errText, targetRows, optionsHtml });
     this._learn = new LearnUi(this, { escape, mdi });
     this._aiOn = false;
     this._flakyOutages = 3;
@@ -8188,6 +8189,21 @@ class DevicePanel extends HTMLElement {
     return "";
   }
 
+  // Die Auswahl der Ziele neu holen, solange die Einstellungen offen sind (seit 2.248.1): sie wird beim Öffnen geladen; eine neue oder entfernte
+  // Empfängergruppe ist ein Dienst und gehört sofort in jede Auswahl, ohne die Einstellungen neu zu öffnen
+  async _refreshSettingsTargets() {
+    const st = this._settings;
+    if (!st?.data || !this._hass) return;
+    try {
+      const options = await this._hass.callWS({ type: "device_panel/get_options" });
+      if (this._settings !== st) return;
+      st.data.notify_targets = options.notify_targets;
+      if (this.shadowRoot.querySelector("dialog.settings")?.open) this._renderSettings();
+    } catch {
+      // Die Auswahl bleibt, wie sie war
+    }
+  }
+
   _renderSettings() {
     const dialog = this.shadowRoot.querySelector("dialog.settings");
     const st = this._settings;
@@ -10138,13 +10154,9 @@ class DevicePanel extends HTMLElement {
       if (daily && d.update_notify) html += targetRow("panelupdate", "optUpdateTargetShort");
       return html;
     };
-    const select = (key, options, label) => `<span class="opt-select"><select data-opt="${key}" aria-label="${escape(label)}">${options
-        .map(([v, text]) => `<option value="${escape(v)}"${v === d[key] ? " selected" : ""}>${escape(text)}</option>`)
-        .join("")}</select>${mdi("chevronDown", 18)}</span>`;
-    const targets = (st.data.notify_targets || [{ value: "none", kind: "none" }]).map((x) => [
-      x.value,
-      x.kind === "none" ? t("notifyNone") : x.kind === "entity" ? t("notifyEntity", x.value) : x.kind === "missing" ? t("notifyMissing", x.value) : x.value,
-    ]);
+    // Zeilen [Wert, Text] oder mit Block und Tooltip [Wert, Text, Block, Tooltip] (Push-Ziele: ohne "notify.", in Blöcken, seit 2.248.1)
+    const select = (key, options, label) => `<span class="opt-select"><select data-opt="${key}" aria-label="${escape(label)}">${optionsHtml(options, d[key], escape)}</select>${mdi("chevronDown", 18)}</span>`;
+    const targets = targetRows(st.data.notify_targets, t);
     const num = (key, unit, label) => {
       const [min, max] = st.data.limits?.[key] || [];
       return `<span class="opt-input${max >= 10000 ? " wide" : ""}"><input type="number" inputmode="numeric" step="1" ${min != null ? `min="${min}" max="${max}"` : ""} data-opt="${key}" value="${escape(d[key] ?? "")}" aria-label="${escape(label)}"><span class="unit">${escape(unit)}</span></span>`;

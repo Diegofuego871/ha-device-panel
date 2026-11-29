@@ -994,7 +994,7 @@
         const values = JSON.parse(JSON.stringify(window.__opts));
         // Wie options_api.values_from (seit 0.34.0): "Erst melden nach" nie kürzer als "Ausgefallen nach".
         values.notify_delay = Math.max(Number.isInteger(values.notify_delay) && values.notify_delay >= 1 ? values.notify_delay : 2, values.offline_after);
-        return { values, panel: { ...window.__panelSettings }, catalog: catalog(), limits: LIMITS, notify_targets: [...NOTIFY_TARGETS, ...((window.__rg?.own) || []).map((g) => ({ value: g.service, kind: "service" }))], overrides: overrides(), ai_prompt_default: AI_PROMPT_DEFAULT, emoji_defaults: EMOJI_DEFAULTS, emoji_max: 3 };
+        return { values, panel: { ...window.__panelSettings }, catalog: catalog(), limits: LIMITS, notify_targets: [...NOTIFY_TARGETS, ...((window.__rg?.own) || []).map((g) => ({ value: g.service, kind: "service", group: "own" })), ...((window.__rg?.ha) || []).map((g) => ({ value: g.service, kind: "service", group: "ha" }))], overrides: overrides(), ai_prompt_default: AI_PROMPT_DEFAULT, emoji_defaults: EMOJI_DEFAULTS, emoji_max: 3 };
       }
       if (msg.type === "brands/access_token") {
         // Wie HA ab 2026.3; ältere HA kennen den Befehl nicht (?nobrands=1).

@@ -22,6 +22,7 @@ from homeassistant.core import HomeAssistant
 from . import activity, quiet
 from .scope import highest, label_keys, lowest, off_wins, pick, strictest_time
 from .ai_prompt import ai_prompt
+from .recipient_groups import group_services
 from .const import (
     BATTERY_FIELDS,
     BATTERY_OFF,
@@ -974,13 +975,18 @@ def notify_targets(hass: HomeAssistant, current: str, extra: Iterable[str] = ())
     """
     targets: list[dict[str, Any]] = [{"value": NOTIFY_NONE, "kind": "none"}]
     known: set[str] = set()
+    # Gruppen (seit 2.248.1): eigene Empfängergruppen und die von Home Assistant tragen "group" ("own" oder "ha"); das Panel stellt sie in der Auswahl zuoberst
+    groups = group_services(hass)
     for name in sorted(hass.services.async_services_for_domain("notify")):
         # send_message ist der Dienst der Entitäten, persistent_notification
         # keine Push-Meldung.
         if name in ("send_message", "persistent_notification"):
             continue
         known.add(f"notify.{name}")
-        targets.append({"value": f"notify.{name}", "kind": "service"})
+        entry = {"value": f"notify.{name}", "kind": "service"}
+        if (group := groups.get(f"notify.{name}")) is not None:
+            entry["group"] = group
+        targets.append(entry)
     for entity_id in sorted(hass.states.async_entity_ids("notify")):
         if entity_id not in known:
             targets.append({"value": entity_id, "kind": "entity"})

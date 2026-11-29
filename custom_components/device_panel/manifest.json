@@ -4,6 +4,7 @@
   "after_dependencies": [
     "bluetooth",
     "matter",
+    "notify",
     "recorder",
     "thread",
     "zeroconf",
@@ -25,5 +26,5 @@
   "issue_tracker": "https://github.com/Diegofuego871/ha-device-panel/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "2.248.0"
+  "version": "2.248.1"
 }

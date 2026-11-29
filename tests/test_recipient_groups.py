@@ -187,6 +187,16 @@ async def test_no_loop_group_in_group_over_a_foreign_service(hass: HomeAssistant
     assert seen == ["los"]
 
 
+async def test_group_is_a_push_target_everywhere(hass: HomeAssistant, setup) -> None:
+    """Die Gruppe ist ein Dienst von notify und steht damit in der Auswahl jedes Push-Ziels (Meldungen, Magic Push, Routinen); nach dem Entfernen nicht mehr."""
+    from custom_components.device_panel import options_api
+
+    group = await setup.async_add("Test Gruppe", [])
+    assert {"value": "notify.test_gruppe", "kind": "service", "group": "own"} in options_api.notify_targets(hass, "none")
+    await setup.async_remove(group["id"])
+    assert all(t["value"] != "notify.test_gruppe" for t in options_api.notify_targets(hass, "none"))
+
+
 async def test_two_calls_at_the_same_time_do_not_block_each_other(hass: HomeAssistant, setup) -> None:
     gate = asyncio.Event()
     started: list[str] = []

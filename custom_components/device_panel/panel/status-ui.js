@@ -485,17 +485,12 @@ export class StatusUi {
       ${n ? `<button type="button" class="dlg-btn" data-st-discard>${this.h.mdi("close", 18)}${escape(t("discardYes"))}</button>` : `<button type="button" class="dlg-btn" data-st-close>${this.h.mdi("close", 18)}${escape(t("close"))}</button>`}</div>`;
   }
 
-  targetLabel(x) {
-    const t = (k, ...a) => this.t(k, ...a);
-    return x.kind === "none" ? t("notifyNone") : x.kind === "entity" ? t("notifyEntity", x.value) : x.kind === "missing" ? t("notifyMissing", x.value) : x.value;
-  }
-
   configHtml() {
     const { escape } = this.h;
     const t = (k, ...a) => this.t(k, ...a);
     if (!this.cfg) return "";
     const v = this.cfg.values;
-    const targets = this.cfg.targets.map((x) => [x.value, this.targetLabel(x)]);
+    const targets = this.h.targetRows(this.cfg.targets, t);
     const global = v.notify_service;
     const stdLabel = !global || global === "none" ? t("notifyStdNone") : t("notifyStd", targets.find(([val]) => val === global)?.[1] || global);
     const options = [["", stdLabel], ...targets.filter(([val]) => val !== "none")];
@@ -503,9 +498,7 @@ export class StatusUi {
     // Kein Ziel (weder eigenes noch globales): der Schalter ist an, aber es geht nichts raus. Das soll nicht still bleiben.
     const target = own || global;
     const noTarget = (Boolean(this.val("status_notify")) || Boolean(this.val("status_backup_alert")) || LOAD_KINDS.some((k) => this.val(`status_${k}_alert`))) && (!target || target === "none");
-    const select = `<span class="opt-select"><select data-st-target aria-label="${escape(t("optNotifyTargetTab"))}">${options
-      .map(([val, text]) => `<option value="${escape(val)}"${val === own ? " selected" : ""}>${escape(text)}</option>`)
-      .join("")}</select>${this.h.mdi("chevronDown", 18)}</span>`;
+    const select = `<span class="opt-select"><select data-st-target aria-label="${escape(t("optNotifyTargetTab"))}">${this.h.optionsHtml(options, own, escape)}</select>${this.h.mdi("chevronDown", 18)}</span>`;
     // Empfänger (seit 2.77.0 ein eigener Abschnitt oben): gilt für alle Meldungen der Status-App, bei Stillstand wie bei hoher Auslastung
     return `<div class="set-title">${escape(t("stTargetTitle"))}</div>
       <div class="opt"><div class="opt-line"><span class="opt-label">${escape(t("optNotifyTargetTab"))}</span>${select}</div>

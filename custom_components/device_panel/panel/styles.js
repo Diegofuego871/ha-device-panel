@@ -3058,7 +3058,7 @@ dialog.learn-dlg.lrn-embed { position: relative; inset: auto; margin: 0; width: 
 @media (max-width: 520px) { .rg-sum-btns .dlg-btn { padding: 0 8px; white-space: nowrap; } }
 .rg-filter { margin: 10px 0 12px; }
 .rg-filter .rg-t2 { margin-left: 6px; }
-@media (max-width: 600px) { .rg-filter .sub-tab { padding-left: 8px; padding-right: 8px; font-size: 14px; } }
+@media (max-width: 600px) { .rg-filter .sub-tab { padding-left: 6px; padding-right: 6px; font-size: 13px; white-space: nowrap; } .rg-filter .rg-t2 { margin-left: 4px; font-size: 12px; } }
 .rg-rows { display: grid; }
 .rg-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: start; padding: 12px; margin-bottom: 10px; border: 1px solid var(--dp-divider); border-radius: 14px; background: var(--dp-card); }
 .rg-row.ha { background: var(--dp-subtle); }

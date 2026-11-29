@@ -11,6 +11,11 @@ Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 
 - `charge.py` `known_rechargeable`: Lademeldung gilt (global + Gerät/Integration), oder am Gerät ausdrücklich "Ein", oder Live-Aktivität für das Gerät an; `rechargeable()` und `charging_of()` nutzen sie (vorher nur `enabled()` mit globalem Schalter). Test `test_rechargeable_by_device_charge_or_live`.
 
+## Stand (2.248.1, Filterleiste der Empfängergruppen gleitet)
+
+- Auswahl der Push-Ziele (Wunsch des Nutzers): überall ohne "notify." und in Blöcken (Gruppen: eigene zuerst, dann von Home Assistant; Dienste; Entitäten). Gemeinsam in `panel/targets.js` (`targetRows`, `optionsHtml`; über `deps` an `StatusUi` und `WizardUi` gegeben, weil die Module mit `?v=` geladen werden und keine eigenen Importe haben); Backend: `options_api.notify_targets` kennzeichnet Gruppen mit `"group": "own"|"ha"` (`recipient_groups.group_services`). Magic Push hat eine eigene Liste (`targetListHtml`, Blöcke schon vorher). Die Liste der Ziele in den offenen Einstellungen wird nach dem Anlegen oder Entfernen einer Gruppe neu geholt (`_refreshSettingsTargets`). `manifest.json`: `notify` in `after_dependencies`.
+- Fehler (Nutzer, iPhone): die Kapsel der Filterleiste sprang. Ursache: `host._initSeg(dlg)` bei jedem Zeichnen; `initSeg` (seg.js) setzt `this._segLast` zurück und legt neue Beobachter an, die gemerkte Lage aller Kapseln ging verloren. Regel: `_initSeg` nur einmal für die Wurzel (im Aufbau des Panels), neue Leisten bekommen nur die Klassen `.sub-tabs`/`.sub-tab` und einen Schlüssel (`data-dlg`). Test in `recipients-e2e` (Klasse `go` an `.seg-pill`).
+
 ## Stand (2.248.0, Empfängergruppen)
 
 - Nutzerwunsch (2026-11-29): wie Alarmageddon (1.100.0) eigene Benachrichtigungsgruppen. Entscheide des Nutzers: Kapitel ganz oben im Reiter "Allgemein" von "Überwachung und Meldungen" (nicht eigener Abschnitt), Bearbeiten in einem Schritt, im Assistenten (Schritt "Meldungen", ganz oben) dasselbe Fenster. Name "Empfängergruppen" (von Alarmageddon übernommen). Mockups: `docs/mockups/recipient-groups-v1`.

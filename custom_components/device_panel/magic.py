@@ -1516,7 +1516,7 @@ def targets_payload(hass: HomeAssistant, current: list[str]) -> list[dict[str, A
 
     groups = notify_groups(hass)
     out = [
-        {"value": t["value"], "kind": "group" if t["value"] in groups else t["kind"]}
+        {"value": t["value"], "kind": "group" if t["value"] in groups or t.get("group") else t["kind"]}
         for t in notify_targets(hass, NOTIFY_NONE)
         if t["kind"] in ("service", "entity")
     ]

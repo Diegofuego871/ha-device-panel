@@ -1936,7 +1936,10 @@ export const STRINGS = {
     optNotifyTargetInfo:
       "Alle Push-Meldungen von Device Panel gehen an dieses Ziel; auch Gruppen (z. B. notify.familie) gehen. Eine notify-Entität bekommt nur Titel und Text, ohne Bild und Klickziel.",
     notifyNone: "Kein Ziel (keine Push-Meldungen)",
-    notifyEntity: (v) => `${v} (Entität)`,
+    // Blöcke der Auswahl der Push-Ziele (seit 2.248.1; die Einträge stehen ohne "notify.")
+    tgGroups: "Gruppen",
+    tgServices: "Dienste",
+    tgEntities: "Entitäten",
     notifyMissing: (v) => `${v} (nicht gefunden)`,
     optClick: "Tipp auf Meldung öffnet",
     optClickShort: "Wohin ein Tipp auf eine Meldung zu einem Gerät führt.",
@@ -5341,7 +5344,9 @@ export const STRINGS = {
     optNotifyTargetInfo:
       "All Device Panel push notifications go to this target; groups (e.g. notify.family) work too. A notify entity only receives title and text, without image and tap target.",
     notifyNone: "No target (no push notifications)",
-    notifyEntity: (v) => `${v} (entity)`,
+    tgGroups: "Groups",
+    tgServices: "Services",
+    tgEntities: "Entities",
     notifyMissing: (v) => `${v} (not found)`,
     optClick: "Tapping the notification opens",
     optClickShort: "Where tapping a notification about a device leads.",

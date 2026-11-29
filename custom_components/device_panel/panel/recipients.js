@@ -128,6 +128,8 @@ export class RecipientGroupsUi {
     }
   }
 
+  // Die gleitende Kapsel der Filter-Leiste setzt seg.js von selbst (ein Beobachter fürs ganze Panel); _initSeg hier nicht aufrufen, es löscht
+  // die gemerkte Lage der Kapseln, und der Wechsel springt dann statt zu gleiten.
   renderList(force = false) {
     const dlg = this.listDlg;
     if (!dlg || (!dlg.open && !force)) return;
@@ -138,7 +140,6 @@ export class RecipientGroupsUi {
       body.innerHTML = this.body();
       const foot = dlg.querySelector("[data-rg-foot]");
       if (foot) foot.innerHTML = this.foot();
-      this.host._initSeg(dlg);
       return;
     }
     dlg.innerHTML = `<div class="dlg-head"><span class="dlg-avatar app app-groups">${mdi("accountMultiple", 28)}</span>
@@ -150,7 +151,6 @@ export class RecipientGroupsUi {
         <details class="hc-about"><summary>${mdi("info", 16)}<span>${escape(this.t("rgAboutTitle"))}</span></summary>
           <ul><li>${escape(this.t("rgAbout1"))}</li><li>${escape(this.t("rgAbout2"))}</li><li>${escape(this.t("rgAbout3"))}</li></ul></details></div>
       <div class="dlg-actions" data-rg-foot>${this.foot()}</div>`;
-    this.host._initSeg(dlg);
   }
 
   foot() {
@@ -300,6 +300,7 @@ export class RecipientGroupsUi {
       this._apply(res);
       this.closeForm();
       this._changed();
+      this.host._refreshSettingsTargets?.();
     } catch (err) {
       f.saving = false;
       f.error = this.errorText(err);
@@ -317,6 +318,7 @@ export class RecipientGroupsUi {
         this.host._toast(this.t("rgError", this.errorText(err)));
       }
       this._changed();
+      this.host._refreshSettingsTargets?.();
     });
   }
 

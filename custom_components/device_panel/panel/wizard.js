@@ -745,8 +745,9 @@ export class WizardUi {
     const { escape, mdi } = this.h;
     const { d, opts } = this.s;
     const none = d.target === "none";
-    const label = (x) => (x.kind === "none" ? this.t("wzMNoTarget") : x.kind === "missing" ? `${x.value} (${this.t("wzMissing")})` : x.value);
-    const targets = (opts.notify_targets || []).map((x) => `<option value="${escape(x.value)}"${x.value === d.target ? " selected" : ""}>${escape(label(x))}</option>`).join("");
+    // Ohne "notify.", in Blöcken (gemeinsame Anzeige targets.js); "Kein Ziel" und "fehlt" haben im Assistenten eigene Wörter
+    const wt = (k, ...a) => (k === "notifyNone" ? this.t("wzMNoTarget") : k === "notifyMissing" ? `${a[0]} (${this.t("wzMissing")})` : this.t(k, ...a));
+    const targets = this.h.optionsHtml(this.h.targetRows(opts.notify_targets, wt), d.target, escape);
     const rows = MSG_ROWS.map((id) => {
       const vals = this.rowValues(id)
         .map(([key, lab, unit]) => {

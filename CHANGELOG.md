@@ -7,6 +7,22 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.248.1] - 2026-11-29
+
+Push targets: the choices are shorter and in blocks; recipient groups: a new group is selectable at once and the filter bar slides again.
+
+### Changed
+
+- **Choice of the push target without "notify." and in blocks:** in every drop-down with a push target (target of the notifications, own target per tab, default recipient of Magic Push, recipient of the routines, the status app, the setup assistant) the entries no longer start with "notify." (the value stays `notify.<name>`, the full name is the tooltip) and stand in blocks: "Groups" (your own recipient groups first, then those of Home Assistant), "Services", "Entities". The addition "(entity)" is gone; "no target" and a target that no longer exists stand without a block. On the phone most entries now fit on one line.
+
+### Fixed
+
+- **A new recipient group was not selectable:** the choice of the target is loaded when the settings open, so a group created in the open settings showed up only after reopening them. After adding or removing a group the choice is reloaded.
+
+- **Filter "All / Own / Home Assistant" in the window "Recipient groups":** the capsule jumped to the new tab instead of sliding like in every other tab bar. The window called the setup of the sliding capsules each time it was drawn, which wipes the remembered position of all capsules; that call is gone (the panel sets the capsules up once). On narrow phones the bar is more compact, so "Home Assistant" with its number is no longer cut off.
+- **Manifest:** `notify` is an `after_dependency` (the panel reads `homeassistant.components.notify.legacy` for the groups of Home Assistant).
+- **Tests:** `recipients-e2e` checks that the capsule slides when the filter changes, that a new group is selectable at once and that the choice shows blocks and no "notify."; a Python test for the group mark of the targets.
+
 ## [2.248.0] - 2026-11-29
 
 Recipient groups: several recipients under one name, as an own notify service.
@@ -6558,6 +6574,7 @@ First pre-release.
   GitHub Actions for HACS/hassfest validation and tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.248.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.248.1
 [2.248.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.248.0
 [2.247.3]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.247.3
 [2.247.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.247.2
