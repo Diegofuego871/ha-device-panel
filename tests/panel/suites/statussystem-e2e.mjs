@@ -8,8 +8,8 @@ let ok = true;
 const check = (l, c, i = "") => { ok &&= !!c; console.log(`${c ? "PASS" : "FAIL"} ${l}${i ? " - " + i : ""}`); };
 const R = `document.querySelector("device-panel").shadowRoot`;
 const TEXT = {
-  de: { title: "System", cpu: "Prozessor (CPU)", ram: "Arbeitsspeicher (RAM)", disk: "Festplatte", host: "Host", ago24: "vor 24 Std.", ago7: "vor 7 Tagen", ago30: "vor 30 Tagen", ago3: "vor 3 Monaten", ago6: "vor 6 Monaten", ago1y: "vor 12 Monaten", now: "jetzt", r: ["24 Std.", "7 Tage", "30 Tage", "3 Monate", "6 Monate", "12 Monate"], noStats: "keine Langzeitstatistik", none: "Kein Sensor gefunden", src: "Quelle der Werte", auto: "Automatisch (Prozessornutzung)", enable: "Sensoren einschalten", undo: "Rückgängig", pending: "lädt die Integration gerade neu", enabled: "Eingeschaltet", add: "System Monitor hinzufügen", optional: "nicht zwingend", size: "{u} von {t} GiB belegt · {f} GiB frei", sizeHint: "Belegter Massenspeicher" },
-  en: { title: "System", cpu: "Processor (CPU)", ram: "Memory (RAM)", disk: "Disk", host: "Host", ago24: "24 h ago", ago7: "7 days ago", ago30: "30 days ago", ago3: "3 months ago", ago6: "6 months ago", ago1y: "12 months ago", now: "now", r: ["24 h", "7 days", "30 days", "3 months", "6 months", "12 months"], noStats: "no long-term statistics", none: "No sensor found", src: "Source of the values", auto: "Automatic (Prozessornutzung)", enable: "Switch on sensors", undo: "To undo", pending: "is reloading the integration", enabled: "Switched on", add: "Add System Monitor", optional: "not required", size: "{u} of {t} GiB used · {f} GiB free", sizeHint: "Belegter Massenspeicher" },
+  de: { title: "System", net: "Netzwerk", cpu: "Prozessor (CPU)", ram: "Arbeitsspeicher (RAM)", disk: "Festplatte", host: "Host", ago24: "vor 24 Std.", ago7: "vor 7 Tagen", ago30: "vor 30 Tagen", ago3: "vor 3 Monaten", ago6: "vor 6 Monaten", ago1y: "vor 12 Monaten", now: "jetzt", r: ["24 Std.", "7 Tage", "30 Tage", "3 Monate", "6 Monate", "12 Monate"], noStats: "keine Langzeitstatistik", none: "Kein Sensor gefunden", src: "Quelle der Werte", auto: "Automatisch (Prozessornutzung)", enable: "Sensoren einschalten", undo: "Rückgängig", pending: "lädt die Integration gerade neu", enabled: "Eingeschaltet", add: "System Monitor hinzufügen", optional: "nicht zwingend", size: "{u} von {t} GiB belegt · {f} GiB frei", sizeHint: "Belegter Massenspeicher" },
+  en: { title: "System", net: "Network", cpu: "Processor (CPU)", ram: "Memory (RAM)", disk: "Disk", host: "Host", ago24: "24 h ago", ago7: "7 days ago", ago30: "30 days ago", ago3: "3 months ago", ago6: "6 months ago", ago1y: "12 months ago", now: "now", r: ["24 h", "7 days", "30 days", "3 months", "6 months", "12 months"], noStats: "no long-term statistics", none: "No sensor found", src: "Source of the values", auto: "Automatic (Prozessornutzung)", enable: "Switch on sensors", undo: "To undo", pending: "is reloading the integration", enabled: "Switched on", add: "Add System Monitor", optional: "not required", size: "{u} of {t} GiB used · {f} GiB free", sizeHint: "Belegter Massenspeicher" },
 };
 
 for (const lang of ["de", "en"]) {
@@ -45,8 +45,8 @@ for (const lang of ["de", "en"]) {
     // Seit 2.73.0 stehen die Kurven im Reiter "System"; die Systemwerte werden erst dort geholt
     check(`[${tag}] Reiter "Dienste" (erster): keine Kurven, noch keine Abfrage der Systemwerte`, await wait(`return r.querySelectorAll("${win} .st-line").length === 8 && !r.querySelector("${win} .st-sys")`) && (await calls("device_panel/status_system")).length === 0);
     await goSystem();
-    await wait(`return r.querySelectorAll("${win} .st-sys").length === 3`);
-    check(`[${tag}] Reiter "${T.title}" mit drei Karten: ${T.cpu}, ${T.ram}, ${T.disk}`, await ev(`const d = r.querySelector("${win}"); const t = [...d.querySelectorAll(".st-sys .st-sys-t b")].map((x) => x.textContent.trim()); return JSON.stringify(t) === ${JSON.stringify(JSON.stringify([T.cpu, T.ram, T.disk]))} && !d.querySelector(".set-title")`));
+    await wait(`return r.querySelectorAll("${win} .st-sys").length === 4`);
+    check(`[${tag}] Reiter "${T.title}" mit vier Karten: ${T.cpu}, ${T.ram}, ${T.disk}, ${T.net}`, await ev(`const d = r.querySelector("${win}"); const t = [...d.querySelectorAll(".st-sys .st-sys-t b")].map((x) => x.textContent.trim()); return JSON.stringify(t) === ${JSON.stringify(JSON.stringify([T.cpu, T.ram, T.disk, T.net]))} && !d.querySelector(".set-title")`));
     check(`[${tag}] Karte ${T.cpu}: Wert 17 %, "${T.host}", Kurve, "${T.ago24}" bis "${T.now}", Ø und Spitze`, await ev(`const c = r.querySelector('${card("cpu")}'); return c.querySelector(".st-sys-val").textContent.replace(/\\s/g, "") === "17%" && c.querySelector(".st-sys-t small").textContent.trim() === ${JSON.stringify(T.host)} && !!c.querySelector(".st-sys-plot path.bh-line") && c.querySelector(".st-sys-foot").textContent.includes(${JSON.stringify(T.ago24)}) && c.querySelector("[data-st-ticks] .now-label").textContent.trim() === ${JSON.stringify(T.now)} && /\\d+ % · .*\\d+ %/.test(c.querySelector(".st-sys-foot .mid").textContent)`));
     check(`[${tag}] Alle drei Karten mit Zeitraumleiste aus sechs Knöpfen und gleitender Kapsel`, await wait(`const d = r.querySelector("${win}"); return ["cpu", "ram", "disk"].every((k) => JSON.stringify([...d.querySelectorAll('[data-st-metric-card="' + k + '"] .sub-tab')].map((x) => x.textContent.trim())) === ${JSON.stringify(JSON.stringify(T.r))} && !!d.querySelector('[data-st-metric-card="' + k + '"] .sub-tabs > .seg-pill'))`));
     // Festplatte in Gigabyte: "318,4 von 530,7 GiB belegt · 212,3 GiB frei" (Zahlenformat der HA-Sprache), nur bei der Festplatte
@@ -87,7 +87,7 @@ for (const lang of ["de", "en"]) {
     // Quelle: automatisch oder ein eigener Sensor; Auswahl mit Suchfeld (Entitäten, nicht Geräte); seit 2.72.0 im Reiter "Einstellungen"
     check(`[${tag}] Reiter "System": keine Auswahl der Quelle mehr (sie steht im Reiter Einstellungen)`, await ev(`return !r.querySelector('${win} .st-pickbtn')`));
     await goSettings();
-    check(`[${tag}] "${T.src}": drei Auswahlknöpfe, Voreinstellung "${T.auto}"`, await ev(`const b = [...r.querySelectorAll('${win} .st-pickbtn')]; return b.length === 3 && b[0].textContent.trim() === ${JSON.stringify(T.auto)} && !r.querySelector('${win} select[data-st-metric]')`));
+    check(`[${tag}] "${T.src}": vier Auswahlknöpfe, Voreinstellung "${T.auto}"`, await ev(`const b = [...r.querySelectorAll('${win} .st-pickbtn')]; return b.length === 4 && b[0].textContent.trim() === ${JSON.stringify(T.auto)} && !r.querySelector('${win} select[data-st-metric]')`));
     await tap(`${win} [data-st-pick="ram"]`);
     check(`[${tag}] Auswahl RAM: Suchfeld mit Lupe im Feld, "Automatisch" oben, höchstens 60 Einträge mit Hinweis auf weitere`, await wait(`const d = r.querySelector("${win}"); const rows = [...d.querySelectorAll(".st-pick-list .st-opt")]; return !!d.querySelector('.st-pick label.list-search input[type="search"][data-st-pickq]') && rows.length === 60 + 1 && rows[0].dataset.stChoose === "" && /^(Weitere|\\d+ more)/.test(d.querySelector(".st-pick-list .st-sys-note")?.textContent.trim() || "")`));
     check(`[${tag}] Einträge zeigen Name und Entität (sensor.…); Sensoren, die passen (Prozent), stehen vor den anderen`, await ev(`const rows = [...r.querySelectorAll('${win} .st-pick-list .st-opt')].slice(1); return rows.every((x) => x.querySelector("small")?.textContent.startsWith("sensor.")) && !rows.slice(0, 5).some((x) => x.dataset.stChoose === "sensor.wohnzimmer_temperatur")`));
@@ -148,7 +148,7 @@ for (const lang of ["de", "en"]) {
     // Sensoren ausgeschaltet gefunden: Hinweis mit Namen und Knopf zum Einschalten
     await p.evaluate(() => { window.__systemOff = true; window.__wsCalls = []; });
     await ev(`r.host._status.loadSystem()`);
-    check(`[${tag}] Sensoren nur ausgeschaltet: jede Karte nennt sie und hat den Knopf "${T.enable}"`, await wait(`const c = [...r.querySelectorAll("${win} .st-sys")]; return c.length === 3 && c.every((x) => x.querySelector("[data-st-enable-ask]")?.textContent.trim() === ${JSON.stringify(T.enable)} && x.textContent.includes("System Monitor"))`));
+    check(`[${tag}] Sensoren nur ausgeschaltet: jede Karte nennt sie und hat den Knopf "${T.enable}"`, await wait(`const c = [...r.querySelectorAll("${win} .st-sys")]; return c.length === 4 && c.every((x) => x.querySelector("[data-st-enable-ask]")?.textContent.trim() === ${JSON.stringify(T.enable)} && x.textContent.includes("System Monitor"))`));
     await tap(`${card("cpu")} [data-st-enable-ask]`);
     await tap(`${card("cpu")} [data-st-enable]`);
     check(`[${tag}] Einschalten: status_system_enable mit kind cpu, der Hinweis "${T.enabled}" folgt`, await wait(`return r.querySelector('${card("cpu")} .st-sys-note.ok')?.textContent.includes(${JSON.stringify(T.enabled)})`) && (await calls("device_panel/status_system_enable")).some((m) => m.kind === "cpu"));
@@ -157,7 +157,7 @@ for (const lang of ["de", "en"]) {
     // Nichts gefunden: Hinweis statt Kurve
     await p.evaluate(() => { window.__systemNone = true; });
     await ev(`r.host._status.loadSystem()`);
-    check(`[${tag}] ohne Sensor: Hinweis "${T.none}" auf jeder Karte, keine Kurve`, await wait(`const c = [...r.querySelectorAll("${win} .st-sys")]; return c.length === 3 && c.every((x) => x.querySelector(".st-sys-note")?.textContent.includes(${JSON.stringify(T.none)}) && !x.querySelector(".st-sys-plot"))`));
+    check(`[${tag}] ohne Sensor: Hinweis "${T.none}" auf den drei Karten (das Netzwerk hat einen eigenen Hinweis, statusnet-e2e), keine Kurve`, await wait(`const all = [...r.querySelectorAll("${win} .st-sys")]; const c = all.filter((x) => x.dataset.stMetricCard !== "net"); return all.length === 4 && c.every((x) => x.querySelector(".st-sys-note")?.textContent.includes(${JSON.stringify(T.none)}) && !x.querySelector(".st-sys-plot"))`));
     // "System Monitor" nicht eingerichtet: Hinweis, dass es nicht zwingend ist, und Knopf zur Seite "Integration hinzufügen"
     await p.evaluate(() => { window.__systemNoInteg = true; });
     await ev(`r.host._status.loadSystem()`);
@@ -166,7 +166,7 @@ for (const lang of ["de", "en"]) {
     check(`[${tag}] Knopf öffnet in Home Assistant die Seite "Integration hinzufügen" für System Monitor (Fenster schliesst)`, await wait(`return !r.querySelector("${win}").open`) && (await p.evaluate(() => location.pathname + location.search)) === "/config/integrations/dashboard/add?domain=systemmonitor");
     await p.evaluate(() => { window.__systemNone = false; window.__systemNoInteg = false; });
     await ev(`r.host._status.open("system")`);
-    await wait(`return r.querySelectorAll("${win} .st-sys").length === 3 && r.querySelector('${card("cpu")} .st-sys-plot')`);
+    await wait(`return r.querySelectorAll("${win} .st-sys").length === 4 && r.querySelector('${card("cpu")} .st-sys-plot')`);
 
     // Eben eingeschaltet, Integration lädt noch neu: kein Fehler, sondern ein ruhiger Hinweis
     await p.evaluate(() => { window.__systemPending = true; });
@@ -178,7 +178,7 @@ for (const lang of ["de", "en"]) {
     // Fehler beim Lesen: Meldung, die Karten bleiben
     await p.evaluate(() => { window.__systemFails = "boom"; });
     await ev(`r.host._status.loadSystem()`);
-    check(`[${tag}] Fehler beim Lesen: Meldung "boom"`, await wait(`return !!r.querySelector("${win} .dlg-error") && r.querySelector("${win} .dlg-error").textContent.includes("boom") && r.querySelectorAll("${win} .st-sys").length === 3`));
+    check(`[${tag}] Fehler beim Lesen: Meldung "boom"`, await wait(`return !!r.querySelector("${win} .dlg-error") && r.querySelector("${win} .dlg-error").textContent.includes("boom") && r.querySelectorAll("${win} .st-sys").length === 4`));
     await p.evaluate(() => { window.__systemFails = null; });
     check(`[${tag}] keine JS-Fehler`, errors.length === 0, errors.join(" | "));
     await ctx.close();

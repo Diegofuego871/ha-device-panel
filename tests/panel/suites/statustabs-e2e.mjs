@@ -48,7 +48,7 @@ for (const lang of ["de", "en"]) {
     // Reiter "System": die drei Kurven, sonst nichts; erst jetzt werden die Systemwerte geholt
     await p.evaluate(() => { window.__wsCalls = []; });
     await tap(`${win} [data-st-tab="system"]`);
-    check(`[${tag}] Reiter "${T.tabs[1]}": drei Karten, kein Zustand, keine Einstellungen, keine Leiste, Systemwerte geholt`, await wait(`const d = r.querySelector("${win}"); return d.querySelectorAll(".st-sys").length === 3 && d.querySelector('[data-st-tab="system"]').classList.contains("on") && !d.querySelector(".st-banner, .st-line, [data-st-notify], [data-st-limit], .set-title") && !d.querySelector("[data-st-foot] .dlg-actions")`) && (await calls("device_panel/status_system")).length >= 1);
+    check(`[${tag}] Reiter "${T.tabs[1]}": vier Karten, kein Zustand, keine Einstellungen, keine Leiste, Systemwerte geholt`, await wait(`const d = r.querySelector("${win}"); return d.querySelectorAll(".st-sys").length === 4 && d.querySelector('[data-st-tab="system"]').classList.contains("on") && !d.querySelector(".st-banner, .st-line, [data-st-notify], [data-st-limit], .set-title") && !d.querySelector("[data-st-foot] .dlg-actions")`) && (await calls("device_panel/status_system")).length >= 1);
     await p.waitForTimeout(500);
     await p.screenshot({ path: `${outDir}/statustabs-${tag.replace("/", "-")}-sys.png` });
     await tap(`${win} [data-st-tab="services"]`);
@@ -94,7 +94,7 @@ for (const lang of ["de", "en"]) {
     await tap(`dialog.discard-dlg [data-dd="yes"]`);
     check(`[${tag}] "${T.discard}": Fenster zu, nichts geschickt`, await wait(`return !r.querySelector("${win}").open`) && (await calls("device_panel/set_options")).length === 0);
     await ev(`r.host._status.open("system")`);
-    check(`[${tag}] erneut mit open("system") geöffnet (wie der Push bei hoher Auslastung): Reiter "${T.tabs[1]}", Kurven, Entwurf weg`, await wait(`const d = r.querySelector("${win}"); return d.open && d.querySelector('[data-st-tab="system"]').classList.contains("on") && d.querySelectorAll(".st-sys").length === 3`));
+    check(`[${tag}] erneut mit open("system") geöffnet (wie der Push bei hoher Auslastung): Reiter "${T.tabs[1]}", Kurven, Entwurf weg`, await wait(`const d = r.querySelector("${win}"); return d.open && d.querySelector('[data-st-tab="system"]').classList.contains("on") && d.querySelectorAll(".st-sys").length === 4`));
     await ev(`r.host._status.close()`);
     await ev(`r.host._status.open()`);
     check(`[${tag}] erneut geöffnet: Reiter "${T.tabs[0]}", Entwurf weg (Grenze 99)`, await wait(`const d = r.querySelector("${win}"); return d.open && d.querySelector('[data-st-tab="services"]').classList.contains("on") && !!d.querySelector(".st-banner")`) && (await ev(`return r.querySelector("${win}").open`)));

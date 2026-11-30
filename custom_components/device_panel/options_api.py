@@ -165,6 +165,7 @@ from .const import (
     CONF_STATUS_CPU_LIMIT,
     CONF_STATUS_DISK_ALERT,
     CONF_STATUS_DISK_ENTITY,
+    CONF_STATUS_NET_IFACE,
     CONF_STATUS_DISK_MINUTES,
     CONF_STATUS_DISK_LIMIT,
     CONF_STATUS_NOTIFY,
@@ -504,6 +505,19 @@ def _sensor_option(value: Any) -> str:
     return text
 
 
+_IFACE_RE = re.compile(r"^[a-z0-9_]{1,40}$")
+
+
+def _iface_option(value: Any) -> str:
+    """Netzwerk-Schnittstelle für die Status-App (so wie System Monitor sie im unique_id führt, klein und mit Unterstrich) oder leer (= automatisch)."""
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    if not isinstance(value, str) or not _IFACE_RE.match(text):
+        raise vol.Invalid("Schnittstelle erwartet (zum Beispiel end0)")
+    return text
+
+
 def _ai_task(value: Any) -> str:
     """KI-Aufgabe: ai_task-Entität oder leer (= Standard von HA)."""
     text = str(value or "").strip()
@@ -775,6 +789,7 @@ PANEL_SCHEMA = vol.Schema(
         **{vol.Optional(key): _notify_override for key in NOTIFY_TOPICS.values()},
         vol.Optional(CONF_AI_TASK): _ai_task,
         **{vol.Optional(key): _sensor_option for key in (CONF_STATUS_CPU_ENTITY, CONF_STATUS_RAM_ENTITY, CONF_STATUS_DISK_ENTITY)},
+        vol.Optional(CONF_STATUS_NET_IFACE): _iface_option,
         vol.Optional(CONF_AI_PROMPT): ai_prompt,
         vol.Optional(CONF_NOTIFY_CLICK): vol.In(CLICK_TARGETS),
         vol.Optional(CONF_BATTERY_PUSH_MODE): vol.In(PUSH_MODES),
@@ -903,6 +918,8 @@ def values_from(options: Mapping[str, Any]) -> dict[str, Any]:
     for key in (CONF_STATUS_CPU_ENTITY, CONF_STATUS_RAM_ENTITY, CONF_STATUS_DISK_ENTITY):
         sensor = str(options.get(key) or "").strip()
         values[key] = sensor if _SENSOR_RE.match(sensor) else ""
+    iface = str(options.get(CONF_STATUS_NET_IFACE) or "").strip()
+    values[CONF_STATUS_NET_IFACE] = iface if _IFACE_RE.match(iface) else ""
     task = str(options.get(CONF_AI_TASK) or "").strip()
     values[CONF_AI_TASK] = task if _AI_TASK_RE.match(task) else ""
     try:

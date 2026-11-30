@@ -2387,6 +2387,20 @@ dialog.app-dlg::backdrop { background: rgba(0,0,0,0.5); }
 .bh-grid.bh-v { stroke-dasharray: 2 4; opacity: 0.7; }
 .st-sys-foot { display: flex; justify-content: space-between; gap: 8px; margin: 2px 0 0 30px; font-size: 11.5px; color: var(--dp-text3); }
 .st-sys-foot .mid { color: var(--dp-text2); text-align: center; flex: 1; }
+/* Netzwerk-Karte (seit 2.249.0, docs/mockups/network-v1, A): zwei Linien, Eingang (Akzent, mit Fläche) und Ausgang (violett), Werte im Kopf, Summen darunter */
+.nw-in { --nw: var(--dp-primary); }
+.nw-out { --nw: #a78bfa; }
+.st-sys-plot .bh-line.nw-l-in { stroke: var(--dp-primary); }
+.st-sys-plot .bh-line.nw-l-out { stroke: #a78bfa; }
+.st-sys-plot .bh-area.nw-a-in { fill: color-mix(in srgb, var(--dp-primary) 16%, transparent); }
+.nw-vals { display: flex; gap: 14px; align-items: baseline; flex: none; }
+.nw-val { font-size: 22px; font-weight: 500; font-variant-numeric: tabular-nums; line-height: 1.1; text-align: right; }
+.nw-val small { font-size: 12.5px; margin-left: 2px; color: var(--dp-text2); }
+.nw-val i { display: block; font-style: normal; font-size: 11px; color: var(--nw); margin-bottom: 1px; letter-spacing: .03em; text-transform: uppercase; }
+.nw-sum { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 0; }
+.nw-sum > div { padding: 8px 10px; border-radius: 12px; background: var(--dp-bg); font-size: 12px; color: var(--dp-text2); min-width: 0; }
+.nw-sum > div span { color: var(--nw); }
+.nw-sum > div b { display: block; font-size: 15px; font-weight: 500; color: var(--dp-text); font-variant-numeric: tabular-nums; margin-top: 1px; }
 .st-ctl { display: inline-flex; align-items: center; gap: 14px; flex: none; }
 /* Platz des Schalters in der Zeile Mindestdauer, damit das Feld über denen der Grenzen steht (seit 2.74.0) */
 .st-ctl .st-pad { flex: none; width: 36px; height: 20px; }

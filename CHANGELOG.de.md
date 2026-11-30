@@ -7,6 +7,21 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.249.0] - 2026-11-30
+
+Status-App: neue Karte "Netzwerk" mit dem Verkehr rein und raus.
+
+### Hinzugefügt
+
+- **Karte "Netzwerk" in Status › System (ganz unten, unter der Festplatte):** eine Grafik mit zwei Linien, Eingang (mit Fläche) und Ausgang, in kbit/s, Mbit/s oder Gbit/s (die Achse wählt die Einheit). Der Kopf zeigt beide aktuellen Werte; unter der Grafik stehen Ø und Spitze je Richtung, und zwei Kacheln zeigen den Verkehr des Zeitraums in kB, MB, GB oder TB (zum Beispiel "18,4 GB"). Die sechs Zeiträume (24 Stunden bis 12 Monate) gelten wie bei den anderen Karten: Der Reiter wechselt sofort, die alte Grafik bleibt gedimmt unter den drei Punkten, und nur diese Karte wird neu geholt.
+- **Quelle:** die Zähler "Netzwerkeingang" und "Netzwerkausgang" der Schnittstelle von "System Monitor" (kumuliert, in Home Assistant schon eingeschaltet, mit Langzeitstatistik). Das Panel rechnet die Rate aus den Differenzen: bis 7 Tage aus dem Verlauf, ab 30 Tagen aus der Langzeitstatistik (Stunden- und Tagessummen). Ein Zurücksetzen des Zählers (Neustart der Maschine) und eine Lücke von mehr als 3 Stunden zählen als kein Verkehr, nie als Sprung. Die fertigen Raten-Sensoren von System Monitor ("throughput") sind standardmässig ausgeschaltet und werden nicht gebraucht.
+- **Schnittstelle:** Automatisch ist die mit dem meisten Verkehr (Docker, veth, Brücken und lo nur, wenn es sonst keine gibt); unter Status › Einstellungen › "Quelle der Werte" wählt eine vierte Zeile "Netzwerk" eine andere (Option `status_net_interface`; Teil der Sicherung, Bereich "Überwachung und Meldungen").
+- **Hinweise, wenn etwas fehlt:** "System Monitor" nicht eingerichtet (mit dem Knopf "System Monitor hinzufügen"), Zähler ausgeschaltet (Liste und Knopf "Sensoren einschalten", nur auf Klick, wie bei den anderen Karten), die gewählte Schnittstelle gibt es nicht mehr, oder gar kein Zähler. Mockups: `docs/mockups/network-v1`.
+
+### Geändert
+
+- **Status › System:** vier Karten statt drei; der Web-Socket-Befehl `device_panel/status_system` kennt die Karte `net` in `ranges` und `kinds` und liefert die Liste `interfaces`; `status_system_enable` nimmt `net`.
+
 ## [2.248.2] - 2026-11-29
 
 Empfängergruppen: Die Auswahl der Mitglieder zeigt nur den Namen.
@@ -6688,6 +6703,7 @@ Erste Vorabversion.
   GitHub Actions für die Prüfungen von HACS und hassfest sowie die Tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.249.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.249.0
 [2.248.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.248.2
 [2.248.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.248.1
 [2.248.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.248.0

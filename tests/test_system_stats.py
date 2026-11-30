@@ -119,7 +119,9 @@ async def test_without_recorder_and_without_sensors(hass: HomeAssistant, hass_ws
     await _setup(hass)
     client = await hass_ws_client(hass)
     res = (await _ws(client, 1, type=f"{DOMAIN}/status_system"))["result"]
-    assert [m["id"] for m in res["metrics"]] == ["cpu", "ram", "disk"] and all(m["entity_id"] is None and m["points"] == [] for m in res["metrics"])
+    # Seit 2.249.0 kommt als vierte Karte das Netzwerk (Punkte je Richtung)
+    assert [m["id"] for m in res["metrics"]] == ["cpu", "ram", "disk", "net"]
+    assert all(m["entity_id"] is None and m["points"] in ([], {"in": [], "out": []}) for m in res["metrics"])
     cpu = _sensor(hass, "systemmonitor", "processor_use", "12", "Prozessornutzung")
     res = (await _ws(client, 2, type=f"{DOMAIN}/status_system"))["result"]
     m = res["metrics"][0]
@@ -167,7 +169,7 @@ async def test_history_for_cpu_and_statistics_for_the_disk(recorder_mock, hass: 
     assert week["days"] == 7 and week["source"] != "statistics" and quarter["days"] == 90 and quarter["source"] == "statistics"
     # Je Kurve ein eigener Zeitraum: CPU 30 Tage, Festplatte 24 Std.; unbekannte Werte werden abgelehnt
     mixed = (await _ws(client, 7, type=f"{DOMAIN}/status_system", range="24h", ranges={"cpu": "30d", "disk": "24h"}))["result"]
-    assert mixed["ranges"] == {"cpu": "30d", "ram": "24h", "disk": "24h"} and mixed["metrics"][0]["days"] == 30 and mixed["metrics"][1]["days"] == 1
+    assert mixed["ranges"] == {"cpu": "30d", "ram": "24h", "disk": "24h", "net": "24h"} and mixed["metrics"][0]["days"] == 30 and mixed["metrics"][1]["days"] == 1
     assert not (await _ws(client, 8, type=f"{DOMAIN}/status_system", range="24h", ranges={"cpu": "3d"}))["success"]
 
 
@@ -398,10 +400,10 @@ async def test_status_system_only_the_asked_kinds(hass: HomeAssistant, hass_ws_c
     client = await hass_ws_client(hass)
     res = (await _ws(client, 1, type=f"{DOMAIN}/status_system", range="24h", ranges={"cpu": "7d", "ram": "24h", "disk": "30d"}, kinds=["cpu"]))["result"]
     assert [m["id"] for m in res["metrics"]] == ["cpu"] and res["metrics"][0]["days"] == 7
-    assert res["ranges"] == {"cpu": "7d", "ram": "24h", "disk": "30d"}
-    assert "candidates" in res and "integrations" in res
+    assert res["ranges"] == {"cpu": "7d", "ram": "24h", "disk": "30d", "net": "24h"}
+    assert "candidates" in res and "integrations" in res and "interfaces" in res
     # ohne Angabe: alle drei, in fester Reihenfolge
     res = (await _ws(client, 2, type=f"{DOMAIN}/status_system"))["result"]
-    assert [m["id"] for m in res["metrics"]] == ["cpu", "ram", "disk"]
+    assert [m["id"] for m in res["metrics"]] == ["cpu", "ram", "disk", "net"]
     assert not (await _ws(client, 3, type=f"{DOMAIN}/status_system", kinds=["gpu"]))["success"]
     assert not (await _ws(client, 4, type=f"{DOMAIN}/status_system", kinds=[]))["success"]

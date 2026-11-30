@@ -13,7 +13,7 @@ PANEL_HTML_FILE = "panel.html"
 STATIC_URL_PATH = f"/{DOMAIN}"
 PANEL_STATIC_URL_PATH = f"{STATIC_URL_PATH}/panel"
 # Cache-Buster: bei jeder Änderung unter panel/ von Hand erhöhen.
-PANEL_VERSION = "566"
+PANEL_VERSION = "567"
 PANEL_PAGE_URL = f"{PANEL_STATIC_URL_PATH}/{PANEL_HTML_FILE}?v={PANEL_VERSION}"
 # Dashboard-Karten (seit 2.216.0): ES-Modul im Ordner des Panels; ?v= ist der Cache-Buster
 CARD_URL = f"{PANEL_STATIC_URL_PATH}/card.js?v={PANEL_VERSION}"
@@ -292,6 +292,8 @@ CONF_STATUS_BACKUP_AUTO = "status_backup_auto"
 CONF_STATUS_CPU_ENTITY = "status_cpu_entity"
 CONF_STATUS_RAM_ENTITY = "status_ram_entity"
 CONF_STATUS_DISK_ENTITY = "status_disk_entity"
+# Netzwerk (seit 2.249.0): Schnittstelle von "System Monitor" (zum Beispiel "end0"); leer = automatisch (die mit dem meisten Verkehr)
+CONF_STATUS_NET_IFACE = "status_net_interface"
 # Meldung bei hoher Auslastung (seit 2.71.0): je Art ein Schalter (Standard an) und eine Grenze in Prozent (Standard 99)
 CONF_STATUS_CPU_ALERT = "status_cpu_alert"
 CONF_STATUS_RAM_ALERT = "status_ram_alert"

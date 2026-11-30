@@ -740,7 +740,7 @@
     notify_delay: 2, notify_fields: ["area", "integration", "since"], notify_exclude_integrations: [], persistent_exclude_integrations: [],
     outage_persistent: false, battery_push_exclude_integrations: [], battery_fields: ["battery", "area"],
     signal_low: {}, signal_low_integrations: {},
-    routines_pause: false, routines_pause_until: 0, routines_catch_up: 10, protocol_max_mb: 30, protocol_max_entries: 5000, log_max_mb: 10, log_max_entries: 4000, availability_keep_days: 365, availability_max_mb: 20, signal_keep_days: 365, signal_max_mb: 50, push_keep_days: 365, push_max_mb: 10, routines_notify_error: true, status_notify: true, notify_service_status: "", status_cpu_alert: true, status_backup_alert: true, status_backup_time: "", status_backup_minutes: 180, status_backup_auto: true, status_ram_alert: true, status_disk_alert: true, status_cpu_limit: 99, status_ram_limit: 99, status_disk_limit: 99, status_cpu_minutes: 3, status_ram_minutes: 3, status_disk_minutes: 3, status_cpu_entity: "", status_ram_entity: "", status_disk_entity: "",
+    routines_pause: false, routines_pause_until: 0, routines_catch_up: 10, protocol_max_mb: 30, protocol_max_entries: 5000, log_max_mb: 10, log_max_entries: 4000, availability_keep_days: 365, availability_max_mb: 20, signal_keep_days: 365, signal_max_mb: 50, push_keep_days: 365, push_max_mb: 10, routines_notify_error: true, status_notify: true, notify_service_status: "", status_cpu_alert: true, status_backup_alert: true, status_backup_time: "", status_backup_minutes: 180, status_backup_auto: true, status_ram_alert: true, status_disk_alert: true, status_cpu_limit: 99, status_ram_limit: 99, status_disk_limit: 99, status_cpu_minutes: 3, status_ram_minutes: 3, status_disk_minutes: 3, status_cpu_entity: "", status_ram_entity: "", status_disk_entity: "", status_net_interface: "",
     notify_new: false, new_window: 5, notify_charge: false, charge_full: 100, charge_rise: 20, notify_charge_stop: false, charge_stall: 15, charge_integrations: [], charge_full_integrations: {}, charge_rise_integrations: {}, charge_stall_integrations: {}, charge_stop_integrations: {}, charge_live: false, charge_live_integrations: {}, notify_updates: false, updates_mode: "daily", updates_time: "09:00", updates_window: 5, updates_repeat: "never", updates_kinds: ["core", "addons", "hacs"], updates_exclude: [], updates_include: [], updates_integrations_on: [], updates_integrations_off: [], new_persistent: false, new_fields: ["area", "integration"], new_exclude_integrations: [],
     // Einrichtungsassistent (seit 2.135.0): per ?wizard=new|later|open|done|off, sonst abgeschlossen (bestehende Installation)
     wizard_state: params.get("wizard") || "done", wizard_done_at: 0, wizard_draft: null,
@@ -2060,15 +2060,35 @@
         }
         // Eben eingeschaltet, Integration lädt noch neu (kein Zustand): Karte der Festplatte "pending"
         if (window.__systemPending) disk = { ...base("disk", days), entity_id: "sensor.system_monitor_massenspeicher_auslastung", name: "Massenspeicher-Auslastung /", scope: "host", pending: true };
+        // Netzwerk (seit 2.249.0): zwei Linien in Mbit/s; wie system_stats.async_net. __systemNone: nichts gefunden, __systemOff: Zähler ausgeschaltet,
+        // Option status_net_interface "weg0": gewählt, aber es gibt sie nicht
+        const dn = dayOf[rg("net")];
+        const netBase = { id: "net", entity_id: null, interface: "", name: "", scope: "none", mode: "rate", unit: "Mbit/s", axis_max: 1, start: now - dn * 86400, end: now, days: dn, current: { in: null, out: null }, avg: { in: null, out: null }, max: { in: null, out: null }, total: { in: null, out: null }, source: "none", disabled: [], points: { in: [], out: [] }, missing: false, pending: false, off: false };
+        const netIfaces = window.__systemNone ? [] : ["end0", "wlan0", "docker0"].map((i) => ({ interface: i, off: off }));
+        const netOwn = window.__opts.status_net_interface || "";
+        let net = netBase;
+        if (netOwn && netOwn !== "end0" && netOwn !== "wlan0" && netOwn !== "docker0") net = { ...netBase, interface: netOwn, name: netOwn, scope: "own", missing: true };
+        else if (window.__systemNone || (off && !netOwn)) net = { ...netBase, disabled: off ? [{ entity_id: "sensor.netz_in_end0", name: "Netzwerkeingang end0" }, { entity_id: "sensor.netz_out_end0", name: "Netzwerkausgang end0" }] : [] };
+        else if (off) net = { ...netBase, interface: netOwn, name: netOwn, scope: "own", entity_id: `sensor.netz_in_${netOwn}`, off: true, disabled: [{ entity_id: `sensor.netz_in_${netOwn}`, name: `Netzwerkeingang ${netOwn}` }] };
+        else {
+          const iface = netOwn || "end0";
+          const inn = curve(dn === 1 ? 288 : 200, (x) => Math.max(0.4, 3 + 2 * Math.sin(x * 20) + (x > 0.18 && x < 0.2 ? 38 : 0) + (x > 0.78 && x < 0.9 ? 58 + 14 * Math.sin(x * 70) : 0)), dn);
+          const outt = curve(dn === 1 ? 288 : 200, (x) => Math.max(0.2, 1.2 + 0.8 * Math.sin(x * 33) + (x > 0.8 && x < 0.85 ? 11 : 0)), dn);
+          const r3 = (pts) => pts.map(([t, v]) => [t, Math.round(v * 1000) / 1000]);
+          net = { ...netBase, interface: iface, name: iface, scope: netOwn ? "own" : "host", entity_id: `sensor.netz_in_${iface}`, axis_max: 100, current: { in: 12.4, out: 1.8 }, avg: { in: 6.2, out: 1.9 }, max: { in: 72.4, out: 12.1 },
+            total: { in: 18.4e9 * dn, out: 2.1e9 * dn }, source: ["24h", "7d"].includes(rg("net")) ? "history" : window.__systemNoStats ? "history" : "statistics", points: { in: r3(inn), out: r3(outt) } };
+        }
         const filler = Array.from({ length: 90 }, (_, i) => ({ entity_id: `sensor.fuellung_${i + 1}`, name: `Füllung ${String(i + 1).padStart(2, "0")}`, unit: "%", pref: true }));
         return {
           range,
-          ranges: { cpu: rg("cpu"), ram: rg("ram"), disk: rg("disk") },
+          ranges: { cpu: rg("cpu"), ram: rg("ram"), disk: rg("disk"), net: rg("net") },
+          interfaces: netIfaces,
           integrations: { systemmonitor: !window.__systemNoInteg, hassio: false },
           metrics: [
             mk("cpu", "host", "Prozessornutzung", "sensor.system_monitor_processor_use", dayOf[rg("cpu")], (x) => 14 + 12 * Math.sin(x * 14) + (x > 0.8 && x < 0.86 ? 55 : 0), 17, ["24h", "7d"].includes(rg("cpu")) ? "history" : "statistics"),
             mk("ram", "host", "Arbeitsspeicher", "sensor.system_monitor_memory_use_percent", dayOf[rg("ram")], (x) => 52 + 6 * Math.sin(x * 5), 54, ["24h", "7d"].includes(rg("ram")) ? "history" : "statistics"),
             disk,
+            net,
           ].filter((m) => !msg.kinds || msg.kinds.includes(m.id)),
           candidates: [
             { entity_id: "sensor.mein_server_cpu", name: "Mein Server CPU", unit: "%", pref: true }, { entity_id: "sensor.nas_speicher", name: "NAS Speicher", unit: "%", pref: true },

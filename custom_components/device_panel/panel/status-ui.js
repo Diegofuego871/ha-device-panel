@@ -21,7 +21,7 @@ const LOAD_KINDS = ["cpu", "ram", "disk"];
 // Mindestdauer der Meldung bei hoher Auslastung (seit 2.74.0, seit 2.77.0 je Art): Zahl der Prüfungen in Folge (eine je Minute)
 const minutesKey = (kind) => `status_${kind}_minutes`;
 const STATE_TABS = ["services", "system", "settings"];
-const SYS_OPTION = { cpu: "status_cpu_entity", ram: "status_ram_entity", disk: "status_disk_entity" };
+const SYS_OPTION = { cpu: "status_cpu_entity", ram: "status_ram_entity", disk: "status_disk_entity", net: "status_net_interface" };
 const PART_ORDER = ["routines", "magic", "availability", "battery", "charge", "new", "updates", "signal"];
 
 export class StatusUi {
@@ -39,7 +39,7 @@ export class StatusUi {
     this.sys = null;
     this.sysError = null;
     // Zeitraum je Kurve (seit 2.128.0): bisher gab es ihn nur für die Festplatte
-    this.ranges = { cpu: "24h", ram: "24h", disk: "24h" };
+    this.ranges = { cpu: "24h", ram: "24h", disk: "24h", net: "24h" };
     // Wechsel des Zeitraums (seit 2.208.0): welche Karte gerade lädt, und schon geholte Kurven je Art und Zeitraum (kurz zwischengespeichert)
     this.sysLoading = {};
     this.sysCache = new Map();
@@ -279,6 +279,7 @@ export class StatusUi {
       if (only && this.sys) {
         for (const m of res.metrics) this.mergeMetric(m);
         this.sys.candidates = res.candidates;
+        this.sys.interfaces = res.interfaces;
         this.sys.integrations = res.integrations;
         this.sysLoading = { ...this.sysLoading, [only]: false };
       } else {
@@ -684,6 +685,7 @@ export class StatusUi {
   }
 
   metricHtml(m) {
+    if (m.id === "net") return this.netHtml(m);
     const { escape } = this.h;
     const t = (k, ...a) => this.t(k, ...a);
     const title = t(`stSys${m.id[0].toUpperCase()}${m.id.slice(1)}`);
@@ -730,6 +732,91 @@ export class StatusUi {
     return `<div class="st-sys" data-st-metric-card="${escape(m.id)}"><div class="st-sys-head"><span class="st-sys-t"><b>${escape(title)}</b>${scope ? `<small>${escape(scope)}</small>` : ""}</span>${val}</div>${size}${tabs}${body}</div>`;
   }
 
+  // --- Netzwerk (seit 2.249.0, docs/mockups/network-v1, Variante A): eine Kurve mit zwei Linien, Eingang und Ausgang -----------------------
+
+  // Rate in Mbit/s lesbar: unter 1 in kbit/s, ab 1000 in Gbit/s; eine Nachkommastelle bis 100
+  rate(v) {
+    const [x, unit] = v >= 1000 ? [v / 1000, "Gbit/s"] : v > 0 && v < 1 ? [v * 1000, "kbit/s"] : [v, "Mbit/s"];
+    return { num: Number(x).toLocaleString(this.host._locale?.() || undefined, { maximumFractionDigits: x < 100 ? 1 : 0 }), unit };
+  }
+
+  // Menge in Byte (Summe im Zeitraum), dezimal wie im Netzwerk üblich: kB, MB, GB, TB
+  bytes(n) {
+    const steps = [[1e12, "TB"], [1e9, "GB"], [1e6, "MB"], [1e3, "kB"]];
+    const [div, unit] = steps.find(([d]) => n >= d) || [1, "B"];
+    const x = n / div;
+    return `${Number(x).toLocaleString(this.host._locale?.() || undefined, { maximumFractionDigits: x < 100 ? 1 : 0 })} ${unit}`;
+  }
+
+  // Kurve mit zwei Linien (Eingang mit Fläche); die Achse bis axis_max in der Einheit, die zu ihr passt (kbit/s, Mbit/s, Gbit/s)
+  netPlotHtml(m) {
+    const { escape } = this.h;
+    const span = m.end - m.start || 1;
+    const x = (at) => Math.max(0, Math.min(1000, ((at - m.start) / span) * 1000));
+    const top = m.axis_max || 1;
+    const y = (v) => 100 - Math.max(0, Math.min(100, (v / top) * 100));
+    const path = (pts) => pts.map(([at, v], i) => `${i ? "L" : "M"}${x(at).toFixed(1)},${y(v).toFixed(2)}`).join(" ");
+    const [factor] = top >= 1000 ? [1 / 1000] : top < 1 ? [1000] : [1];
+    const ticks = this.ticks(m);
+    const marks = [top, top / 2, 0];
+    const vlines = ticks.map((tk) => `<line class="bh-grid bh-v" x1="${(tk.pos * 10).toFixed(1)}" x2="${(tk.pos * 10).toFixed(1)}" y1="0" y2="100" vector-effect="non-scaling-stroke"/>`).join("");
+    const grid = vlines + marks.map((v) => `<line class="bh-grid" x1="0" x2="1000" y1="${y(v)}" y2="${y(v)}" vector-effect="non-scaling-stroke"/>`).join("");
+    const labels = marks.map((v) => `<span class="st-sys-y" style="top:${y(v)}%">${this.num(v * factor)}</span>`).join("");
+    const { in: inn, out } = m.points;
+    const area = inn.length ? `${path(inn)} L${x(inn[inn.length - 1][0]).toFixed(1)},100 L${x(inn[0][0]).toFixed(1)},100 Z` : "";
+    const tickRow = `<div class="avail-ticks bh-ticks st-sys-ticks" data-st-ticks>${ticks
+      .map((tk) => `<span class="${tk.minor ? "minor" : ""}" style="left:${tk.pos.toFixed(2)}%">${escape(tk.label)}</span>`)
+      .join("")}<span class="now-label">${escape(this.t("stSysNow"))}</span></div>`;
+    return `<div class="st-sys-plot" data-st-plot="net"><svg class="bh-svg" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">${grid}${
+      inn.length ? `<path class="bh-area nw-a-in" d="${area}"/><path class="bh-line nw-l-in" d="${path(inn)}" vector-effect="non-scaling-stroke"/>` : ""
+    }${out.length ? `<path class="bh-line nw-l-out" d="${path(out)}" vector-effect="non-scaling-stroke"/>` : ""}</svg>${labels}</div>${tickRow}`;
+  }
+
+  netHtml(m) {
+    const { escape } = this.h;
+    const t = (k, ...a) => this.t(k, ...a);
+    const range = this.ranges.net || "24h";
+    const scope = m.scope === "own" ? m.interface : m.interface ? `${t("stSysScope_host")} · ${m.interface}` : "";
+    const val = (dir, cls) => {
+      const v = m.current[dir];
+      const r = v == null ? null : this.rate(v);
+      return `<span class="nw-val ${cls}"><i>${escape(t(dir === "in" ? "stSysNetIn" : "stSysNetOut"))}</i>${r ? `${escape(r.num)}<small>${escape(r.unit)}</small>` : "<small>–</small>"}</span>`;
+    };
+    const head = `<div class="st-sys-head"><span class="st-sys-t"><b>${escape(t("stSysNet"))}</b>${scope ? `<small>${escape(scope)}</small>` : ""}</span>${
+      m.interface && !m.missing && !m.pending && !m.off ? `<span class="nw-vals">${val("in", "nw-in")}${val("out", "nw-out")}</span>` : ""
+    }</div>`;
+    const tabs = `<div class="sub-tabs" role="tablist">${SYS_RANGES.map((k) => `<button type="button" role="tab" class="sub-tab${k === range ? " on" : ""}" data-st-range="${k}" data-st-kind="net" aria-selected="${k === range}">${escape(t(`stSysRange_${k}`))}</button>`).join("")}</div>`;
+    const has = m.points.in.length || m.points.out.length;
+    let body;
+    if (!m.interface) {
+      // Nichts gefunden: ausgeschaltet (Knopf zum Einschalten), System Monitor fehlt (Knopf zum Hinzufügen) oder sonst ein Hinweis
+      const noInteg = this.sys && this.sys.integrations && !this.sys.integrations.systemmonitor && !m.disabled?.length;
+      body = `<p class="st-sys-note">${escape(t(m.disabled?.length ? "stSysOff" : noInteg ? "stSysNetNoInteg" : "stSysNetNone"))}</p>${this.enableHtml(m)}${
+        noInteg ? `<div class="st-sys-act"><button type="button" class="dlg-btn" data-st-add>${this.h.mdi("plus", 18)}${escape(t("stSysAdd"))}</button></div>` : ""
+      }`;
+    }
+    else if (m.missing) body = `<p class="st-sys-note warn">${escape(t("stSysNetMissing"))}</p>`;
+    else if (m.pending) body = `<p class="st-sys-note" role="status">${escape(t("stSysPending"))}</p>`;
+    else if (m.off) body = `<p class="st-sys-note warn">${escape(t("stSysNetOff"))}</p>${this.enableHtml(m)}`;
+    else if (this.sysLoading.net) {
+      // Zeitraum gewechselt: die alte Kurve bleibt gedimmt, die Ladeanzeige liegt darüber (wie bei den anderen Karten)
+      const loader = this.host._loaderHtml("var(--dp-primary)");
+      body = `<div class="pl-ldwrap">${has ? this.netPlotHtml(m) : `<div class="st-sys-plot"></div>`}${loader}</div><div class="st-sys-foot"><span>${escape(t(`stSysAgo_${range}`))}</span><span class="mid"></span></div>`;
+    }
+    else if (!has) body = `<p class="st-sys-note">${escape(t("stSysNoData"))}</p>`;
+    else {
+      const unit = m.axis_max >= 1000 ? "Gbit/s" : m.axis_max < 1 ? "kbit/s" : "Mbit/s";
+      const f = m.axis_max >= 1000 ? 1 / 1000 : m.axis_max < 1 ? 1000 : 1;
+      const n = (v) => (v == null ? "–" : this.num(v * f));
+      const stats = t("stSysNetAvgMax", n(m.avg.in), n(m.max.in), n(m.avg.out), n(m.max.out), unit);
+      const total = (dir) => `<div class="nw-${dir}"><span>${escape(t(dir === "in" ? "stSysNetIn" : "stSysNetOut"))}, ${escape(t(`stSysRange_${range}`))}</span><b>${m.total[dir] == null ? "–" : escape(this.bytes(m.total[dir]))}</b></div>`;
+      body = `${this.netPlotHtml(m)}<div class="st-sys-foot"><span>${escape(t(`stSysAgo_${range}`))}</span><span class="mid">${escape(stats)}</span></div>
+        <div class="nw-sum" data-st-net-sum>${total("in")}${total("out")}</div>
+        ${!["24h", "7d"].includes(range) && m.source !== "statistics" ? `<p class="st-sys-note">${escape(t("stSysNoStats"))}</p>` : ""}`;
+    }
+    return `<div class="st-sys" data-st-metric-card="net">${head}${tabs}${body}</div>`;
+  }
+
   // Sensoren zur Auswahl für die Art: Prozent-Sensoren für CPU und RAM, bei der Festplatte auch Sensoren in Gigabyte; gefiltert nach der Eingabe
   pickOptions(kind) {
     const q = this.ui.pickQ.trim().toLowerCase();
@@ -742,6 +829,15 @@ export class StatusUi {
     return list.filter((c) => !q || `${c.name} ${c.entity_id}`.toLowerCase().includes(q));
   }
 
+  // Schnittstellen zur Auswahl (Netzwerk): Name, bei ausgeschalteten Zählern mit Hinweis; gefiltert nach der Eingabe
+  pickInterfaces() {
+    const q = this.ui.pickQ.trim().toLowerCase();
+    const own = this.val(SYS_OPTION.net) || "";
+    let list = (this.sys?.interfaces || []).map((i) => ({ entity_id: i.interface, name: i.interface, off: i.off }));
+    if (own && !list.some((c) => c.entity_id === own)) list = [{ entity_id: own, name: own }, ...list];
+    return list.filter((c) => !q || c.name.toLowerCase().includes(q));
+  }
+
   pickListHtml(kind) {
     const { escape, mdi } = this.h;
     const t = (k, ...a) => this.t(k, ...a);
@@ -749,13 +845,13 @@ export class StatusUi {
     const m = this.sys.metrics.find((x) => x.id === kind);
     const autoName = m && m.scope !== "own" && m.entity_id ? m.name : "";
     const q = this.ui.pickQ.trim();
-    const all = this.pickOptions(kind);
+    const all = kind === "net" ? this.pickInterfaces() : this.pickOptions(kind);
     const shown = all.slice(0, PICK_MAX);
     const row = (id, name, sub) => `<button type="button" class="st-opt${id === own ? " on" : ""}" role="radio" aria-checked="${id === own}" data-st-kind="${escape(kind)}" data-st-choose="${escape(id)}"><span class="st-opt-t"><b>${escape(name)}</b>${sub ? `<small>${escape(sub)}</small>` : ""}</span>${id === own ? mdi("check", 18) : ""}</button>`;
     const rows = [
       // "Automatisch" steht immer oben (auch wenn die Suche sonst nichts findet), solange nichts getippt ist
       ...(q ? [] : [row("", autoName ? t("stSysAuto", autoName) : t("stSysAutoNone"), "")]),
-      ...shown.map((c) => row(c.entity_id, c.name, c.name === c.entity_id ? "" : c.entity_id)),
+      ...shown.map((c) => row(c.entity_id, c.name, kind === "net" ? (c.off ? t("stSysIfaceOff") : "") : c.name === c.entity_id ? "" : c.entity_id)),
     ];
     if (!shown.length) rows.push(`<p class="st-sys-note">${escape(t("listSearchNone"))}</p>`);
     if (all.length > shown.length) rows.push(`<p class="st-sys-note">${escape(t("stSysPickMore", all.length - shown.length))}</p>`);
@@ -781,7 +877,7 @@ export class StatusUi {
           <button type="button" class="st-pickbtn" data-st-pick="${escape(m.id)}" aria-expanded="${open}" aria-label="${escape(title)}"><span>${escape(label)}</span>${mdi("chevronDown", 18)}</button></div>${picker}</div>`;
       })
       .join("");
-    return `<div class="set-title">${escape(t("stSysSrcTitle"))}</div>${rows}<div class="opt-short">${escape(t("stSysSrcShort"))}</div>`;
+    return `<div class="set-title">${escape(t("stSysSrcTitle"))}</div>${rows}<div class="opt-short">${escape(t("stSysSrcShort"))}</div><div class="opt-short">${escape(t("stSysSrcNet"))}</div>`;
   }
 
   systemHtml() {

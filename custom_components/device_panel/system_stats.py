@@ -14,6 +14,12 @@ Beide Integrationen legen viele dieser Sensoren ausgeschaltet an: Sind sie nur a
 auf Knopfdruck ein. Wer andere Sensoren hat, wählt sie in der App (Optionen status_cpu_entity, status_ram_entity,
 status_disk_entity; leer = automatisch); bei der Festplatte darf es auch ein Sensor in Gigabyte sein.
 
+Netzwerk (seit 2.249.0): Eingang und Ausgang einer Schnittstelle von "System Monitor" als Kurve in Mbit/s. Quelle sind die Zähler
+"network_in_<Schnittstelle>" und "network_out_<Schnittstelle>" (kumuliert, in HA schon eingeschaltet, mit Langzeitstatistik); das Panel
+rechnet die Rate aus den Differenzen (ein Neustart des Zählers, also ein Rückgang, zählt nicht) und die Summe je Zeitraum dazu. Die fertigen
+Raten-Sensoren ("throughput_*") sind standardmässig aus und nur zwischen zwei Abfragen berechnet; das Panel braucht sie nicht. Die
+Schnittstelle wählt das Panel selbst (die mit dem meisten Verkehr, ohne lo, Docker, veth und Brücken) oder der Nutzer (Option status_net_interface).
+
 Zeitraum: CPU und Arbeitsspeicher immer 24 Std., die Festplatte 24 Std., 30 Tage, 6 Monate oder 1 Jahr. Ab 30 Tagen kommt die
 Langzeitstatistik des Recorders (Stundenmittel, ab 6 Monaten Tagesmittel), davor der Verlauf; ohne Statistik reicht der Verlauf nur so
 weit wie die Aufbewahrung des Recorders.
@@ -26,6 +32,7 @@ import logging
 import math
 import time
 from collections.abc import Callable
+from datetime import datetime
 from typing import Any
 
 import voluptuous as vol
@@ -35,12 +42,15 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from .battery_history import _history, _statistics, _value, held, thin
-from .const import CONF_STATUS_CPU_ENTITY, CONF_STATUS_DISK_ENTITY, CONF_STATUS_RAM_ENTITY, DOMAIN
+from .const import CONF_STATUS_CPU_ENTITY, CONF_STATUS_DISK_ENTITY, CONF_STATUS_NET_IFACE, CONF_STATUS_RAM_ENTITY, DOMAIN
 from .options_api import effective
 
 _LOGGER = logging.getLogger(__name__)
 
 KINDS = ("cpu", "ram", "disk")
+# Die Karten der App: dazu das Netzwerk (zwei Linien, eigene Rechnung; die Meldung bei hoher Auslastung kennt es nicht)
+NET = "net"
+ALL_KINDS = (*KINDS, NET)
 OPTION_OF = {"cpu": CONF_STATUS_CPU_ENTITY, "ram": CONF_STATUS_RAM_ENTITY, "disk": CONF_STATUS_DISK_ENTITY}
 # Zeitraum in Tagen, mit denselben Schlüsseln wie der Batterie-Verlauf der Geräte; seit 2.129.0 wählt man ihn für jede der drei Kurven
 # (vorher nur für die Festplatte, CPU und Arbeitsspeicher waren immer 24h)
@@ -68,6 +78,14 @@ _ENABLE_PLATFORMS = ("systemmonitor", "hassio")
 CANDIDATES_MAX = 2000
 # Einheiten der Grössen-Sensoren (System Monitor meldet GiB), in Byte
 _BYTES = {"B": 1, "kB": 1e3, "MB": 1e6, "GB": 1e9, "TB": 1e12, "KiB": 1024, "MiB": 1024**2, "GiB": 1024**3, "TiB": 1024**4}
+# Zähler von System Monitor je Schnittstelle (der Anhang am unique_id nennt sie, klein und mit Unterstrich)
+_NET_PREFIX = {"in": "network_in_", "out": "network_out_"}
+# Schnittstellen, die nicht den Verkehr des Hosts tragen: bei der automatischen Wahl zuletzt (Brücken und virtuelle Paare von Docker)
+_NET_SKIP = ("docker", "veth", "br_", "hassio", "virbr")
+# Ein Abstand zwischen zwei Zählerständen über dieser Dauer (Home Assistant stand, Sensor war nicht verfügbar) zählt nicht als Verkehr
+NET_MAX_GAP_S = 3 * 3600
+# Aktueller Wert: Mittel der letzten Minuten (der Zähler zählt alle 30 Sekunden; ein einzelner Abstand schwankt zu stark)
+NET_CURRENT_S = 300
 # Sensoren der Festplatte von System Monitor: Prozent, belegt, frei (der Anhang am unique_id nennt die Platte: "" für "/")
 _DISK_KEYS = ("disk_use_percent", "disk_use", "disk_free")
 
@@ -381,6 +399,230 @@ async def _longer_history(
     return other, other_source
 
 
+def net_interfaces(hass: HomeAssistant) -> dict[str, dict[str, er.RegistryEntry]]:
+    """Schnittstellen mit Zählern von System Monitor: {Schnittstelle: {"in": Eintrag, "out": Eintrag}} (ein Zähler darf fehlen)."""
+    found: dict[str, dict[str, er.RegistryEntry]] = {}
+    for direction, prefix in _NET_PREFIX.items():
+        for entry in _entries(hass, "systemmonitor", prefix):
+            found.setdefault(str(entry.unique_id)[len(prefix) :], {})[direction] = entry
+    return found
+
+
+def _skipped(iface: str) -> bool:
+    return iface == "lo" or iface.startswith(_NET_SKIP)
+
+
+def _traffic(hass: HomeAssistant, pair: dict[str, er.RegistryEntry]) -> float:
+    """Bisheriger Verkehr der Schnittstelle in Byte (Summe beider Zähler), 0 ohne lesbaren Zähler."""
+    total = 0.0
+    for entry in pair.values():
+        size = _size(hass.states.get(entry.entity_id))
+        total += size[0] * _BYTES[size[1]] if size else 0.0
+    return total
+
+
+def net_choice(hass: HomeAssistant, found: dict[str, dict[str, er.RegistryEntry]], own: str) -> tuple[str | None, str]:
+    """
+    Schnittstelle der Karte: (Name, "own" | "host") oder (None, "none"). Eigene Wahl gilt, auch wenn es sie nicht mehr gibt (die Karte sagt es).
+    Automatisch: Schnittstellen mit eingeschalteten Zählern und Zustand, die mit dem meisten Verkehr (Docker, veth und Brücken nur, wenn es
+    sonst keine gibt); ohne Zustand (eben eingeschaltet, die Integration lädt noch neu) die erste eingeschaltete.
+    """
+    if own:
+        return own, "own"
+    live: list[str] = []
+    waiting: list[str] = []
+    for iface, pair in sorted(found.items()):
+        enabled = [e for e in pair.values() if not e.disabled_by]
+        if not enabled:
+            continue
+        (live if any(hass.states.get(e.entity_id) is not None for e in enabled) else waiting).append(iface)
+    for group in (live, waiting):
+        wanted = [i for i in group if not _skipped(i)] or group
+        if wanted:
+            # Bei gleichem Verkehr (oder ohne Zustand) die erste nach Namen: die Wahl bleibt stabil
+            return min(wanted, key=lambda i: (-_traffic(hass, found[i]), i)), "host"
+    return None, "none"
+
+
+def net_disabled(found: dict[str, dict[str, er.RegistryEntry]], iface: str | None) -> list[er.RegistryEntry]:
+    """Ausgeschaltete Zähler der Schnittstelle; ohne Angabe die der ersten Schnittstelle (nicht Docker und Brücken), bei der es welche gibt."""
+    if iface:
+        return [e for e in found.get(iface, {}).values() if e.disabled_by]
+    for name in [i for i in sorted(found) if not _skipped(i)] + [i for i in sorted(found) if _skipped(i)]:
+        entries = [e for e in found[name].values() if e.disabled_by]
+        if entries:
+            return entries
+    return []
+
+
+def net_list(hass: HomeAssistant) -> list[dict[str, Any]]:
+    """Schnittstellen zur Auswahl in der App: Name und ob ein Zähler ausgeschaltet ist."""
+    return [
+        {"interface": iface, "off": any(e.disabled_by for e in pair.values())}
+        for iface, pair in sorted(net_interfaces(hass).items(), key=lambda kv: (_skipped(kv[0]), kv[0]))
+    ]
+
+
+def _net_statistics(hass: HomeAssistant, entity_id: str, start: datetime, end: datetime, period: str) -> list[tuple[float, float, float]] | None:
+    """Zuwachs je Stunde bzw. Tag aus der Langzeitstatistik des Zählers: (Beginn, Ende, Zuwachs in der Einheit des Zählers); None ohne Statistik. Im Executor."""
+    from homeassistant.components.recorder.statistics import statistics_during_period  # noqa: PLC0415
+
+    rows = statistics_during_period(hass, start, end, {entity_id}, period, None, {"change"}).get(entity_id)
+    if not rows:
+        return None
+    return [(float(r["start"]), float(r["end"]), float(r["change"])) for r in rows if r.get("change") is not None and r["change"] >= 0]
+
+
+def _measured(points: list[tuple[float, float]], start: float, now: float) -> list[tuple[float, float]]:
+    """
+    Zählerstände im Zeitraum ohne den Stand zu Beginn: der Verlauf liefert ihn mit dem Zeitpunkt des Beginns, gemessen wurde er aber früher
+    (die Differenz zum nächsten Stand wäre der Verkehr vieler Stunden, auf wenige Sekunden gerechnet).
+    """
+    points = sorted(p for p in points if p[0] <= now)
+    return points[1:] if points and points[0][0] <= start else points
+
+
+def counter_intervals(points: list[tuple[float, float]], bits_per_unit: float) -> list[tuple[float, float, float]]:
+    """
+    Abstände zwischen zwei Zählerständen: (von, bis, Bit). Ein Rückgang (Neustart des Zählers) und ein zu langer Abstand
+    (NET_MAX_GAP_S) zählen nicht; der Verkehr dort ist unbekannt und kein Verkehr.
+    """
+    out = []
+    for (t0, v0), (t1, v1) in zip(points, points[1:], strict=False):
+        if t1 - t0 <= 0 or t1 - t0 > NET_MAX_GAP_S or v1 < v0:
+            continue
+        out.append((t0, t1, (v1 - v0) * bits_per_unit))
+    return out
+
+
+def rate_points(intervals: list[tuple[float, float, float]], start: float, end: float, limit: int = MAX_POINTS) -> list[tuple[float, float]]:
+    """
+    Höchstens limit Punkte in Mbit/s: je gleich langem Abschnitt die Bits geteilt durch die Sekunden, die dort gemessen wurden (Lücken
+    verdünnen das Mittel nicht). Die Zeit ist die Mitte des Gemessenen.
+    """
+    size = (end - start) / limit
+    buckets: dict[int, list[float]] = {}
+    for t0, t1, bits in intervals:
+        i = min(limit - 1, max(0, int(((t0 + t1) / 2 - start) // size)))
+        b = buckets.setdefault(i, [0.0, 0.0, t0, t1])
+        b[0] += bits
+        b[1] += t1 - t0
+        b[2], b[3] = min(b[2], t0), max(b[3], t1)
+    return [((b[2] + b[3]) / 2, b[0] / b[1] / 1e6) for _i, b in sorted(buckets.items()) if b[1] > 0]
+
+
+async def _net_intervals(hass: HomeAssistant, entity_id: str, days: int, now: float) -> tuple[list[tuple[float, float, float]], str]:
+    """Abstände (von, bis, Bit) eines Zählers im Zeitraum und die Quelle ("statistics" | "history" | "none"); ab 30 Tagen die Langzeitstatistik."""
+    state = hass.states.get(entity_id)
+    unit = str(state.attributes.get("unit_of_measurement") or "") if state is not None else ""
+    bits = _BYTES.get(unit, 1024**2) * 8
+    if "recorder" not in hass.config.components:
+        return [], "none"
+    from homeassistant.components.recorder import get_instance  # noqa: PLC0415
+
+    instance = get_instance(hass)
+    start = now - days * 86400
+    start_dt, end_dt = dt_util.utc_from_timestamp(start), dt_util.utc_from_timestamp(now)
+    try:
+        if days >= STATS_FROM_DAYS:
+            period = "day" if days >= DAILY_FROM_DAYS else "hour"
+            rows = await instance.async_add_executor_job(_net_statistics, hass, entity_id, start_dt, end_dt, period)
+            if rows is not None:
+                return [(t0, t1, change * bits) for t0, t1, change in rows if start <= t1 <= now + 3600], "statistics"
+        points = await instance.async_add_executor_job(_history, hass, entity_id, start_dt, end_dt, _plain)
+    except Exception as err:  # noqa: BLE001
+        _LOGGER.warning("Netzwerk-Zähler %s nicht lesbar: %s", entity_id, err)
+        return [], "none"
+    intervals = counter_intervals(_measured(points, start, now), bits)
+    return intervals, "history" if intervals else "none"
+
+
+async def _net_current(hass: HomeAssistant, entity_id: str, now: float) -> float | None:
+    """Aktuelle Rate in Mbit/s: Mittel der letzten NET_CURRENT_S Sekunden (unabhängig vom gewählten Zeitraum); None ohne Verlauf."""
+    if "recorder" not in hass.config.components:
+        return None
+    from homeassistant.components.recorder import get_instance  # noqa: PLC0415
+
+    state = hass.states.get(entity_id)
+    unit = str(state.attributes.get("unit_of_measurement") or "") if state is not None else ""
+    bits = _BYTES.get(unit, 1024**2) * 8
+    try:
+        points = await get_instance(hass).async_add_executor_job(
+            _history, hass, entity_id, dt_util.utc_from_timestamp(now - NET_CURRENT_S - 60), dt_util.utc_from_timestamp(now), _plain
+        )
+    except Exception:  # noqa: BLE001
+        return None
+    recent = [iv for iv in counter_intervals(_measured(points, now - NET_CURRENT_S - 60, now), bits) if iv[1] >= now - NET_CURRENT_S]
+    seconds = sum(t1 - t0 for t0, t1, _b in recent)
+    return sum(b for _t0, _t1, b in recent) / seconds / 1e6 if seconds > 0 else None
+
+
+async def async_net(hass: HomeAssistant, own: str, days: int, now: float) -> dict[str, Any]:
+    """
+    Die Karte "Netzwerk": Schnittstelle (eigene oder automatisch), je Richtung ("in", "out") aktueller Wert, Mittel, Spitze, Summe (Byte) und
+    Punkte in Mbit/s. Felder wie bei den anderen Karten (Quelle, ausgeschaltete Sensoren, fehlt/lädt/aus), Werte je Richtung.
+    """
+    found = net_interfaces(hass)
+    iface, scope = net_choice(hass, found, own)
+    pair = found.get(iface or "", {})
+    empty = {"in": None, "out": None}
+    out: dict[str, Any] = {
+        "id": NET,
+        "entity_id": None,
+        "interface": iface or "",
+        "name": iface or "",
+        "scope": scope,
+        "mode": "rate",
+        "unit": "Mbit/s",
+        "axis_max": 1,
+        "start": now - days * 86400,
+        "end": now,
+        "days": days,
+        "current": dict(empty),
+        "avg": dict(empty),
+        "max": dict(empty),
+        "total": dict(empty),
+        "source": "none",
+        "disabled": [],
+        "points": {"in": [], "out": []},
+        "missing": False,
+        "pending": False,
+        "off": False,
+    }
+    if iface is None:
+        # Nichts eingeschaltet gefunden: gibt es die Zähler ausgeschaltet?
+        out["disabled"] = _disabled_payload(net_disabled(found, None))
+        return out
+    if not pair:
+        out["missing"] = True
+        return out
+    out["entity_id"] = (pair.get("in") or pair["out"]).entity_id
+    live = {d: e for d, e in pair.items() if not e.disabled_by and hass.states.get(e.entity_id) is not None}
+    if not live:
+        out["off"] = all(e.disabled_by for e in pair.values())
+        out["pending"] = not out["off"]
+        if out["off"]:
+            out["disabled"] = _disabled_payload(net_disabled(found, iface))
+        return out
+    sources = []
+    for direction, entry in live.items():
+        (intervals, source), current = await asyncio.gather(_net_intervals(hass, entry.entity_id, days, now), _net_current(hass, entry.entity_id, now))
+        sources.append(source)
+        pts = rate_points(intervals, out["start"], now)
+        out["points"][direction] = [[round(t, 1), round(v, 3)] for t, v in pts]
+        seconds = sum(t1 - t0 for t0, t1, _b in intervals)
+        bits = sum(b for _t0, _t1, b in intervals)
+        if pts:
+            out["avg"][direction] = round(bits / seconds / 1e6, 3) if seconds > 0 else None
+            out["max"][direction] = round(max(v for _t, v in pts), 3)
+            out["total"][direction] = round(bits / 8)
+        out["current"][direction] = None if current is None else round(current, 3)
+    out["source"] = "statistics" if "statistics" in sources else "history" if "history" in sources else "none"
+    top = max([v for d in ("in", "out") for v in (out["max"][d], out["current"][d]) if v is not None] or [0.0])
+    out["axis_max"] = _axis_max(top)
+    return out
+
+
 async def async_metric(hass: HomeAssistant, kind: str, own: str, days: int, now: float) -> dict[str, Any]:
     """Eine Kurve: Sensor (eigener oder automatisch), aktueller Wert, Mittel und Spitze, Punkte. mode "percent" (0 bis 100) oder "absolute" (Einheit des Sensors)."""
     scope = "own"
@@ -471,30 +713,43 @@ async def async_system(
     hass: HomeAssistant, range_key: str, now: float | None = None, ranges: dict[str, str] | None = None, kinds: list[str] | None = None
 ) -> dict[str, Any]:
     """
-    Die Kurven plus die Sensoren zur Auswahl. ranges wählt den Zeitraum je Kurve (cpu, ram, disk); ohne Angabe gilt range_key nur für die
-    Festplatte (ältere Panels) und die beiden anderen sind 24 Stunden. kinds (seit 2.208.0) nennt die Kurven, die gebraucht werden (Wechsel
-    des Zeitraums an einer Karte): nur sie werden gelesen, und zwar gleichzeitig statt nacheinander; ohne Angabe alle drei.
+    Die Kurven plus die Sensoren zur Auswahl. ranges wählt den Zeitraum je Kurve (cpu, ram, disk, seit 2.249.0 auch net); ohne Angabe gilt
+    range_key nur für die Festplatte (ältere Panels) und die anderen sind 24 Stunden. kinds (seit 2.208.0) nennt die Kurven, die gebraucht
+    werden (Wechsel des Zeitraums an einer Karte): nur sie werden gelesen, und zwar gleichzeitig statt nacheinander; ohne Angabe alle.
     """
     now = now if now is not None else time.time()
     opts = effective(hass)
     chosen: dict[str, str] = {}
-    for kind in KINDS:
+    for kind in ALL_KINDS:
         key = (ranges or {}).get(kind) or (range_key if kind == "disk" else "24h")
         chosen[kind] = key if key in RANGES else "24h"
-    wanted = [k for k in KINDS if not kinds or k in kinds]
-    metrics = await asyncio.gather(*(async_metric(hass, kind, str(opts.get(OPTION_OF[kind]) or ""), RANGES[chosen[kind]], now) for kind in wanted))
+    wanted = [k for k in ALL_KINDS if not kinds or k in kinds]
+    jobs = [
+        async_net(hass, str(opts.get(CONF_STATUS_NET_IFACE) or ""), RANGES[chosen[kind]], now)
+        if kind == NET
+        else async_metric(hass, kind, str(opts.get(OPTION_OF[kind]) or ""), RANGES[chosen[kind]], now)
+        for kind in wanted
+    ]
+    metrics = await asyncio.gather(*jobs)
     # Ob die Integrationen eingerichtet sind: ohne "System Monitor" sagt die App, wie man es hinzufügt (nicht zwingend, es gibt die Auswahl)
     integrations = {"systemmonitor": bool(hass.config_entries.async_entries("systemmonitor")), "hassio": "hassio" in hass.config.components}
-    return {"range": chosen["disk"], "ranges": chosen, "metrics": list(metrics), "candidates": candidates(hass), "integrations": integrations}
+    return {
+        "range": chosen["disk"],
+        "ranges": chosen,
+        "metrics": list(metrics),
+        "candidates": candidates(hass),
+        "interfaces": net_list(hass),
+        "integrations": integrations,
+    }
 
 
 @websocket_api.websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/status_system",
         vol.Optional("range", default="24h"): vol.In(tuple(RANGES)),
-        vol.Optional("ranges"): {vol.In(KINDS): vol.In(tuple(RANGES))},
+        vol.Optional("ranges"): {vol.In(ALL_KINDS): vol.In(tuple(RANGES))},
         # Nur diese Kurven lesen (seit 2.208.0): der Wechsel des Zeitraums an einer Karte holt nur sie
-        vol.Optional("kinds"): vol.All([vol.In(KINDS)], vol.Length(min=1, max=len(KINDS))),
+        vol.Optional("kinds"): vol.All([vol.In(ALL_KINDS)], vol.Length(min=1, max=len(ALL_KINDS))),
     }
 )
 @websocket_api.require_admin
@@ -504,7 +759,7 @@ async def ws_status_system(hass: HomeAssistant, connection: websocket_api.Active
     connection.send_result(msg["id"], await async_system(hass, msg["range"], ranges=msg.get("ranges"), kinds=msg.get("kinds")))
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/status_system_enable", vol.Required("kind"): vol.In(KINDS)})
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/status_system_enable", vol.Required("kind"): vol.In(ALL_KINDS)})
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_status_system_enable(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
@@ -513,9 +768,15 @@ async def ws_status_system_enable(hass: HomeAssistant, connection: websocket_api
     nur Sensoren von System Monitor und Supervisor. Home Assistant lädt die Integration danach von selbst neu (nach etwa 30 Sekunden).
     """
     kind = msg["kind"]
-    own = str(effective(hass).get(OPTION_OF[kind]) or "")
-    found = own or (auto_entity(hass, kind) or ("", ""))[0]
-    entries = [e for e in disabled_sources(hass, kind, found or None) if e.platform in _ENABLE_PLATFORMS]
+    if kind == NET:
+        # Netzwerk: die ausgeschalteten Zähler der gewählten Schnittstelle, sonst der ersten, bei der es welche gibt
+        found_ifaces = net_interfaces(hass)
+        iface, _scope = net_choice(hass, found_ifaces, str(effective(hass).get(CONF_STATUS_NET_IFACE) or ""))
+        entries = [e for e in net_disabled(found_ifaces, iface) if e.platform in _ENABLE_PLATFORMS]
+    else:
+        own = str(effective(hass).get(OPTION_OF[kind]) or "")
+        found = own or (auto_entity(hass, kind) or ("", ""))[0]
+        entries = [e for e in disabled_sources(hass, kind, found or None) if e.platform in _ENABLE_PLATFORMS]
     registry = er.async_get(hass)
     for entry in entries:
         registry.async_update_entity(entry.entity_id, disabled_by=None)

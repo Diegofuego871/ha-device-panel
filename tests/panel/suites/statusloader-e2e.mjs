@@ -31,7 +31,7 @@ for (const lang of ["de", "en"]) for (const mobile of [false, true]) {
   await tap('dialog.apps-dlg [data-ap="open"][data-id="status"]');
   await wait(`return r.querySelector("${win}")?.open`);
   await tap(`${win} [data-st-tab="system"]`);
-  await wait(`return r.querySelectorAll("${win} .st-sys-plot").length === 3`);
+  await wait(`return r.querySelectorAll("${win} .st-sys-plot").length === 4`);
   const before = await ev(`return r.querySelector('${card("ram")}').innerHTML.length`);
 
   // 800 ms Verzögerung: Reiter sofort, Ladeanzeige und gedimmte Kurve während des Wartens
