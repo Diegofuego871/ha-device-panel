@@ -7,6 +7,20 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.250.0] - 2026-11-30
+
+Status app: the graphs and the current values refresh by themselves, the values every 5 seconds.
+
+### Changed
+
+- **Status › System, refresh while the window is open:** the **current values** in the head of every card (CPU, memory, disk with its size, and the two network values) refresh **every 5 seconds**, whichever period is chosen; the figures are replaced in place, nothing is redrawn. The **graphs with 24 hours** refresh every **30 seconds**, the graphs with a longer period (7 days to 12 months) every **5 minutes**. Before, everything refreshed once a minute. The tab "Services" still reads the parts every 10 seconds. The tab "System" is the only one that fetches values and graphs; "Settings" no longer fetches graphs. A covered panel (phone locked, other app in front) fetches nothing, as before. System Monitor itself reads its sensors every 15 seconds, so a value can change at most that often.
+- **Network, current value:** the mean of the last minute (before: five minutes), so the head follows the traffic more closely.
+
+### Added
+
+- **Web socket command `device_panel/status_system_now`:** only the current values of the four cards (no history, no statistics, no lists); administrators only. `device_panel/status_system` takes `lists: false` and then leaves out the long lists of sensors and interfaces (the refresh in the beat needs only the graphs).
+- **Tests:** suite `statusrefresh-e2e` (clock of the browser: 5-second, 30-second and 5-minute beats, in-place update, covered panel, tabs, failure, closed window); Python tests for `status_system_now` and `lists`.
+
 ## [2.249.0] - 2026-11-30
 
 Status app: a new card "Network" with the traffic in and out.
@@ -6602,6 +6616,7 @@ First pre-release.
   GitHub Actions for HACS/hassfest validation and tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.250.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.250.0
 [2.249.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.249.0
 [2.248.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.248.2
 [2.248.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.248.1

@@ -2079,7 +2079,7 @@
             total: { in: 18.4e9 * dn, out: 2.1e9 * dn }, source: ["24h", "7d"].includes(rg("net")) ? "history" : window.__systemNoStats ? "history" : "statistics", points: { in: r3(inn), out: r3(outt) } };
         }
         const filler = Array.from({ length: 90 }, (_, i) => ({ entity_id: `sensor.fuellung_${i + 1}`, name: `Füllung ${String(i + 1).padStart(2, "0")}`, unit: "%", pref: true }));
-        return {
+        const reply = {
           range,
           ranges: { cpu: rg("cpu"), ram: rg("ram"), disk: rg("disk"), net: rg("net") },
           interfaces: netIfaces,
@@ -2097,6 +2097,30 @@
             { entity_id: "sensor.wohnzimmer_temperatur", name: "Wohnzimmer Temperatur", unit: "°C", pref: false }, ...filler,
           ],
         };
+        // Ohne die Listen (seit 2.250.0, Auffrischung im Takt): wie system_stats.async_system mit lists=False
+        if (msg.lists === false) { delete reply.candidates; delete reply.interfaces; }
+        return reply;
+      }
+      if (msg.type === "device_panel/status_system_now") {
+        // Wie system_stats.async_now (seit 2.250.0): nur die aktuellen Werte; window.__now überschreibt sie ({ cpu, ram, disk, netIn, netOut })
+        if (window.__nowFails) throw new Error(window.__nowFails);
+        const o = window.__now || {};
+        const off = Boolean(window.__systemOff);
+        const gone = Boolean(window.__systemNone) || off;
+        const own = (k) => window.__opts[`status_${k}_entity`] || "";
+        const diskAbs = Boolean(window.__systemAbsolute) || own("disk") === "sensor.system_monitor_belegter_massenspeicher";
+        const netOwn = window.__opts.status_net_interface || "";
+        const netKnown = !netOwn || ["end0", "wlan0", "docker0"].includes(netOwn);
+        const netEntity = window.__systemNone ? null : netKnown ? (off && !netOwn ? null : `sensor.netz_in_${netOwn || "end0"}`) : null;
+        const diskEntity = gone ? null : window.__systemPending ? "sensor.system_monitor_massenspeicher_auslastung" : diskAbs ? "sensor.system_monitor_belegter_massenspeicher" : "sensor.system_monitor_disk_use_percent";
+        const size = diskAbs || window.__systemNoSize || gone ? null : { used: 318.4, free: 212.3, total: 530.7, unit: "GiB" };
+        const iface = netOwn || "end0";
+        return { metrics: {
+          cpu: { entity_id: gone ? null : "sensor.system_monitor_processor_use", current: gone ? null : o.cpu ?? 17, size: null },
+          ram: { entity_id: gone ? null : "sensor.system_monitor_memory_use_percent", current: gone ? null : o.ram ?? 54, size: null },
+          disk: { entity_id: diskEntity, current: gone ? null : o.disk ?? (diskAbs ? 318.4 : 60), size },
+          net: { entity_id: netEntity, interface: netEntity ? iface : "", current: { in: netEntity ? o.netIn ?? 12.4 : null, out: netEntity ? o.netOut ?? 1.8 : null } },
+        } };
       }
       if (msg.type === "device_panel/status_get") {
         if (window.__statusFails) throw new Error(window.__statusFails);

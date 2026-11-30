@@ -84,8 +84,8 @@ _NET_PREFIX = {"in": "network_in_", "out": "network_out_"}
 _NET_SKIP = ("docker", "veth", "br_", "hassio", "virbr")
 # Ein Abstand zwischen zwei Zählerständen über dieser Dauer (Home Assistant stand, Sensor war nicht verfügbar) zählt nicht als Verkehr
 NET_MAX_GAP_S = 3 * 3600
-# Aktueller Wert: Mittel der letzten Minuten (der Zähler zählt alle 30 Sekunden; ein einzelner Abstand schwankt zu stark)
-NET_CURRENT_S = 300
+# Aktueller Wert: Mittel der letzten Minute (System Monitor liest alle 15 Sekunden, das sind vier Abstände; ein einzelner schwankt zu stark)
+NET_CURRENT_S = 60
 # Sensoren der Festplatte von System Monitor: Prozent, belegt, frei (der Anhang am unique_id nennt die Platte: "" für "/")
 _DISK_KEYS = ("disk_use_percent", "disk_use", "disk_free")
 
@@ -710,12 +710,19 @@ async def async_metric(hass: HomeAssistant, kind: str, own: str, days: int, now:
 
 
 async def async_system(
-    hass: HomeAssistant, range_key: str, now: float | None = None, ranges: dict[str, str] | None = None, kinds: list[str] | None = None
+    hass: HomeAssistant,
+    range_key: str,
+    now: float | None = None,
+    ranges: dict[str, str] | None = None,
+    kinds: list[str] | None = None,
+    lists: bool = True,
 ) -> dict[str, Any]:
     """
     Die Kurven plus die Sensoren zur Auswahl. ranges wählt den Zeitraum je Kurve (cpu, ram, disk, seit 2.249.0 auch net); ohne Angabe gilt
     range_key nur für die Festplatte (ältere Panels) und die anderen sind 24 Stunden. kinds (seit 2.208.0) nennt die Kurven, die gebraucht
     werden (Wechsel des Zeitraums an einer Karte): nur sie werden gelesen, und zwar gleichzeitig statt nacheinander; ohne Angabe alle.
+    lists=False (seit 2.250.0, die Auffrischung im Takt) lässt die Listen "candidates" und "interfaces" weg: bis zu 2000 Sensoren je Abruf wären
+    für Kurven, die sich nur um einen Punkt verlängern, zu viel.
     """
     now = now if now is not None else time.time()
     opts = effective(hass)
@@ -733,14 +740,59 @@ async def async_system(
     metrics = await asyncio.gather(*jobs)
     # Ob die Integrationen eingerichtet sind: ohne "System Monitor" sagt die App, wie man es hinzufügt (nicht zwingend, es gibt die Auswahl)
     integrations = {"systemmonitor": bool(hass.config_entries.async_entries("systemmonitor")), "hassio": "hassio" in hass.config.components}
-    return {
-        "range": chosen["disk"],
-        "ranges": chosen,
-        "metrics": list(metrics),
-        "candidates": candidates(hass),
-        "interfaces": net_list(hass),
-        "integrations": integrations,
-    }
+    out: dict[str, Any] = {"range": chosen["disk"], "ranges": chosen, "metrics": list(metrics), "integrations": integrations}
+    if lists:
+        out["candidates"] = candidates(hass)
+        out["interfaces"] = net_list(hass)
+    return out
+
+
+def live_value(hass: HomeAssistant, kind: str, entity_id: str) -> tuple[float | None, dict[str, Any] | None]:
+    """
+    Aktueller Wert einer Karte und bei der Festplatte die Grösse, genau wie async_metric sie bestimmt, nur ohne Verlauf: Prozent (Sensor in
+    Prozent oder belegt geteilt durch gesamt), sonst der Wert des Sensors selbst. (None, None) ohne Zustand.
+    """
+    state = hass.states.get(entity_id) if entity_id else None
+    if state is None:
+        return None, None
+    size = None
+    if str(state.attributes.get("unit_of_measurement") or "") == "%":
+        value = _value(state.state)
+        if kind == "disk":
+            size = disk_size(hass, entity_id)
+    else:
+        used = _size(state)
+        total = _total_of(hass, entity_id, used) if used is not None else None
+        if used is not None and total:
+            value = _percent_of(100 / total)(state.state)
+            size = _size_dict(used[0], total - used[0], total, used[1])
+        else:
+            value = _plain(state.state)
+    return (None if value is None else round(value, 1)), size
+
+
+async def async_now(hass: HomeAssistant, now: float | None = None) -> dict[str, Any]:
+    """
+    Nur die aktuellen Werte aller Karten (seit 2.250.0, alle 5 Sekunden vom Panel abgefragt): CPU, Arbeitsspeicher und Festplatte aus dem
+    Zustand der Sensoren, das Netzwerk aus dem Verlauf der letzten Minute. Kein Verlauf, keine Statistik, keine Listen.
+    """
+    now = now if now is not None else time.time()
+    opts = effective(hass)
+    out: dict[str, Any] = {}
+    for kind in KINDS:
+        entity_id = str(opts.get(OPTION_OF[kind]) or "") or (auto_entity(hass, kind) or ("", ""))[0]
+        value, size = live_value(hass, kind, entity_id)
+        out[kind] = {"entity_id": entity_id or None, "current": value, "size": size}
+    found = net_interfaces(hass)
+    iface, _scope = net_choice(hass, found, str(opts.get(CONF_STATUS_NET_IFACE) or ""))
+    pair = found.get(iface or "", {})
+    live = {d: e for d, e in pair.items() if not e.disabled_by and hass.states.get(e.entity_id) is not None}
+    rates = await asyncio.gather(*(_net_current(hass, e.entity_id, now) for e in live.values()))
+    current: dict[str, float | None] = {"in": None, "out": None}
+    for direction, rate in zip(live, rates, strict=True):
+        current[direction] = None if rate is None else round(rate, 3)
+    out[NET] = {"entity_id": (pair.get("in") or pair["out"]).entity_id if pair else None, "interface": iface or "", "current": current}
+    return {"metrics": out}
 
 
 @websocket_api.websocket_command(
@@ -750,13 +802,23 @@ async def async_system(
         vol.Optional("ranges"): {vol.In(ALL_KINDS): vol.In(tuple(RANGES))},
         # Nur diese Kurven lesen (seit 2.208.0): der Wechsel des Zeitraums an einer Karte holt nur sie
         vol.Optional("kinds"): vol.All([vol.In(ALL_KINDS)], vol.Length(min=1, max=len(ALL_KINDS))),
+        # Ohne die Listen der Sensoren und Schnittstellen (seit 2.250.0): die Auffrischung im Takt braucht nur die Kurven
+        vol.Optional("lists", default=True): bool,
     }
 )
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_status_system(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """CPU, Arbeitsspeicher und Festplatte für die Status-App (Administratoren)."""
-    connection.send_result(msg["id"], await async_system(hass, msg["range"], ranges=msg.get("ranges"), kinds=msg.get("kinds")))
+    connection.send_result(msg["id"], await async_system(hass, msg["range"], ranges=msg.get("ranges"), kinds=msg.get("kinds"), lists=msg["lists"]))
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/status_system_now"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_status_system_now(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Nur die aktuellen Werte der Karten (seit 2.250.0), für die Auffrischung alle 5 Sekunden in der Status-App (Administratoren)."""
+    connection.send_result(msg["id"], await async_now(hass))
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/status_system_enable", vol.Required("kind"): vol.In(ALL_KINDS)})
@@ -785,4 +847,4 @@ async def ws_status_system_enable(hass: HomeAssistant, connection: websocket_api
     connection.send_result(msg["id"], {"enabled": [e.entity_id for e in entries]})
 
 
-COMMANDS = (ws_status_system, ws_status_system_enable)
+COMMANDS = (ws_status_system, ws_status_system_now, ws_status_system_enable)

@@ -7,6 +7,20 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.250.0] - 2026-11-30
+
+Status-App: Kurven und aktuelle Werte frischen sich selbst auf, die Werte alle 5 Sekunden.
+
+### Geändert
+
+- **Status › System, Auffrischung bei offenem Fenster:** Die **aktuellen Werte** im Kopf jeder Karte (CPU, Arbeitsspeicher, Festplatte mit ihrer Grösse und die zwei Netzwerkwerte) werden **alle 5 Sekunden** aufgefrischt, egal welcher Zeitraum gewählt ist; die Zahlen werden an Ort und Stelle ersetzt, nichts wird neu gezeichnet. Die **Kurven mit 24 Stunden** werden alle **30 Sekunden** aufgefrischt, die Kurven mit längerem Zeitraum (7 Tage bis 12 Monate) alle **5 Minuten**. Vorher wurde alles einmal pro Minute aufgefrischt. Der Reiter "Dienste" liest die Teile weiter alle 10 Sekunden. Nur der Reiter "System" holt Werte und Kurven; "Einstellungen" holt keine Kurven mehr. Ein verdecktes Panel (Handy gesperrt, andere App vorn) holt wie bisher nichts. System Monitor liest seine Sensoren selbst alle 15 Sekunden, ein Wert kann sich also höchstens so oft ändern.
+- **Netzwerk, aktueller Wert:** das Mittel der letzten Minute (vorher fünf Minuten), der Kopf folgt dem Verkehr damit näher.
+
+### Hinzugefügt
+
+- **Web-Socket-Befehl `device_panel/status_system_now`:** nur die aktuellen Werte der vier Karten (kein Verlauf, keine Statistik, keine Listen); nur für Administratoren. `device_panel/status_system` nimmt `lists: false` und lässt dann die langen Listen der Sensoren und Schnittstellen weg (die Auffrischung im Takt braucht nur die Kurven).
+- **Tests:** Suite `statusrefresh-e2e` (Uhr des Browsers: Takte von 5 Sekunden, 30 Sekunden und 5 Minuten, Ersetzen an Ort und Stelle, verdecktes Panel, Reiter, Aussetzer, geschlossenes Fenster); Python-Tests für `status_system_now` und `lists`.
+
 ## [2.249.0] - 2026-11-30
 
 Status-App: neue Karte "Netzwerk" mit dem Verkehr rein und raus.
@@ -6703,6 +6717,7 @@ Erste Vorabversion.
   GitHub Actions für die Prüfungen von HACS und hassfest sowie die Tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.250.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.250.0
 [2.249.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.249.0
 [2.248.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.248.2
 [2.248.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.248.1

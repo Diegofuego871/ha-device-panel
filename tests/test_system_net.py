@@ -180,6 +180,16 @@ async def test_rate_total_and_current_from_the_history(recorder_mock, hass: Home
     # Summe: 120 Schritte zu 600 MiB, der Rückgang bei Schritt 60 zählt nicht (119 Schritte), dazu 10 mal 30 MiB der letzten Minuten
     assert net["total"]["in"] == pytest.approx((119 * 600 + 300) * 1024**2, rel=0.01)
     assert net["total"]["in"] == pytest.approx(net["total"]["out"] * 10, rel=0.05)
+    # Nur die aktuellen Werte (status_system_now, alle 5 Sekunden): dieselbe Zahl wie die Karte, ohne Kurven und Listen
+    now_res = (await _ws(client, 11, type=f"{DOMAIN}/status_system_now"))["result"]["metrics"]
+    assert now_res["net"]["interface"] == "end0" and now_res["net"]["entity_id"] == ein
+    assert now_res["net"]["current"]["in"] == pytest.approx(net["current"]["in"], rel=0.02) and now_res["net"]["current"]["out"] == pytest.approx(net["current"]["out"], rel=0.02)
+    assert set(now_res) == {"cpu", "ram", "disk", "net"} and now_res["cpu"] == {"entity_id": None, "current": None, "size": None}
+    # Ohne die Listen (lists=false) fehlen "candidates" und "interfaces"; sonst sind sie da
+    light = (await _ws(client, 12, type=f"{DOMAIN}/status_system", kinds=["net"], lists=False))["result"]
+    assert "candidates" not in light and "interfaces" not in light and [m["id"] for m in light["metrics"]] == ["net"]
+    full = (await _ws(client, 13, type=f"{DOMAIN}/status_system", kinds=["net"]))["result"]
+    assert "candidates" in full and full["interfaces"] == [{"interface": "end0", "off": False}]
     # Achse: etwas über der Spitze (1, 2, 2,5, 5 oder 10 mal eine Zehnerpotenz)
     assert net["axis_max"] in (10, 20, 25) and net["axis_max"] >= net["max"]["in"]
 
@@ -221,3 +231,27 @@ async def test_statistics_for_the_long_ranges(recorder_mock, hass: HomeAssistant
     only = (await _ws(client, 3, type=f"{DOMAIN}/status_system", kinds=["net"], ranges={"net": "7d"}))["result"]
     assert [m["id"] for m in only["metrics"]] == ["net"] and only["ranges"]["net"] == "7d" and only["metrics"][0]["days"] == 7
     assert not (await _ws(client, 4, type=f"{DOMAIN}/status_system", kinds=["xyz"]))["success"]
+
+
+async def test_now_gives_the_same_current_values_as_the_cards(hass: HomeAssistant, hass_ws_client) -> None:
+    """status_system_now: Prozent, Grösse der Festplatte und Wert eines Sensors in Gigabyte wie in den Karten (ohne Recorder, ohne Verlauf)."""
+    cpu = er.async_get(hass).async_get_or_create("sensor", "systemmonitor", "processor_use", suggested_object_id="cpu")
+    hass.states.async_set(cpu.entity_id, "17.26", {"unit_of_measurement": "%", "state_class": "measurement"})
+    for key, value in (("disk_use_percent", "43"), ("disk_use", "412"), ("disk_free", "541")):
+        entry = er.async_get(hass).async_get_or_create("sensor", "systemmonitor", key, suggested_object_id=key)
+        hass.states.async_set(entry.entity_id, value, {"unit_of_measurement": "%" if key == "disk_use_percent" else "GiB", "state_class": "measurement"})
+    await _setup(hass)
+    client = await hass_ws_client(hass)
+    full = {m["id"]: m for m in (await _ws(client, 1, type=f"{DOMAIN}/status_system"))["result"]["metrics"]}
+    now = (await _ws(client, 2, type=f"{DOMAIN}/status_system_now"))["result"]["metrics"]
+    for kind in ("cpu", "ram", "disk"):
+        assert now[kind]["current"] == full[kind]["current"] and now[kind]["size"] == full[kind]["size"] and now[kind]["entity_id"] == full[kind]["entity_id"]
+    assert now["cpu"]["current"] == 17.3 and now["disk"]["current"] == 43.0 and now["disk"]["size"]["total"] == 953.0 and now["ram"]["current"] is None
+    # Eigener Sensor in Gigabyte ohne Gegenstück: der Wert selbst, wie in der Karte
+    hass.states.async_set("sensor.nur_belegt", "300", {"unit_of_measurement": "GiB"})
+    assert (await _ws(client, 3, type=f"{DOMAIN}/set_options", values={"status_disk_entity": "sensor.nur_belegt"}))["success"]
+    full = {m["id"]: m for m in (await _ws(client, 4, type=f"{DOMAIN}/status_system"))["result"]["metrics"]}
+    now = (await _ws(client, 5, type=f"{DOMAIN}/status_system_now"))["result"]["metrics"]
+    assert full["disk"]["mode"] == "absolute" and now["disk"]["current"] == full["disk"]["current"] == 300.0 and now["disk"]["size"] is None
+    # Ohne Zähler: Netzwerk leer
+    assert now["net"] == {"entity_id": None, "interface": "", "current": {"in": None, "out": None}}

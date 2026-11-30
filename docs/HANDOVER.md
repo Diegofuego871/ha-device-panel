@@ -11,6 +11,13 @@ Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 
 - `charge.py` `known_rechargeable`: Lademeldung gilt (global + Gerät/Integration), oder am Gerät ausdrücklich "Ein", oder Live-Aktivität für das Gerät an; `rechargeable()` und `charging_of()` nutzen sie (vorher nur `enabled()` mit globalem Schalter). Test `test_rechargeable_by_device_charge_or_live`.
 
+## Stand (2.250.0, Auffrischung Status › System: Werte 5 s, Kurven 30 s / 5 min)
+
+- Nutzerwunsch: aktuelle Werte (markiert: Festplatte 71 %, Netzwerk Eingang/Ausgang; gilt für alle vier Karten) alle 5 Sekunden in jedem Zeitraum-Reiter, Kurven mit 24 Std. alle 30 Sekunden, längere Zeiträume alle 5 Minuten. System Monitor liest seine Sensoren selbst nur alle 15 Sekunden (`DEFAULT_SCAN_INTERVAL` in `homeassistant/helpers/entity_component.py`), schneller ändert sich kein Wert.
+- Backend `system_stats.py`: `live_value` (Wert und Grösse genau wie `async_metric`, ohne Verlauf), `async_now`, WS `device_panel/status_system_now`; `status_system` mit `lists` (Standard true; `false` lässt `candidates` und `interfaces` weg). `NET_CURRENT_S` 300 auf 60.
+- Panel `status-ui.js`: Takt 5 s (`REFRESH_MS`); `LOAD_EVERY` 2 (Teile alle 10 s), `SYS_DAY_EVERY` 6 (24-Std.-Karten 30 s), `SYS_LONG_EVERY` 60 (alle 5 min); `refreshSystem(kinds)`, `loadNow()` und `paintNow()` ersetzen Zahl, Grösse und Netzwerkwerte an Ort und Stelle (`data-st-now`, `valHtml`, `netValsHtml`); ändert sich der Sensor einer Karte, holt sie die Kurve neu. Nur Reiter "System" holt (vorher auch "Einstellungen", alle 60 s). Simulator: `status_system_now`, `window.__now`, `lists:false`.
+- Tests: `statusrefresh-e2e` mit der Uhr von Playwright (`page.clock.install()` vor `goto`, `fastForward(5000)` je Takt; läuft auch im iframe des Nachbaus); Mutation `SYS_DAY_EVERY` 12 wird erkannt. Die Suite wartet vor dem Markieren der Kurven, bis `data` und `cfg` geladen sind (deren Antwort zeichnet das Fenster einmal neu; sonst sporadisch rot). `card-e2e` war sporadisch rot wegen `/favicon.ico` (404 des Testservers, einmal je Browser): `sim/card-sim.html` hat jetzt `<link rel="icon" href="data:,">`. Python: `test_system_net.py` (`status_system_now`, `lists`).
+
 ## Stand (2.249.0, Karte "Netzwerk" in Status › System)
 
 - Nutzerwunsch (Mockups `docs/mockups/network-v1`, Variante A, Einheit Mbit/s, eine Karte mit zwei Linien): Netzwerkverkehr rein und raus als vierte Karte der Status-App. Quelle: die Zähler `network_in_<iface>` und `network_out_<iface>` von System Monitor (MiB, `total_increasing`, in HA schon an, mit Langzeitstatistik; im HA-Quellcode geprüft); die Raten-Sensoren `throughput_*` sind standardmässig aus und werden nicht gebraucht.

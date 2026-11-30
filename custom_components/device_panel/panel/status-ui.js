@@ -2,16 +2,19 @@
  * App "Status" (seit 2.62.0, docs/mockups/status-v1, Variante A): Läuft die Integration? Oben der kleine Config-Teil (Meldung bei
  * Stillstand: Schalter und Empfänger als Auswahlliste wie bei den Reitern der Einstellungen), darunter der Zustand der Teile (läuft,
  * verspätet, steht) und die Zeile zum letzten Start. Die Zahlen kommen von device_panel/status_get (status.py), die Einstellungen
- * lesen und schreiben get_options / set_options; das Fenster fragt alle 10 Sekunden neu, solange es offen ist.
+ * lesen und schreiben get_options / set_options; das Fenster fragt die Teile alle 10 Sekunden neu, solange es offen ist; im Reiter "System" alle 5 Sekunden die aktuellen Werte, alle 30 Sekunden die Kurven mit 24 Std. und alle 5 Minuten die übrigen (seit 2.250.0).
  * Seit 2.68.0 zeigt der Abschnitt "System" CPU, Arbeitsspeicher und Festplatte als kleine Kurven (system_stats.py, device_panel/status_system).
  * Seit 2.72.0 hat die App Reiter, seit 2.73.0 drei: "Dienste" (die Teile der Integration), "System" (CPU, Arbeitsspeicher, Festplatte als
  * Kurven) und "Einstellungen" (Meldungen, Grenzen, Quelle der Werte). Die Einstellungen sind ein Entwurf (this.draft) und gelten erst nach
  * "Speichern"; beim Schliessen mit Änderungen fragt die App nach. Die Systemwerte werden nur geholt, solange "System" oder "Einstellungen" offen ist.
  */
 
-const REFRESH_MS = 10000;
-// Systemwerte (CPU, RAM, Festplatte): alle 60 Sekunden neu, nicht bei jedem Takt des Fensters
-const SYS_EVERY = 6;
+// Takt des Fensters (seit 2.250.0): alle 5 Sekunden die aktuellen Werte der Karten (Reiter "System"), alle 30 Sekunden die Kurven mit 24 Std.,
+// alle 5 Minuten die mit längerem Zeitraum; die Teile im Reiter "Dienste" weiter alle 10 Sekunden. System Monitor liest selbst alle 15 Sekunden.
+const REFRESH_MS = 5000;
+const LOAD_EVERY = 2;
+const SYS_DAY_EVERY = 6;
+const SYS_LONG_EVERY = 60;
 // So lange gilt eine geholte Kurve beim Zurückwechseln des Zeitraums (Millisekunden)
 const SYS_CACHE_MS = 60000;
 const SYS_RANGES = ["24h", "7d", "30d", "90d", "180d", "365d"];
@@ -78,8 +81,14 @@ export class StatusUi {
     this._timer = window.setInterval(() => {
       // Nichts holen, solange das Panel verdeckt ist (wie die Liste der Geräte); beim Zurückkehren kommt der nächste Takt
       if (document.visibilityState === "hidden") return;
-      this.load();
-      if (++this._ticks % SYS_EVERY === 0 && this.ui.tab !== "services") this.loadSystem();
+      const n = ++this._ticks;
+      if (n % LOAD_EVERY === 0) this.load();
+      if (this.ui.tab !== "system" || !this.sys) return;
+      // Kurven: alle 5 Minuten alle Karten, alle 30 Sekunden die mit 24 Std.; sonst nur die aktuellen Werte
+      const ids = this.sys.metrics.map((m) => m.id);
+      const due = n % SYS_LONG_EVERY === 0 ? ids : n % SYS_DAY_EVERY === 0 ? ids.filter((k) => (this.ranges[k] || "24h") === "24h") : [];
+      if (due.length) this.refreshSystem(due);
+      else this.loadNow();
     }, REFRESH_MS);
   }
 
@@ -295,6 +304,86 @@ export class StatusUi {
       this.sysLoading = {};
     }
     this.render();
+  }
+
+  // Kurven im Takt auffrischen (seit 2.250.0): nur die genannten Karten, ohne die Listen der Sensoren; eine Karte, die gerade wegen eines
+  // Zeitraumwechsels lädt, oder deren Zeitraum sich inzwischen geändert hat, bleibt unberührt
+  async refreshSystem(kinds) {
+    const want = kinds.filter((k) => !this.sysLoading[k]);
+    if (!this.sys || this._refreshing || !want.length) return;
+    this._refreshing = true;
+    const ranges = this.ranges;
+    try {
+      const res = await this.host._hass.callWS({ type: "device_panel/status_system", range: ranges.disk, ranges, kinds: want, lists: false });
+      for (const m of res.metrics) {
+        if (res.ranges[m.id] !== this.ranges[m.id] || this.sysLoading[m.id]) continue;
+        this.mergeMetric(m);
+        this.sysCache.set(`${m.id}:${res.ranges[m.id]}`, { at: Date.now(), metric: m });
+        if (!m.disabled?.length) delete this.ui.enabled[m.id];
+      }
+      this.sys.integrations = res.integrations;
+      this.sysError = null;
+    } catch (err) {
+      this.sysError = this.h.errText(err);
+    }
+    this._refreshing = false;
+    if (this.dlg?.open) this.render();
+  }
+
+  // Nur die aktuellen Werte (alle 5 Sekunden): die Zahl im Kopf jeder Karte, die Grösse der Festplatte und die Werte des Netzwerks werden an Ort und
+  // Stelle ersetzt, ohne das Fenster neu zu zeichnen. Hat sich der Sensor einer Karte geändert, holt die Karte sich die Kurve neu.
+  async loadNow() {
+    if (!this.sys || this._nowBusy) return;
+    this._nowBusy = true;
+    const stale = [];
+    try {
+      const res = await this.host._hass.callWS({ type: "device_panel/status_system_now" });
+      for (const m of this.sys.metrics) {
+        const cur = res.metrics?.[m.id];
+        if (!cur) continue;
+        if ((cur.entity_id ?? null) !== (m.entity_id ?? null)) stale.push(m.id);
+        else if (!this.sysLoading[m.id]) {
+          m.current = cur.current;
+          if (m.id === "disk") m.size = cur.size ?? m.size;
+        }
+      }
+    } catch {
+      // Ein Aussetzer zählt nicht: die Zahlen bleiben stehen, die nächste Abfrage folgt in 5 Sekunden
+    }
+    this._nowBusy = false;
+    if (stale.length) this.refreshSystem(stale);
+    else this.paintNow();
+  }
+
+  paintNow() {
+    const dlg = this.dlg;
+    if (!dlg?.open || this.ui.tab !== "system" || !this.sys) return;
+    for (const m of this.sys.metrics) {
+      const card = dlg.querySelector(`[data-st-metric-card="${m.id}"]`);
+      if (!card || this.sysLoading[m.id] || !m.entity_id || m.missing || m.pending || m.off) continue;
+      const val = card.querySelector("[data-st-now]");
+      if (val) val.innerHTML = m.id === "net" ? this.netValsHtml(m) : this.valHtml(m);
+      const size = m.size && card.querySelector("[data-st-size]");
+      if (size) size.textContent = this.t("stSysSize", this.num(m.size.used), this.num(m.size.total), m.size.unit, this.num(m.size.free));
+    }
+  }
+
+  // Zahl im Kopf einer Karte (CPU, RAM, Festplatte): Prozent, bei einem Sensor in Gigabyte (oder anderer Einheit) sein Wert
+  valHtml(m) {
+    const { escape } = this.h;
+    if (m.current == null) return `<small>–</small>`;
+    return m.mode === "absolute" ? `${escape(this.num(m.current))}<small>${escape(m.unit)}</small>` : `${escape(String(Math.round(m.current)))}<small>%</small>`;
+  }
+
+  // Die zwei Werte im Kopf der Netzwerk-Karte (Eingang und Ausgang)
+  netValsHtml(m) {
+    const { escape } = this.h;
+    const one = (dir, cls) => {
+      const v = m.current?.[dir];
+      const r = v == null ? null : this.rate(v);
+      return `<span class="nw-val ${cls}"><i>${escape(this.t(dir === "in" ? "stSysNetIn" : "stSysNetOut"))}</i>${r ? `${escape(r.num)}<small>${escape(r.unit)}</small>` : "<small>–</small>"}</span>`;
+    };
+    return `${one("in", "nw-in")}${one("out", "nw-out")}`;
   }
 
   // Ausgeschaltete Sensoren einschalten (nur auf Knopfdruck, nur System Monitor und Supervisor); HA lädt die Integration von selbst neu
@@ -692,12 +781,7 @@ export class StatusUi {
     const range = this.ranges[m.id] || "24h";
     const scope = m.scope === "own" ? m.name : m.scope === "none" ? "" : t(`stSysScope_${m.scope}`);
     const absolute = m.mode === "absolute";
-    const val =
-      m.current == null
-        ? `<span class="st-sys-val"><small>–</small></span>`
-        : absolute
-          ? `<span class="st-sys-val">${escape(this.num(m.current))}<small>${escape(m.unit)}</small></span>`
-          : `<span class="st-sys-val">${escape(String(Math.round(m.current)))}<small>%</small></span>`;
+    const val = `<span class="st-sys-val" data-st-now>${this.valHtml(m)}</span>`;
     const tabs = `<div class="sub-tabs" role="tablist">${SYS_RANGES.map((k) => `<button type="button" role="tab" class="sub-tab${k === range ? " on" : ""}" data-st-range="${k}" data-st-kind="${escape(m.id)}" aria-selected="${k === range}">${escape(t(`stSysRange_${k}`))}</button>`).join("")}</div>`;
     let body;
     if (!m.entity_id) {
@@ -777,13 +861,8 @@ export class StatusUi {
     const t = (k, ...a) => this.t(k, ...a);
     const range = this.ranges.net || "24h";
     const scope = m.scope === "own" ? m.interface : m.interface ? `${t("stSysScope_host")} · ${m.interface}` : "";
-    const val = (dir, cls) => {
-      const v = m.current[dir];
-      const r = v == null ? null : this.rate(v);
-      return `<span class="nw-val ${cls}"><i>${escape(t(dir === "in" ? "stSysNetIn" : "stSysNetOut"))}</i>${r ? `${escape(r.num)}<small>${escape(r.unit)}</small>` : "<small>–</small>"}</span>`;
-    };
     const head = `<div class="st-sys-head"><span class="st-sys-t"><b>${escape(t("stSysNet"))}</b>${scope ? `<small>${escape(scope)}</small>` : ""}</span>${
-      m.interface && !m.missing && !m.pending && !m.off ? `<span class="nw-vals">${val("in", "nw-in")}${val("out", "nw-out")}</span>` : ""
+      m.interface && !m.missing && !m.pending && !m.off ? `<span class="nw-vals" data-st-now>${this.netValsHtml(m)}</span>` : ""
     }</div>`;
     const tabs = `<div class="sub-tabs" role="tablist">${SYS_RANGES.map((k) => `<button type="button" role="tab" class="sub-tab${k === range ? " on" : ""}" data-st-range="${k}" data-st-kind="net" aria-selected="${k === range}">${escape(t(`stSysRange_${k}`))}</button>`).join("")}</div>`;
     const has = m.points.in.length || m.points.out.length;
