@@ -102,6 +102,7 @@ _DISPLAY_KEYS = {
     "hide_connections",
     "show_disabled_devices",
     "show_service_devices",
+    "show_tab_switches",
     "type_integrations",
 }
 _DEVICE_KEYS = {CONF_EXCLUDE_DEVICES}

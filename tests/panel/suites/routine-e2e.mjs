@@ -30,7 +30,7 @@ for (const lang of ["de", "en"]) {
     const p = await ctx.newPage();
     const errors = [];
     p.on("pageerror", (e) => errors.push(e.message));
-    await p.goto(`http://127.0.0.1:8950/ha-sim.html?lang=${lang}&theme=${mobile ? "dark" : "light"}`);
+    await p.goto(`http://127.0.0.1:8950/ha-sim.html?lang=${lang}&tabsw=1&theme=${mobile ? "dark" : "light"}`);
     const f = await (await p.waitForSelector("#panel-frame")).contentFrame();
     await f.waitForFunction(new Function(`return ${R}?.querySelectorAll(".dev").length > 1`), null, { timeout: 15000 });
     const ev = (c, arg) => f.evaluate(new Function("arg", `const r=${R};` + c), arg);

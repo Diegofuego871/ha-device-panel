@@ -13,7 +13,7 @@ PANEL_HTML_FILE = "panel.html"
 STATIC_URL_PATH = f"/{DOMAIN}"
 PANEL_STATIC_URL_PATH = f"{STATIC_URL_PATH}/panel"
 # Cache-Buster: bei jeder Änderung unter panel/ von Hand erhöhen.
-PANEL_VERSION = "568"
+PANEL_VERSION = "569"
 PANEL_PAGE_URL = f"{PANEL_STATIC_URL_PATH}/{PANEL_HTML_FILE}?v={PANEL_VERSION}"
 # Dashboard-Karten (seit 2.216.0): ES-Modul im Ordner des Panels; ?v= ist der Cache-Buster
 CARD_URL = f"{PANEL_STATIC_URL_PATH}/card.js?v={PANEL_VERSION}"
@@ -275,6 +275,9 @@ CONF_SHOW_TAB_MAGIC = "show_tab_magic"
 # Reiter nur bei Geräten, die vorkommen (seit 2.246.0): Routinen in mindestens einer Routine, Magic Push mit mindestens einer Meldung
 CONF_TAB_ROUTINES_ONLY_USED = "tab_routines_only_used"
 CONF_TAB_MAGIC_ONLY_USED = "tab_magic_only_used"
+# Reiter "Schalter" im Geräte-Fenster zeigen (seit 2.251.0, global, einfach an oder aus ohne Unter-Schalter): Standard aus, auch bei bestehenden
+# Installationen (Wunsch des Nutzers); der Reiter erscheint dann bei Geräten mit schaltbaren Entitäten
+CONF_SHOW_TAB_SWITCHES = "show_tab_switches"
 CONF_NOTIFY_SERVICE_STATUS = "notify_service_status"
 # Status-App (seit 2.62.0): bei Stillstand eines Teils melden (Standard an); das Ziel folgt dem globalen, wenn nichts Eigenes gewählt ist
 CONF_STATUS_NOTIFY = "status_notify"
@@ -575,6 +578,9 @@ WIZARD_DRAFT_STEPS = ("welcome", "integrations", "types", "devices", "messages",
 WIZARD_DRAFT_MAX_CHARS = 200_000
 NEW_INSTALL_OPTIONS = {
     CONF_WIZARD_STATE: "new",
+    # Tägliche Suche nach Panel-Updates (seit 2.251.0) bei neuen Installationen aus: sie meldet unter Reparaturen und soll niemanden stören; wer sie will,
+    # schaltet sie ein (Einstellungen › Panel › Updates). Bestehende Installationen behalten den Standard "an" (DEFAULT_UPDATE_CHECK).
+    CONF_UPDATE_CHECK: False,
     CONF_NOTIFY_FIELDS: ["area", "integration", "connection", "since", "battery"],
     CONF_BATTERY_FIELDS: ["battery", "area", "integration"],
     CONF_HIDE_CHIPS: ["override"],

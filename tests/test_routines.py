@@ -1100,6 +1100,12 @@ async def test_device_tabs_options_and_routine_devices(hass: HomeAssistant, setu
     values = options_api.effective(hass)
     assert values["show_tab_routines"] is True and values["show_tab_magic"] is True and values["tab_routines_only_used"] is True and values["tab_magic_only_used"] is True and values["notify_service_magic"] == ""
     assert options_api.notify_target(values, "magic") == "notify.handy"
+    # Reiter "Schalter" (seit 2.251.0): Standard aus (auch bei bestehenden Installationen), einfacher Schalter; das Panel bekommt ihn mit der Geräteliste
+    assert values["show_tab_switches"] is False and (await call("list_devices"))["result"]["show_tab_switches"] is False
+    assert (await call("set_options", values={"show_tab_switches": True}))["success"]
+    assert options_api.effective(hass)["show_tab_switches"] is True and (await call("list_devices"))["result"]["show_tab_switches"] is True
+    assert not (await call("set_options", values={"show_tab_switches": "ja"}))["success"]
+    assert (await call("set_options", values={"show_tab_switches": False}))["success"]
     # Gesetzt wird alles über set_options; ein ungültiges Ziel fällt auf "leer" zurück
     assert (await call("set_options", values={"show_tab_routines": False, "show_tab_magic": False, "notify_service_magic": "notify.tablet"}))["success"]
     values = options_api.effective(hass)

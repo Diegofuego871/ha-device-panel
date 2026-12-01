@@ -10,7 +10,7 @@ const ctx = await b.newContext({ viewport: { width: 1400, height: 900 } });
 const p = await ctx.newPage();
 const errors = [];
 p.on("pageerror", (e) => errors.push(e.message));
-await p.goto("http://127.0.0.1:8950/ha-sim.html?lang=de&theme=light");
+await p.goto("http://127.0.0.1:8950/ha-sim.html?lang=de&tabsw=1&theme=light");
 const f = await (await p.waitForSelector("#panel-frame")).contentFrame();
 await f.waitForFunction(new Function(`return ${R}?.querySelectorAll(".dev").length > 1`), null, { timeout: 15000 });
 const ev = (c) => f.evaluate(new Function(`const r=${R};` + c));

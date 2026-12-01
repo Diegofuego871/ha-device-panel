@@ -7,6 +7,19 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.251.0] - 2026-12-01
+
+Device window: the tab "Switches" can be switched on and off (off by default); a new installation does not search for updates daily.
+
+### Added
+
+- **Switch "Tab Switches in the device window":** in Settings › Devices in the panel › What the panel shows, directly below "Show disabled devices". A plain switch (option `show_tab_switches`, part of the backup, part "Panel and display"); unlike "Routines" and "Magic Push" it has no second switch "only for devices that appear in it". On: the tab "Switches" shows for every device that has something switchable (light, socket, shutter, lock and more), never for devices without. Global, so it needs no levels per integration, label or device.
+- **Tests:** the new suite `tabswitches-e2e` (default off, position of the switch, no sub-switch, save, tab for a device with and without switchable entities, jump into the hidden tab) and Python tests for the default, the list of devices and the backup.
+
+### Changed
+
+- **The tab "Switches" is off by default, also on existing installations:** until now it always showed for devices with something switchable. After the update it is gone until you switch it on in the settings (Settings › Devices in the panel › What the panel shows). The device settings themselves and the switches in Home Assistant are not touched.
+- **New installation: no daily search for updates:** the switch "Search for updates daily" (Settings › Panel › Updates) starts switched off on a new installation (it reports a new version under Settings › Repairs); who wants it switches it on. Existing installations keep their value (default on). "Install updates automatically" stays off by default, as before, and only works together with the daily search.
 ## [2.250.1] - 2026-12-01
 
 Fix: one device without a reception value no longer makes all sensors of the panel unavailable.
@@ -6626,6 +6639,7 @@ First pre-release.
   GitHub Actions for HACS/hassfest validation and tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.251.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.251.0
 [2.250.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.250.1
 [2.250.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.250.0
 [2.249.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.249.0

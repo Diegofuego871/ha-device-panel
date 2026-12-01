@@ -51,6 +51,19 @@ async def test_export_roundtrip_is_all_unchanged(hass: HomeAssistant, setup) -> 
     assert sum(len(p) for p in parts) == len(backup._SCHEMA_KEYS) == len(set().union(*parts))
 
 
+async def test_tab_switches_option_roundtrip(hass: HomeAssistant, setup) -> None:  # noqa: F811
+    """Reiter "Schalter" im Geräte-Fenster (seit 2.251.0): Sichern, zurücksetzen, wiederherstellen; der Schlüssel steht im Bereich "display"."""
+    assert "show_tab_switches" in backup.section_keys("display") and "show_tab_switches" not in backup.section_keys("monitor")
+    hass.config_entries.async_update_entry(_entry(hass), options={**_entry(hass).options, "show_tab_switches": True})
+    file = await backup.async_export(hass, ["display"])
+    assert file["sections"]["display"]["options"]["show_tab_switches"] is True
+    hass.config_entries.async_update_entry(_entry(hass), options={**_entry(hass).options, "show_tab_switches": False})
+    assert options_api.current_values(_entry(hass))["show_tab_switches"] is False
+    report = await backup.async_import(hass, file, ["display"], dry_run=False)
+    assert report["sections"]["display"]["changed"] == 1 and report["totals"]["skipped"] == 0
+    assert options_api.current_values(_entry(hass))["show_tab_switches"] is True
+
+
 async def test_no_credentials_in_file(hass: HomeAssistant, setup) -> None:  # noqa: F811
     text = str(await backup.async_export(hass, ALL)).lower()
     for word in ("token", "password", "api_key", "secret"):

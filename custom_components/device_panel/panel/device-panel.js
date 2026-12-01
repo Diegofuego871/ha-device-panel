@@ -872,6 +872,8 @@ class DevicePanel extends HTMLElement {
     this._healthSvc = [];
     this._showTabRoutines = true;
     this._showTabMagic = true;
+    // Reiter "Schalter" im Geräte-Fenster (seit 2.251.0): Standard aus
+    this._showTabSwitches = false;
     this._routineDevices = new Set();
     this._magicDevices = new Set();
     this._tabRoutinesOnlyUsed = true;
@@ -1979,6 +1981,7 @@ class DevicePanel extends HTMLElement {
       // Reiter "Routinen" und "Magic Push" im Geräte-Fenster (seit 2.244.0): zwei globale Schalter, Routinen nur bei Geräten mit Routinen
       this._showTabRoutines = result.show_tab_routines !== false;
       this._showTabMagic = result.show_tab_magic !== false;
+      this._showTabSwitches = result.show_tab_switches === true;
       this._routineDevices = new Set(Array.isArray(result.routine_devices) ? result.routine_devices : []);
       this._magicDevices = new Set(Array.isArray(result.magic_devices) ? result.magic_devices : []);
       this._tabRoutinesOnlyUsed = result.tab_routines_only_used !== false;
@@ -5597,13 +5600,15 @@ class DevicePanel extends HTMLElement {
       // Beide legt man auch zentral an (Fenster aller Routinen bzw. Meldungen), darum fehlt der Reiter ohne Eintrag nicht als Weg.
       const showMagic = this._showTabMagic !== false && (!this._tabMagicOnlyUsed || this._magicDevices.has(d.id) || this._magic.count(d.id) > 0);
       const showRoutines = this._showTabRoutines !== false && (!this._tabRoutinesOnlyUsed || this._routineDevices.has(d.id));
-      const tab = ["ov", "sw", "set", "ent", ...(showMagic ? ["magic"] : []), ...(showRoutines ? ["routine"] : [])].includes(this._devTab) && (this._devTab !== "sw" || switches.length) ? this._devTab : "ov";
+      // Schalter (seit 2.251.0): nur mit dem globalen Schalter (Standard aus) und bei Geräten mit Schaltbarem
+      const showSwitches = this._showTabSwitches === true && switches.length > 0;
+      const tab = ["ov", ...(showSwitches ? ["sw"] : []), "set", "ent", ...(showMagic ? ["magic"] : []), ...(showRoutines ? ["routine"] : [])].includes(this._devTab) ? this._devTab : "ov";
       const magicCount = this._magic.count(d.id);
       const routineCount = this._routines.count(d.id);
       const tabs = `<div class="sub-tabs" role="tablist">${[
         ["ov", this._t("devTabOverview"), false],
-        // Schalter (seit 2.58.0): nur, wenn das Gerät etwas Schaltbares hat
-        ...(switches.length ? [["sw", this._t("devTabSwitches"), false]] : []),
+        // Schalter (seit 2.58.0): nur, wenn das Gerät etwas Schaltbares hat; seit 2.251.0 nur mit dem Schalter in den Einstellungen (Standard aus)
+        ...(showSwitches ? [["sw", this._t("devTabSwitches"), false]] : []),
         // Mit eigenen Einstellungen auf zwei Zeilen (seit 2.0.10): Name, darunter klein die Zahl
         ["set", this._t("devTabSettings"), own > 0, own ? this._t("devTabOwnCount", own) : ""],
         ["ent", this._t("devTabEntities", ents.count), false],
@@ -7863,7 +7868,7 @@ class DevicePanel extends HTMLElement {
   // "Integrationen" nur noch mit "Anzeigen".
   _settingsSections() {
     return [
-      ["devices", ["show_service_devices", "show_disabled_devices", ...SUB_TAB_KEYS.integrations, ...SUB_TAB_KEYS.types, ...SUB_TAB_KEYS.devs, ...SUB_TAB_KEYS.devset]],
+      ["devices", ["show_service_devices", "show_disabled_devices", "show_tab_switches", ...SUB_TAB_KEYS.integrations, ...SUB_TAB_KEYS.types, ...SUB_TAB_KEYS.devs, ...SUB_TAB_KEYS.devset]],
       ["monitor", Object.values(MON_TAB_KEYS).flat()],
       ["routines", ["routines_pause", "routines_pause_until", "routines_catch_up", "notify_service_routines", "routines_notify_error", "show_tab_routines", "tab_routines_only_used"]],
       ["magic", ["show_tab_magic", "tab_magic_only_used", "notify_service_magic"]],
@@ -10402,6 +10407,7 @@ class DevicePanel extends HTMLElement {
         ttl("ttlShow") +
         row("show_service_devices", t("optShowService"), sw("show_service_devices", t("optShowService")), t("optShowServiceShort"), t("optShowServiceInfo")) +
         row("show_disabled_devices", t("optShowDisabled"), sw("show_disabled_devices", t("optShowDisabled")), t("optShowDisabledShort"), null) +
+        row("show_tab_switches", t("optShowTabSwitches"), sw("show_tab_switches", t("optShowTabSwitches")), t("optShowTabSwitchesShort"), null) +
         subTabs("devices", [["integrations", "secIntegrations"], ["types", "subTypes"], ["devs", "subDevs"], ["devset", "subDevSet"]]) +
         ttl(devTab === "types" ? "ttlTypes" : devTab === "devs" ? "ttlHiddenDevs" : devTab === "devset" ? "ttlDevSet" : "ttlIntegShow") +
         (devTab === "types"

@@ -77,6 +77,8 @@ async def test_new_install_starts_with_start_values(hass: HomeAssistant, hass_ws
     assert values["battery_fields"] == ["battery", "area", "integration"]
     assert values["hide_chips"] == ["override"]
     assert values["hide_connections"] == []
+    # Tägliche Suche nach Panel-Updates (seit 2.251.0): bei einer neuen Installation aus, damit niemand mit Meldungen unter Reparaturen genervt wird
+    assert values["update_check"] is False and NEW_INSTALL_OPTIONS["update_check"] is False
     # Die Vorlage bleibt unverändert, auch wenn die Optionen geändert werden
     hass.config_entries.async_update_entry(entry, options={**entry.options, "hide_chips": []})
     assert NEW_INSTALL_OPTIONS["hide_chips"] == ["override"]
@@ -85,6 +87,8 @@ async def test_new_install_starts_with_start_values(hass: HomeAssistant, hass_ws
     assert other.options == {}
     assert values_from(other.options)["notify_fields"] == ["area", "integration", "since"]
     assert values_from(other.options)["hide_chips"] == []
+    # ... auch bei der täglichen Suche nach Updates: bestehende Installationen ohne gespeicherten Wert behalten "an" (nur neue starten mit "aus")
+    assert values_from(other.options)["update_check"] is True
 
 
 async def test_remove_deletes_own_files(hass: HomeAssistant, hass_ws_client, hass_storage, freezer) -> None:

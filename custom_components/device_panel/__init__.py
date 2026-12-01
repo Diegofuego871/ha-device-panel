@@ -63,6 +63,7 @@ from .ai_prompt import DEFAULT_PROMPT
 from .const import (
     CONF_NOTIFY_SERVICE_MAGIC,
     CONF_SHOW_TAB_MAGIC,
+    CONF_SHOW_TAB_SWITCHES,
     CONF_TAB_MAGIC_ONLY_USED,
     CONF_TAB_ROUTINES_ONLY_USED,
     CONF_SHOW_TAB_ROUTINES,
@@ -542,6 +543,8 @@ async def _ws_list_devices(
     tabs = options_api.effective(hass)
     result["show_tab_routines"] = tabs[CONF_SHOW_TAB_ROUTINES]
     result["show_tab_magic"] = tabs[CONF_SHOW_TAB_MAGIC]
+    # Reiter "Schalter" (seit 2.251.0): Standard aus
+    result["show_tab_switches"] = tabs[CONF_SHOW_TAB_SWITCHES]
     # Reiter nur bei Geräten, die vorkommen (seit 2.246.0): Schalter je Reiter und die Geräte mit Meldungen
     result["tab_routines_only_used"] = tabs[CONF_TAB_ROUTINES_ONLY_USED]
     result["tab_magic_only_used"] = tabs[CONF_TAB_MAGIC_ONLY_USED]

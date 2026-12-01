@@ -16,7 +16,7 @@ for (const lang of ["de", "en"]) {
     const p = await ctx.newPage();
     const errors = [];
     p.on("pageerror", (e) => errors.push(e.message));
-    await p.goto(`http://127.0.0.1:8950/ha-sim.html?lang=${lang}&theme=dark`);
+    await p.goto(`http://127.0.0.1:8950/ha-sim.html?lang=${lang}&tabsw=1&theme=dark`);
     const f = await (await p.waitForSelector("#panel-frame")).contentFrame();
     await f.waitForFunction(new Function(`return ${R}?.querySelectorAll(".dev").length > 1`), null, { timeout: 15000 });
     const ev = (c) => f.evaluate(new Function(`const r=${R};` + c));

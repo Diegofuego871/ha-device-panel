@@ -7,6 +7,19 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.251.0] - 2026-12-01
+
+Geräte-Fenster: Der Reiter "Schalter" lässt sich ein- und ausschalten (standardmässig aus); eine Neuinstallation sucht nicht täglich nach Updates.
+
+### Hinzugefügt
+
+- **Schalter "Reiter Schalter im Geräte-Fenster":** in Einstellungen › Geräte im Panel › Was das Panel zeigt, direkt unter "Deaktivierte Geräte anzeigen". Ein einfacher Schalter (Option `show_tab_switches`, Teil der Sicherung, Bereich "Panel und Anzeige"); anders als bei "Routinen" und "Magic Push" gibt es keinen zweiten Schalter "nur bei Geräten, die darin vorkommen". An: Der Reiter "Schalter" erscheint bei jedem Gerät mit Schaltbarem (Licht, Steckdose, Rollladen, Schloss und mehr), nie bei Geräten ohne. Global, braucht also keine Ebenen je Integration, Label oder Gerät.
+- **Tests:** die neue Suite `tabswitches-e2e` (Standard aus, Lage des Schalters, kein Unter-Schalter, Speichern, Reiter bei einem Gerät mit und ohne Schaltbares, Sprung in den verborgenen Reiter) und Python-Tests für den Standard, die Geräteliste und die Sicherung.
+
+### Geändert
+
+- **Der Reiter "Schalter" ist standardmässig aus, auch bei bestehenden Installationen:** bisher erschien er immer bei Geräten mit Schaltbarem. Nach dem Update ist er weg, bis du ihn in den Einstellungen einschaltest (Einstellungen › Geräte im Panel › Was das Panel zeigt). Die Geräte-Einstellungen selbst und die Schalter in Home Assistant bleiben unberührt.
+- **Neuinstallation: keine tägliche Suche nach Updates:** Der Schalter "Täglich nach Updates suchen" (Einstellungen › Panel › Updates) startet bei einer neuen Installation ausgeschaltet (er meldet eine neue Version unter Einstellungen › Reparaturen); wer ihn will, schaltet ihn ein. Bestehende Installationen behalten ihren Wert (Standard an). "Updates automatisch installieren" bleibt wie bisher standardmässig aus und wirkt nur zusammen mit der täglichen Suche.
 ## [2.250.1] - 2026-12-01
 
 Korrektur: Ein Gerät ohne Empfangswert legt nicht mehr alle Sensoren des Panels lahm.
@@ -6727,6 +6740,7 @@ Erste Vorabversion.
   GitHub Actions für die Prüfungen von HACS und hassfest sowie die Tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.251.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.251.0
 [2.250.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.250.1
 [2.250.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.250.0
 [2.249.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.249.0
