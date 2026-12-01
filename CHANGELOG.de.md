@@ -7,6 +7,16 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.250.1] - 2026-12-01
+
+Korrektur: Ein Gerät ohne Empfangswert legt nicht mehr alle Sensoren des Panels lahm.
+
+### Behoben
+
+- **Alle Sensoren von Device Panel "nicht verfügbar" (Issues #6 und #7):** Die Zusammenfassung, die die Sensoren des Panels speist, brach mit `TypeError: '<' not supported between instances of 'NoneType' and 'int'` ab. Ursache: Ein Matter-Gerät über Thread, das Home Assistant nicht erreicht (zum Beispiel mit leerer Batterie), hat den Empfang `{"kind": "dbm", "value": None}`; die Prüfung auf schwachen Empfang verglich diesen fehlenden Wert mit einer Zahl. Seit 2.229.0, als der Empfang über Thread dazukam. Ein Gerät ohne Empfangswert ist jetzt nie "schwach". Danke an `sagaciouszu` für die Korrektur (Pull Request #8) und an `liblit` und `owl70` für die Meldungen.
+- **Ein kaputtes Gerät legt die Zusammenfassung nicht mehr lahm:** Die Zahlen "Warnung" und "Schwacher Empfang" werden je Gerät gerechnet. Ein unerwarteter Fehler bei einem Gerät zählt dieses Gerät nicht mit und steht einmal im Log (Gerät und Art), statt wie bisher alle Sensoren des Panels auszuschalten.
+- **Tests:** `test_summary.py` für einen Empfang ohne Wert und für ein kaputtes Gerät (die Logzeile kommt einmal, die anderen Geräte bleiben).
+
 ## [2.250.0] - 2026-11-30
 
 Status-App: Kurven und aktuelle Werte frischen sich selbst auf, die Werte alle 5 Sekunden.
@@ -6717,6 +6727,7 @@ Erste Vorabversion.
   GitHub Actions für die Prüfungen von HACS und hassfest sowie die Tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.250.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.250.1
 [2.250.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.250.0
 [2.249.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.249.0
 [2.248.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.248.2

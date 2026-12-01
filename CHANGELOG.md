@@ -7,6 +7,16 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.250.1] - 2026-12-01
+
+Fix: one device without a reception value no longer makes all sensors of the panel unavailable.
+
+### Fixed
+
+- **All sensors of Device Panel "unavailable" (issues #6 and #7):** the summary that feeds the sensors of the panel broke with `TypeError: '<' not supported between instances of 'NoneType' and 'int'`. The cause: a Matter device on Thread that Home Assistant cannot reach (for example with an empty battery) has the reception `{"kind": "dbm", "value": None}`; the check for weak reception compared that missing value with a number. Since 2.229.0, when Thread reception was added. A device without a reception value is now never "weak". Thanks to `sagaciouszu` for the fix (pull request #8) and to `liblit` and `owl70` for the reports.
+- **One broken device no longer takes the whole summary down:** the numbers "warning" and "weak reception" are computed per device. An unexpected error with one device does not count that device and appears once in the log (device and kind), instead of switching off all sensors of the panel as before.
+- **Tests:** `test_summary.py` for a reception without value and for a broken device (the log line comes once, the other devices stay).
+
 ## [2.250.0] - 2026-11-30
 
 Status app: the graphs and the current values refresh by themselves, the values every 5 seconds.
@@ -6616,6 +6626,7 @@ First pre-release.
   GitHub Actions for HACS/hassfest validation and tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.250.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.250.1
 [2.250.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.250.0
 [2.249.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.249.0
 [2.248.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.248.2

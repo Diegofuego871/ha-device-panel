@@ -165,3 +165,58 @@ def entry_unrecorded(hass: HomeAssistant, entity_id: str) -> frozenset[str]:
 
     ent = hass.data["sensor"].get_entity(entity_id)
     return ent._unrecorded_attributes
+
+
+def _fake_signal(value):
+    """Ersatz für devices.signal_source: jedes Gerät hat denselben Empfang (Wert oder None wie bei einem Thread-Gerät, das Matter nicht erreicht)."""
+    return lambda *args, **kwargs: ({"kind": "dbm", "value": value}, None, "thread")
+
+
+async def test_signal_without_value_never_breaks_the_summary(hass: HomeAssistant, setup, monkeypatch) -> None:  # noqa: F811
+    """Issues #6 und #7 (seit 2.229.0): Ein Matter-Gerät über Thread, das nicht erreichbar ist, hat den Empfang {"kind": "dbm", "value": None}.
+    Das stürzte `signal_weak` ab und damit den Koordinator: alle Sensoren des Panels waren "nicht verfügbar"."""
+    from custom_components.device_panel import devices, summary
+
+    assert devices.signal_weak({"kind": "dbm", "value": None}, None) is False
+    assert devices.signal_weak({"kind": "lqi", "value": None}, 40) is False and devices.signal_weak({"kind": "dbm", "value": None}, "off") is False
+    assert summary._warning({"online": True, "signal": {"kind": "dbm", "value": None}}) is False
+    sensor = _device(hass, "Fühler")
+    _entity(hass, sensor, "sensor", "t", "20")
+    monkeypatch.setattr(devices, "signal_source", _fake_signal(None))
+    setup.evaluate()
+    await _refresh(hass)
+    data = await async_summary(hass)
+    assert data["signal_weak"]["names"] == [] and data["warning"]["names"] == []
+    assert _state(hass, "active") == "1" and _state(hass, "signal_weak") == "0"
+    # Mit Wert: wie bisher (-90 dBm ist schwach)
+    monkeypatch.setattr(devices, "signal_source", _fake_signal(-90))
+    assert (await async_summary(hass))["signal_weak"]["names"] == ["Fühler"]
+
+
+async def test_one_broken_device_does_not_take_the_summary_down(hass: HomeAssistant, setup, monkeypatch, caplog) -> None:  # noqa: F811
+    """Eindämmung (Wunsch aus Issue #6): Eine unerwartete Ausnahme bei einem Gerät zählt es nicht mit und steht einmal im Log; der Rest bleibt."""
+    from custom_components.device_panel import devices, summary
+
+    plug = _device(hass, "Steckdose")
+    _entity(hass, plug, "switch", "s", "on")
+    sensor = _device(hass, "Fühler")
+    _entity(hass, sensor, "sensor", "t", "20")
+    _battery(hass, sensor, "5")
+    monkeypatch.setattr(devices, "signal_source", _fake_signal(-90))
+
+    def boom(*_args, **_kwargs):
+        raise TypeError("kaputter Wert")
+
+    monkeypatch.setattr(summary, "signal_weak", boom)
+    summary._LOGGED.clear()
+    setup.evaluate()
+    with caplog.at_level("WARNING", logger="custom_components.device_panel.summary"):
+        await _refresh(hass)
+        data = await async_summary(hass)
+        await async_summary(hass)
+    assert data["active"]["count"] == 2 and data["battery_low"]["names"] == ["Fühler"]
+    assert data["signal_weak"]["names"] == []
+    lines = [r.getMessage() for r in caplog.records if "nicht berechnet" in r.getMessage()]
+    # Je Gerät und Art einmal, nicht bei jedem Aufruf (der Fühler ist schon wegen der Batterie in Warnung und kommt bei "warning" nicht bis zum Empfang)
+    assert len(lines) == 3 and all("kaputter Wert" in x for x in lines)
+    assert sum("signal_weak" in x for x in lines) == 2 and sum("Steckdose" in x for x in lines) == 2

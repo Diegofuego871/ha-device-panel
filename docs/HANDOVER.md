@@ -11,6 +11,12 @@ Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 
 - `charge.py` `known_rechargeable`: Lademeldung gilt (global + Gerät/Integration), oder am Gerät ausdrücklich "Ein", oder Live-Aktivität für das Gerät an; `rechargeable()` und `charging_of()` nutzen sie (vorher nur `enabled()` mit globalem Schalter). Test `test_rechargeable_by_device_charge_or_live`.
 
+## Stand (2.250.1, Korrektur Issues #6 und #7: Empfang ohne Wert)
+
+- Ursache: `devices._thread_signal` liefert für ein nicht erreichbares Matter-Gerät über Thread `{"kind": "dbm", "value": None}` (gewollt: das Gerät behält seinen Reiter "Empfang"); `summary._warning` prüfte nur, ob das Empfangs-Objekt da ist, und `signal_weak` verglich `None < Zahl`. Der Koordinator der Zusammenfassung scheiterte, alle Sensoren des Panels waren "nicht verfügbar". Alle anderen Aufrufer prüfen `value is not None` schon.
+- Behoben: `signal_weak` mit `signal.get("value")` und None gleich "nicht schwach" (Pull Request #8 von `sagaciouszu`, per Squash gemergt, Commit a0aee14); in `summary.py` `_weak` und `_safe` (Fehler je Gerät gelten als "nicht mitgezählt" und stehen einmal im Log, `_LOGGED`), verwendet für "warning" (auch in `_availability`) und "signal_weak". Tests in `test_summary.py`.
+- Der Stand 2.251.0 (Reiter "Schalter" einstellbar, Neuinstallation ohne tägliche Update-Suche) lag zu diesem Zeitpunkt noch ungepusht im Arbeitsverzeichnis und wird auf diesen Stand aufgesetzt.
+
 ## Stand (2.250.0, Auffrischung Status › System: Werte 5 s, Kurven 30 s / 5 min)
 
 - Nutzerwunsch: aktuelle Werte (markiert: Festplatte 71 %, Netzwerk Eingang/Ausgang; gilt für alle vier Karten) alle 5 Sekunden in jedem Zeitraum-Reiter, Kurven mit 24 Std. alle 30 Sekunden, längere Zeiträume alle 5 Minuten. System Monitor liest seine Sensoren selbst nur alle 15 Sekunden (`DEFAULT_SCAN_INTERVAL` in `homeassistant/helpers/entity_component.py`), schneller ändert sich kein Wert.

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Callable
 from datetime import timedelta
 from typing import Any
 
@@ -43,6 +44,31 @@ def _names(devices: list[dict[str, Any]]) -> dict[str, Any]:
     return {"names": names[:MAX_NAMES], "more": max(0, len(names) - MAX_NAMES)}
 
 
+# Geräte, deren Berechnung schon im Log steht (einmal je Gerät und Art, sonst stünde dieselbe Zeile alle 30 Sekunden darin)
+_LOGGED: set[str] = set()
+
+
+def _safe(what: str, d: dict[str, Any], check: Callable[[dict[str, Any]], bool]) -> bool:
+    """
+    Ein Gerät mit unerwarteten Werten darf nicht die ganze Zusammenfassung stürzen lassen: Alle Sensoren des Panels fielen aus, weil ein Matter-Gerät
+    ohne Empfangswert die Warnung zum Absturz brachte (Issues #6 und #7). Ein Fehler zählt das Gerät nicht mit und steht einmal im Log.
+    """
+    try:
+        return bool(check(d))
+    except Exception as err:  # noqa: BLE001 - die Werte kommen aus fremden Integrationen
+        key = f"{what}:{d.get('id')}"
+        if key not in _LOGGED:
+            _LOGGED.add(key)
+            _LOGGER.warning("Zusammenfassung: %s für das Gerät %s nicht berechnet (%s: %s)", what, d.get("name"), type(err).__name__, err)
+        return False
+
+
+def _weak(d: dict[str, Any]) -> bool:
+    """Schwacher Empfang; ohne Empfangswert (ein Gerät, das Matter nicht erreicht) nie schwach."""
+    sig = d.get("signal")
+    return bool(sig) and sig.get("value") is not None and signal_weak(sig, signal_limit(d))
+
+
 def _warning(d: dict[str, Any]) -> bool:
     """Warnung wie im Panel (devWarn); ausgefallene Geräte zählen als Ausfall, nicht als Warnung."""
     if d["online"] is False:
@@ -51,7 +77,7 @@ def _warning(d: dict[str, Any]) -> bool:
         (d["online"] is not True and not d.get("no_status"))
         or bool(d.get("flaky"))
         or bool((d.get("battery") or {}).get("low"))
-        or bool(d.get("signal")) and signal_weak(d["signal"], signal_limit(d))
+        or _weak(d)
     )
 
 
@@ -86,7 +112,7 @@ def _availability(listing: dict[str, Any], active: list[dict[str, Any]]) -> dict
         "no_data": sum(1 for d in monitored if d["online"] is None),
         "no_status": sum(1 for d in active if d.get("no_status")),
         "paused": sum(1 for d in listing["devices"] if d.get("monitor_pause_setting") and not d["disabled"]),
-        "warnings": sum(1 for d in active if _warning(d)),
+        "warnings": sum(1 for d in active if _safe("warning", d, _warning)),
         "outages": sum((d.get("avail24") or {}).get("outages", 0) for d in monitored),
         "affected": sum(1 for d in monitored if (d.get("avail24") or {}).get("outages")),
         "longest_since": offline[0].get("offline_since") if offline else None,
@@ -104,11 +130,11 @@ async def async_summary(hass: HomeAssistant, ack_at: float = 0.0) -> dict[str, A
     groups: dict[str, list[dict[str, Any]]] = {
         "active": active,
         "offline": [d for d in active if d["online"] is False],
-        "warning": [d for d in active if _warning(d)],
+        "warning": [d for d in active if _safe("warning", d, _warning)],
         "battery": [d for d in active if d.get("has_battery")],
         "battery_low": [d for d in active if (d.get("battery") or {}).get("low")],
         "charging": [d for d in active if d.get("charging")],
-        "signal_weak": [d for d in active if d.get("signal") and signal_weak(d["signal"], signal_limit(d))],
+        "signal_weak": [d for d in active if _safe("signal_weak", d, _weak)],
         "new": [d for d in devices if d.get("new") and not d["disabled"]],
         "updates": [d for d in active if d.get("update") is not None],
     }
