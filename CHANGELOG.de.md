@@ -22,6 +22,8 @@ Geräte-Fenster: Der Reiter "Schalter" lässt sich ein- und ausschalten (standar
 - **Neuinstallation: keine tägliche Suche nach Updates:** Der Schalter "Täglich nach Updates suchen" (Einstellungen › Panel › Updates) startet bei einer neuen Installation ausgeschaltet (er meldet eine neue Version unter Einstellungen › Reparaturen); wer ihn will, schaltet ihn ein. Bestehende Installationen behalten ihren Wert (Standard an). "Updates automatisch installieren" bleibt wie bisher standardmässig aus und wirkt nur zusammen mit der täglichen Suche.
 ## [2.250.1] - 2026-12-01
 
+Nicht veröffentlicht; enthalten in 2.251.0.
+
 Korrektur: Ein Gerät ohne Empfangswert legt nicht mehr alle Sensoren des Panels lahm.
 
 ### Behoben
@@ -6741,7 +6743,6 @@ Erste Vorabversion.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
 [2.251.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.251.0
-[2.250.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.250.1
 [2.250.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.250.0
 [2.249.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.249.0
 [2.248.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.248.2

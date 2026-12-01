@@ -22,6 +22,8 @@ Device window: the tab "Switches" can be switched on and off (off by default); a
 - **New installation: no daily search for updates:** the switch "Search for updates daily" (Settings › Panel › Updates) starts switched off on a new installation (it reports a new version under Settings › Repairs); who wants it switches it on. Existing installations keep their value (default on). "Install updates automatically" stays off by default, as before, and only works together with the daily search.
 ## [2.250.1] - 2026-12-01
 
+Not released; included in 2.251.0.
+
 Fix: one device without a reception value no longer makes all sensors of the panel unavailable.
 
 ### Fixed
@@ -6640,7 +6642,6 @@ First pre-release.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
 [2.251.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.251.0
-[2.250.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.250.1
 [2.250.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.250.0
 [2.249.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.249.0
 [2.248.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.248.2
