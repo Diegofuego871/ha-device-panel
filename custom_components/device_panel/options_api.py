@@ -137,6 +137,10 @@ from .const import (
     CONF_FLAKY_INTEGRATIONS,
     CONF_LIVENESS_CONN,
     CONF_LIVENESS_CONN_INTEGRATIONS,
+    CONF_SILENT_AFTER,
+    CONF_SILENT_INTEGRATIONS,
+    SILENT_OFF,
+    SILENT_RANGE,
     CONF_OFFLINE_INTEGRATIONS,
     CONF_SHOW_DISABLED,
     CONF_SHOW_SERVICE,
@@ -684,6 +688,28 @@ def offline_map(value: Any) -> dict[str, int | str]:
     return dict(sorted(out.items()))
 
 
+def silent_value(value: Any) -> int:
+    """"Ausfall bei Stille" (seit 2.252.0): 0 = aus, sonst ganze Minuten im Bereich SILENT_RANGE."""
+    number = _whole(value)
+    if number is None or not (number == SILENT_OFF or SILENT_RANGE[0] <= number <= SILENT_RANGE[1]):
+        raise vol.Invalid(f"0 (aus) oder ganze Zahl von {SILENT_RANGE[0]} bis {SILENT_RANGE[1]} erwartet")
+    return number
+
+
+def silent_map(value: Any) -> dict[str, int]:
+    """Eigenes "Ausfall bei Stille" {Domain oder Label: Minuten, 0 = aus} (seit 2.252.0)."""
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise vol.Invalid("Zuordnung Integration → Minuten erwartet")
+    out: dict[str, int] = {}
+    for domain, minutes in value.items():
+        if not isinstance(domain, str) or not _DOMAIN_RE.match(domain):
+            raise vol.Invalid("Integration erwartet")
+        out[domain] = silent_value(minutes)
+    return dict(sorted(out.items()))
+
+
 def flaky_map(value: Any) -> dict[str, int]:
     """Eigenes "Instabil ab" {Domain oder Label: Unterbrüche in 24 Std.} (seit 2.182.0), Bereich wie die globale Option."""
     low, high = INT_RANGES[CONF_FLAKY_OUTAGES]
@@ -786,6 +812,8 @@ PANEL_SCHEMA = vol.Schema(
         vol.Optional(CONF_OFFLINE_INTEGRATIONS): offline_map,
         vol.Optional(CONF_NOTIFY_DELAY_INTEGRATIONS): notify_delay_map,
         vol.Optional(CONF_FLAKY_INTEGRATIONS): flaky_map,
+        vol.Optional(CONF_SILENT_AFTER): silent_value,
+        vol.Optional(CONF_SILENT_INTEGRATIONS): silent_map,
         vol.Optional(CONF_LIVENESS_CONN_INTEGRATIONS): bool_map,
         vol.Optional(CONF_NOTIFY_SERVICE): _notify_target,
         **{vol.Optional(key): _notify_override for key in NOTIFY_TOPICS.values()},
@@ -911,6 +939,15 @@ def values_from(options: Mapping[str, Any]) -> dict[str, Any]:
         values[CONF_FLAKY_INTEGRATIONS] = flaky_map(options.get(CONF_FLAKY_INTEGRATIONS))
     except vol.Invalid:
         values[CONF_FLAKY_INTEGRATIONS] = {}
+    # Ungültig gespeichert: aus bzw. keine eigenen Werte statt Fehler
+    try:
+        values[CONF_SILENT_AFTER] = silent_value(options.get(CONF_SILENT_AFTER, SILENT_OFF))
+    except vol.Invalid:
+        values[CONF_SILENT_AFTER] = SILENT_OFF
+    try:
+        values[CONF_SILENT_INTEGRATIONS] = silent_map(options.get(CONF_SILENT_INTEGRATIONS))
+    except vol.Invalid:
+        values[CONF_SILENT_INTEGRATIONS] = {}
     target = str(options.get(CONF_NOTIFY_SERVICE) or "").strip()
     values[CONF_NOTIFY_SERVICE] = target if _NOTIFY_RE.match(target) else NOTIFY_NONE
     # Eigenes Ziel je Reiter (seit 2.18.0): ungültig oder leer = das globale Ziel
@@ -1087,6 +1124,21 @@ def liveness_conn_for(opts: Mapping[str, Any], domain: str | None, own: bool | N
     return bool(opts[CONF_LIVENESS_CONN]) if value is None else bool(value)
 
 
+def silent_strictest(found: list[tuple[str, Any]]) -> tuple[str, Any]:
+    """Mehrere Labels mit eigener Stille-Zeit: ein Aus (0) gewinnt, sonst die längere Zeit (weniger Ausfälle)."""
+    for item in found:
+        if item[1] == SILENT_OFF:
+            return item
+    return max(found, key=lambda kv: kv[1])
+
+
+def silent_for(opts: Mapping[str, Any], domain: str | None, own: int | None = None) -> int:
+    """Wirksames "Ausfall bei Stille" in Minuten, 0 = aus (seit 2.252.0): eigenes des Geräts (own), sonst Label, Integration, global."""
+    if own is None:
+        _key, own = pick(opts.get(CONF_SILENT_INTEGRATIONS), domain, silent_strictest)
+    return int(own) if own is not None else int(opts.get(CONF_SILENT_AFTER) or SILENT_OFF)
+
+
 def flaky_for(opts: Mapping[str, Any], domain: str | None, own: int | None = None) -> int:
     """Wirksames "Instabil ab" (seit 2.182.0): eigenes des Geräts (own), sonst Label, sonst Integration, sonst das globale."""
     if own is None:
@@ -1133,7 +1185,7 @@ def emoji_for(values: Mapping[str, Any], kind: str) -> str:
 
 def limits() -> dict[str, list[int]]:
     """Bereiche der Zahlen für die Prüfung im Panel."""
-    return {key: list(INT_RANGES[key]) for key, _default in INT_OPTIONS}
+    return {**{key: list(INT_RANGES[key]) for key, _default in INT_OPTIONS}, CONF_SILENT_AFTER: list(SILENT_RANGE)}
 
 
 def delay_too_short(options: Mapping[str, Any]) -> bool:

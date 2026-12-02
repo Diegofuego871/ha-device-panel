@@ -13,7 +13,7 @@ PANEL_HTML_FILE = "panel.html"
 STATIC_URL_PATH = f"/{DOMAIN}"
 PANEL_STATIC_URL_PATH = f"{STATIC_URL_PATH}/panel"
 # Cache-Buster: bei jeder Änderung unter panel/ von Hand erhöhen.
-PANEL_VERSION = "569"
+PANEL_VERSION = "570"
 PANEL_PAGE_URL = f"{PANEL_STATIC_URL_PATH}/{PANEL_HTML_FILE}?v={PANEL_VERSION}"
 # Dashboard-Karten (seit 2.216.0): ES-Modul im Ordner des Panels; ?v= ist der Cache-Buster
 CARD_URL = f"{PANEL_STATIC_URL_PATH}/card.js?v={PANEL_VERSION}"
@@ -106,6 +106,16 @@ CONF_FLAKY_INTEGRATIONS = "flaky_outages_integrations"
 # über den Ausfall eines Geräts entscheidet (Standard, wie bisher) oder nicht zählt; dann gelten die übrigen Entitäten. Global (CONF_LIVENESS_CONN), pro
 # Integration und Label {Domain oder "label:<ID>": bool} und pro Gerät (Geräteeinstellung "liveness_conn"). Wirksam: Gerät > Label > Integration > global.
 CONF_LIVENESS_CONN = "liveness_connectivity"
+# "Ausfall bei Stille" (seit 2.252.0, Issue #9): ein Gerät gilt als ausgefallen, wenn keine seiner Lebenszeichen-Entitäten länger als so viele Minuten
+# etwas gemeldet hat (auch wenn nichts "nicht verfügbar" ist). 0 = aus (Standard). Global (CONF_SILENT_AFTER), pro Integration und Label
+# {Domain oder "label:<ID>": Minuten oder 0 für aus} und pro Gerät (Geräteeinstellung "silent"). Wirksam: Gerät > Label > Integration > global;
+# bei mehreren Labels gewinnt ein Aus, sonst die längere Zeit. Die letzte Meldung je Entität führt silence.py (über Neustarts hinweg).
+CONF_SILENT_AFTER = "silent_after"
+CONF_SILENT_INTEGRATIONS = "silent_after_integrations"
+SILENT_OFF = 0
+# 10 Minuten bis 12 Monate (ein Monat = 30 Tage)
+SILENT_RANGE = (10, 525600)
+DATA_SILENCE = f"{DOMAIN}_silence"
 CONF_LIVENESS_CONN_INTEGRATIONS = "liveness_connectivity_integrations"
 MONITOR_OFF = "off"
 # "Ohne Online-Status" (seit 2.156.0): das Gerät bleibt überwacht (Batterie, Laden, Empfang), aber ohne Ausfälle, Ausfall-Statistik und Ausfall-Meldungen;
@@ -227,11 +237,12 @@ INT_RANGES = {
     CONF_CHARGE_FULL: (50, 100),
     CONF_CHARGE_RISE: (2, 80),
     CONF_CHARGE_STALL: (5, 120),
-    CONF_OFFLINE_AFTER: (1, 60),
+    # Global bis 24 Stunden (seit 2.252.0, vorher 60 Minuten), wie je Integration, Label und Gerät (OFFLINE_INTEGRATION_RANGE)
+    CONF_OFFLINE_AFTER: (1, 1440),
     CONF_FLAKY_OUTAGES: (2, 50),
     CONF_STARTUP_GRACE: (0, 30),
     CONF_BATTERY_LOW: (1, 50),
-    CONF_NOTIFY_DELAY: (1, 60),
+    CONF_NOTIFY_DELAY: (1, 1440),
     CONF_NOTIFY_GROUP_MIN: (2, 20),
     CONF_ROUTINES_CATCH_UP: (0, 60),
 }

@@ -12,7 +12,7 @@ from __future__ import annotations
 import base64
 import logging
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -72,6 +72,11 @@ from .const import (
     CONF_FLAKY_INTEGRATIONS,
     CONF_LIVENESS_CONN,
     CONF_LIVENESS_CONN_INTEGRATIONS,
+    CONF_SILENT_AFTER,
+    CONF_SILENT_INTEGRATIONS,
+    DATA_SILENCE,
+    SILENT_OFF,
+    SILENT_RANGE,
     CONF_OFFLINE_AFTER,
     CONF_OFFLINE_INTEGRATIONS,
     CONF_NOTIFY_EXCLUDE,
@@ -108,7 +113,7 @@ from .const import (
 )
 from .labels import strip_address
 from .scope import configured_labels, first, highest, is_label_key, label_list, listed, lowest, off_wins, pick, scope_of, strictest_time
-from .options_api import battery_threshold, effective, flaky_for, liveness_conn_for, notify_delay_for, notify_target, offline_after_for, signal_default, status_off_for
+from .options_api import battery_threshold, effective, flaky_for, liveness_conn_for, notify_delay_for, notify_target, offline_after_for, signal_default, silent_for, silent_strictest, status_off_for
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -195,6 +200,7 @@ def device_status(
     now: datetime,
     offline_after: float = DEFAULT_OFFLINE_AFTER * 60,
     exclude: frozenset[str] | set[str] = frozenset(),
+    quiet: Mapping[str, float] | None = None,
 ) -> tuple[bool | None, datetime | None]:
     """
     (online, ausgefallen seit). None = keine Daten.
@@ -202,14 +208,18 @@ def device_status(
     Ausgefallen erst nach offline_after Sekunden (Option "Ausgefallen nach"):
     kurze Aussetzer und das Hochfahren der Integrationen nach einem Neustart
     zählen nicht.
+
+    quiet (seit 2.252.0, "Ausfall bei Stille"): Entitäten, die länger als eingestellt nichts gemeldet haben, mit dem Zeitpunkt der letzten Meldung
+    (device_quiet). Sie zählen wie "nicht verfügbar", und zwar sofort: die Stille selbst war schon die Wartezeit. "Seit" ist dann die letzte Meldung.
     """
-    states, down = _liveness_states(hass, entries, exclude)
+    states, down = _liveness_down(hass, entries, exclude, quiet)
     if not states:
         return None, None
     if len(down) < len(states):
         return True, None
-    since = max(s.last_changed for s in down)
-    if now - since < timedelta(seconds=offline_after):
+    since = max(at for _state, at, _silent in down)
+    waiting = [at for _state, at, silent in down if not silent]
+    if waiting and now - max(waiting) < timedelta(seconds=offline_after):
         return True, None
     return False, since
 
@@ -222,27 +232,45 @@ def live_status(
     log: Any = None,
     device_id: str = "",
     exclude: frozenset[str] | set[str] = frozenset(),
+    quiet: Mapping[str, float] | None = None,
 ) -> tuple[bool | None, datetime | None]:
     """
     device_status mit der Regel der Liste: Unter der Schwelle, aber ausgefallen
     schon vor einer Lücke im Protokoll (z. B. die ersten Minuten nach einem
     Neustart), läuft der Ausfall weiter.
     """
-    online, since = device_status(hass, entries, now, offline_after, exclude)
-    if online and log is not None and (down := device_down_since(hass, entries, exclude)) is not None:
+    online, since = device_status(hass, entries, now, offline_after, exclude, quiet)
+    if online and log is not None and (down := device_down_since(hass, entries, exclude, quiet)) is not None:
         if log.open_outage(device_id)[0] is not None:
             return False, down
     return online, since
 
 
-def _liveness_states(hass: HomeAssistant, entries: list[er.RegistryEntry], exclude: frozenset[str] | set[str] = frozenset()) -> tuple[list[State], list[State]]:
-    """Zustände der lebenden Entitäten und die davon, die weg sind."""
+def _liveness_down(
+    hass: HomeAssistant, entries: list[er.RegistryEntry], exclude: frozenset[str] | set[str] = frozenset(), quiet: Mapping[str, float] | None = None
+) -> tuple[list[State], list[tuple[State, datetime, bool]]]:
+    """
+    Zustände der lebenden Entitäten und die davon, die weg sind: (Zustand, seit wann, nur wegen Stille). "Weg" ist eine Entität, die nicht
+    verfügbar ist (seit ihrem letzten Wechsel) oder die in quiet steht (seit ihrer letzten Meldung).
+    """
     relevant, is_connectivity = liveness_entities(entries, exclude)
     states = [s for e in relevant if (s := hass.states.get(e.entity_id)) is not None]
-    # Verbindungssensor: "aus" heisst getrennt; "unknown" (z. B. kurz nach
-    # dem Start) ist kein Ausfall.
     dead = (STATE_OFF, STATE_UNAVAILABLE) if is_connectivity else (STATE_UNAVAILABLE,)
-    return states, [s for s in states if s.state in dead]
+    down: list[tuple[State, datetime, bool]] = []
+    for s in states:
+        if s.state in dead:
+            down.append((s, s.last_changed, False))
+        elif quiet and s.entity_id in quiet:
+            down.append((s, dt_util.utc_from_timestamp(quiet[s.entity_id]), True))
+    return states, down
+
+
+def silent_outage(hass: HomeAssistant, entries: list[er.RegistryEntry], exclude: frozenset[str] | set[str], quiet: Mapping[str, float] | None) -> bool:
+    """Sind alle Lebenszeichen weg und mindestens eines davon nur, weil es still ist (nicht "nicht verfügbar")? Grund "still" eines Ausfalls."""
+    if not quiet:
+        return False
+    states, down = _liveness_down(hass, entries, exclude, quiet)
+    return bool(states) and len(down) == len(states) and any(silent for _s, _at, silent in down)
 
 
 def liveness_report(hass: HomeAssistant, device_id: str, limit: int = 8, short: bool = False) -> str:
@@ -263,7 +291,11 @@ def liveness_report(hass: HomeAssistant, device_id: str, limit: int = 8, short: 
     if short:
         limit = 3
     missing = "fehlt" if de else "missing"
-    parts = [f"{e.entity_id}={s.state if (s := hass.states.get(e.entity_id)) is not None else missing}" for e in relevant]
+    # Stille Entitäten ("Ausfall bei Stille", seit 2.252.0) mit dem Vermerk "still": der Zustand allein erklärt den Ausfall sonst nicht
+    device = dr.async_get(hass).async_get(device_id)
+    quiet = device_quiet(hass, device, entries, exclude, effective(hass), time.time()) if device is not None else {}
+    still = " (still)" if de else " (silent)"
+    parts = [f"{e.entity_id}={s.state if (s := hass.states.get(e.entity_id)) is not None else missing}{still if e.entity_id in quiet else ''}" for e in relevant]
     shown = ", ".join(parts[:limit]) + (f" (+{len(parts) - limit})" if len(parts) > limit else "")
     text = f"{'Verbindungssensor' if de else 'Connectivity sensor'}: {shown}" if is_connectivity else shown
     # Ausgeschlossene nur nennen, wenn die Wahl wirkt (bliebe sonst nichts übrig, gilt sie nicht)
@@ -276,7 +308,9 @@ def liveness_report(hass: HomeAssistant, device_id: str, limit: int = 8, short: 
     return text
 
 
-def device_down_since(hass: HomeAssistant, entries: list[er.RegistryEntry], exclude: frozenset[str] | set[str] = frozenset()) -> datetime | None:
+def device_down_since(
+    hass: HomeAssistant, entries: list[er.RegistryEntry], exclude: frozenset[str] | set[str] = frozenset(), quiet: Mapping[str, float] | None = None
+) -> datetime | None:
     """
     Seit wann alle lebenden Entitäten weg sind, auch unter der Schwelle
     "Ausgefallen nach"; None, solange eine lebt.
@@ -285,10 +319,10 @@ def device_down_since(hass: HomeAssistant, entries: list[er.RegistryEntry], excl
     Neustart beginnt last_changed aber beim Start: Ein Gerät, das schon vorher
     fehlte, ist dann kein Aussetzer, und ein Lebenszeichen ist es auch nicht.
     """
-    states, down = _liveness_states(hass, entries, exclude)
+    states, down = _liveness_down(hass, entries, exclude, quiet)
     if not states or len(down) < len(states):
         return None
-    return max(s.last_changed for s in down)
+    return max(at for _state, at, _silent in down)
 
 
 def outage_start(
@@ -906,6 +940,16 @@ def _liveness_conn_default(opts: dict[str, Any], domain: str | None) -> dict[str
     }
 
 
+def _silent_default(opts: dict[str, Any], domain: str | None) -> dict[str, Any]:
+    """"Ausfall bei Stille" ohne Einstellung des Geräts (seit 2.252.0): Minuten (0 = aus), dazu das Label oder die Integration mit eigenem Wert."""
+    source, own = pick(opts[CONF_SILENT_INTEGRATIONS], domain, silent_strictest)
+    return {
+        "minutes": own if own is not None else opts[CONF_SILENT_AFTER],
+        "integration": source if own is not None else None,
+        "global": opts[CONF_SILENT_AFTER],
+    }
+
+
 def _flaky_default(opts: dict[str, Any], domain: str | None) -> dict[str, Any]:
     """"Instabil ab" ohne Einstellung des Geräts (seit 2.182.0): Unterbrüche, dazu das Label oder die Integration mit eigenem Wert."""
     source, own = pick(opts[CONF_FLAKY_INTEGRATIONS], domain, highest)
@@ -1220,12 +1264,72 @@ def listed_devices(
     yield from _shown(hass, opts, disabled=opts[CONF_SHOW_DISABLED])
 
 
-def device_back_since(hass: HomeAssistant, entries: list[er.RegistryEntry], exclude: frozenset[str] | set[str] = frozenset()) -> datetime | None:
-    """Wann das Gerät wieder ein Lebenszeichen gab: frühester Wechsel der lebenden Entitäten."""
+def device_back_since(
+    hass: HomeAssistant,
+    entries: list[er.RegistryEntry],
+    exclude: frozenset[str] | set[str] = frozenset(),
+    quiet: Mapping[str, float] | None = None,
+    seen: Mapping[str, float] | None = None,
+) -> datetime | None:
+    """
+    Wann das Gerät wieder ein Lebenszeichen gab: frühester Wechsel der lebenden Entitäten. Mit seen (seit 2.252.0, Rückkehr aus der Stille): je
+    Entität die letzte Meldung, wenn sie später ist als der letzte Wechsel (derselbe Wert erneut gemeldet ändert last_changed nicht).
+    """
     relevant, is_connectivity = liveness_entities(entries, exclude)
     dead = (STATE_OFF, STATE_UNAVAILABLE) if is_connectivity else (STATE_UNAVAILABLE,)
-    times = [s.last_changed for e in relevant if (s := hass.states.get(e.entity_id)) is not None and s.state not in dead]
+    times = []
+    for e in relevant:
+        s = hass.states.get(e.entity_id)
+        if s is None or s.state in dead or (quiet and e.entity_id in quiet):
+            continue
+        at = s.last_changed
+        if seen and (reported := seen.get(e.entity_id)) is not None and reported > at.timestamp():
+            at = dt_util.utc_from_timestamp(reported)
+        times.append(at)
     return min(times) if times else None
+
+
+def device_silent_after(hass: HomeAssistant, opts: Mapping[str, Any], device: dr.DeviceEntry) -> int:
+    """Wirksames "Ausfall bei Stille" des Geräts in Minuten, 0 = aus (seit 2.252.0): Gerät, Label, Integration, global."""
+    own = (device_settings(hass).get("silent") or {}).get(device.id)
+    return silent_for(opts, primary_domain(hass, device), own)
+
+
+def device_quiet(
+    hass: HomeAssistant, device: dr.DeviceEntry, entries: list[er.RegistryEntry], exclude: frozenset[str] | set[str], opts: Mapping[str, Any], now: float
+) -> dict[str, float]:
+    """Lebenszeichen-Entitäten des Geräts, die nach seiner Regel "Ausfall bei Stille" still sind: {Entität: letzte Meldung}; leer ohne Regel."""
+    watch = hass.data.get(DATA_SILENCE)
+    if watch is None:
+        return {}
+    minutes = device_silent_after(hass, opts, device)
+    if not minutes:
+        return {}
+    return watch.quiet([e.entity_id for e in liveness_entities(entries, exclude)[0]], minutes, now)
+
+
+def device_last_seen(hass: HomeAssistant, entries: list[er.RegistryEntry], exclude: frozenset[str] | set[str]) -> tuple[float | None, bool]:
+    """(Letzte Meldung der Lebenszeichen-Entitäten des Geräts, nur "mindestens"); (None, False), solange nichts beobachtet wurde."""
+    watch = hass.data.get(DATA_SILENCE)
+    if watch is None:
+        return None, False
+    return watch.last_seen([e.entity_id for e in liveness_entities(entries, exclude)[0]])
+
+
+def device_silent_now(hass: HomeAssistant, device_id: str) -> bool:
+    """Kommt der laufende Ausfall des Geräts von der Stille (alle Lebenszeichen weg, mindestens eines nur still)? Für Meldung und Protokoll."""
+    device = dr.async_get(hass).async_get(device_id)
+    if device is None:
+        return False
+    opts = effective(hass)
+    entries = er.async_entries_for_device(er.async_get(hass), device_id)
+    exclude = liveness_exclude(hass, device_id, entries, opts, device)
+    return silent_outage(hass, entries, exclude, device_quiet(hass, device, entries, exclude, opts, time.time()))
+
+
+def valid_silent_setting(value: Any) -> bool:
+    """"Ausfall bei Stille" des Geräts: 0 (aus für dieses Gerät) oder ganze Minuten im Bereich SILENT_RANGE."""
+    return isinstance(value, int) and not isinstance(value, bool) and (value == SILENT_OFF or SILENT_RANGE[0] <= value <= SILENT_RANGE[1])
 
 
 # Gerätetyp aus den Entitäten, in dieser Reihenfolge: das Gerät ist, was es
@@ -1373,6 +1477,7 @@ async def async_load_type_overrides(hass: HomeAssistant) -> None:
             "notify_delay": {str(k): v for k, v in (stored.get("notify_delay") or {}).items() if valid_notify_delay_setting(v)},
             # "Instabil ab" des Geräts: ganze Zahl Unterbrüche in 24 Std. (seit 2.182.0).
             "flaky": {str(k): v for k, v in (stored.get("flaky") or {}).items() if valid_flaky_setting(v)},
+            "silent": {str(k): v for k, v in (stored.get("silent") or {}).items() if valid_silent_setting(v)},
             # Pause der Überwachung (seit 2.214.0): {"mode": "date", "until": Zeit} oder {"mode": "online", "seen_off": bool}.
             "monitor_pause": {str(k): v for k, v in (stored.get("monitor_pause") or {}).items() if valid_monitor_pause(v)},
             # "Verbindungssensor zählt" des Geräts: Ein/Aus (seit 2.184.0).
@@ -1417,6 +1522,8 @@ async def _async_save_devices(hass: HomeAssistant) -> None:
         data["notify_delay"] = dict(settings["notify_delay"])
     if settings.get("flaky"):
         data["flaky"] = dict(settings["flaky"])
+    if settings.get("silent"):
+        data["silent"] = dict(settings["silent"])
     if settings.get("liveness_conn"):
         data["liveness_conn"] = dict(settings["liveness_conn"])
     if pause := dict(settings.get("monitor_pause", {})):
@@ -1470,7 +1577,7 @@ def device_settings(hass: HomeAssistant) -> dict[str, Any]:
     "notify_mute": {Gerät: bis}, "signal": {Gerät: Schwelle | "off"},
     "offline": {Gerät: Minuten | "off"}, "charge": {Gerät: bool}}.
     """
-    return hass.data.get(DATA_DEVICE_SETTINGS) or {"battery": {}, "notify_off": set(), "notify_mute": {}, "signal": {}, "offline": {}, "monitor_pause": {}, "notify_delay": {}, "flaky": {}, "liveness_conn": {}, "charge": {}, "charge_full": {}, "charge_rise": {}, "charge_stall": {}, "charge_stop": {}, "charge_live": {}, "charge_wh": {}, "charge_rec": {}, "liveness_exclude": {}}
+    return hass.data.get(DATA_DEVICE_SETTINGS) or {"battery": {}, "notify_off": set(), "notify_mute": {}, "signal": {}, "offline": {}, "monitor_pause": {}, "notify_delay": {}, "flaky": {}, "silent": {}, "liveness_conn": {}, "charge": {}, "charge_full": {}, "charge_rise": {}, "charge_stall": {}, "charge_stop": {}, "charge_live": {}, "charge_wh": {}, "charge_rec": {}, "liveness_exclude": {}}
 
 
 def signal_limit(d: dict[str, Any]) -> Any:
@@ -1558,8 +1665,10 @@ def device_seen_off(hass: HomeAssistant, device_id: str) -> bool:
     if device is None:
         return False
     entries = er.async_entries_for_device(er.async_get(hass), device_id)
-    exclude = liveness_exclude(hass, device_id, entries, effective(hass), device)
-    online, _since = device_status(hass, entries, dt_util.utcnow(), 0, exclude)
+    opts = effective(hass)
+    exclude = liveness_exclude(hass, device_id, entries, opts, device)
+    now = dt_util.utcnow()
+    online, _since = device_status(hass, entries, now, 0, exclude, device_quiet(hass, device, entries, exclude, opts, now.timestamp()))
     return online is False
 
 
@@ -1717,6 +1826,12 @@ async def async_set_device_settings(hass: HomeAssistant, device_id: str, **chang
             settings.setdefault("flaky", {}).pop(device_id, None)
         else:
             settings.setdefault("flaky", {})[device_id] = int(changes["flaky"])
+    # "Ausfall bei Stille" des Geräts (seit 2.252.0): None = Label, Integration bzw. global; 0 = aus für dieses Gerät; sonst Minuten
+    if "silent" in changes:
+        if changes["silent"] is None:
+            settings.setdefault("silent", {}).pop(device_id, None)
+        else:
+            settings.setdefault("silent", {})[device_id] = int(changes["silent"])
     if "liveness_conn" in changes:
         if changes["liveness_conn"] is None:
             settings.setdefault("liveness_conn", {}).pop(device_id, None)
@@ -1794,6 +1909,7 @@ async def async_reset_device_settings(
     notify_delay: list[str] | None = None,
     flaky: list[str] | None = None,
     liveness_conn: list[str] | None = None,
+    silent: list[str] | None = None,
 ) -> dict[str, int]:
     """
     Einstellungen mehrerer Geräte auf den globalen Wert zurück (Einstellungen,
@@ -1825,12 +1941,14 @@ async def async_reset_device_settings(
     done_flaky = sum(1 for dev in set(flaky or []) if flakies.pop(dev, None) is not None)
     lconn = settings.setdefault("liveness_conn", {})
     done_lconn = sum(1 for dev in set(liveness_conn or []) if lconn.pop(dev, None) is not None)
+    silents = settings.setdefault("silent", {})
+    done_silent = sum(1 for dev in set(silent or []) if silents.pop(dev, None) is not None)
     done_charge = 0
     for dev in set(charge or []):
         # Ein Gerät zählt einmal, auch wenn mehrere seiner Lade-Werte wegfallen
         if sum(settings.setdefault(key, {}).pop(dev, None) is not None for key in CHARGE_SETTING_KEYS):
             done_charge += 1
-    if done_battery or done_notify or done_conn or done_signal or done_offline or done_delay or done_flaky or done_lconn or done_charge:
+    if done_battery or done_notify or done_conn or done_signal or done_offline or done_delay or done_flaky or done_lconn or done_silent or done_charge:
         await _async_save_devices(hass)
     return {
         "battery": done_battery,
@@ -1841,6 +1959,7 @@ async def async_reset_device_settings(
         "notify_delay": done_delay,
         "flaky": done_flaky,
         "liveness_conn": done_lconn,
+        "silent": done_silent,
         "charge": done_charge,
     }
 
@@ -1864,8 +1983,9 @@ async def async_device_overrides(hass: HomeAssistant) -> dict[str, list[dict[str
     notify_delay = settings.get("notify_delay", {})
     flaky_own = settings.get("flaky", {})
     lconn_own = settings.get("liveness_conn", {})
+    silent_own = settings.get("silent", {})
     charge_devs = {dev for key in CHARGE_SETTING_KEYS for dev in settings.get(key, {})}
-    for dev in {*settings["battery"], *settings["notify_off"], *conns, *signal, *offline, *notify_delay, *flaky_own, *lconn_own, *charge_devs}:
+    for dev in {*settings["battery"], *settings["notify_off"], *conns, *signal, *offline, *notify_delay, *flaky_own, *lconn_own, *silent_own, *charge_devs}:
         device = dev_reg.async_get(dev)
         if device is None:
             continue
@@ -1903,6 +2023,8 @@ async def async_device_overrides(hass: HomeAssistant) -> dict[str, list[dict[str
         "flaky": sorted(({**items[dev], "value": value} for dev, value in flaky_own.items() if dev in items), key=by_name),
         # "Verbindungssensor zählt" des Geräts (seit 2.184.0): ein oder aus.
         "liveness_conn": sorted(({**items[dev], "value": value} for dev, value in lconn_own.items() if dev in items), key=by_name),
+        # "Ausfall bei Stille" des Geräts (seit 2.252.0): Minuten oder 0 (aus für dieses Gerät).
+        "silent": sorted(({**items[dev], "value": value} for dev, value in silent_own.items() if dev in items), key=by_name),
         # Lademeldung des Geräts (seit 2.78.0): alle eigenen Werte (an/aus, voll ab, Anstieg, Ende, Push bei Ende, Live)
         "charge": sorted(
             (
@@ -2111,6 +2233,7 @@ async def async_list_devices(hass: HomeAssistant, log: Any = None) -> dict[str, 
     flaky_outages = opts[CONF_FLAKY_OUTAGES]
     flaky_own = device_settings(hass).get("flaky", {})
     lconn_own = device_settings(hass).get("liveness_conn", {})
+    silent_own = device_settings(hass).get("silent", {})
 
     raw: list[tuple[dr.DeviceEntry, list[er.RegistryEntry], list[str]]] = []
     all_domains: set[str] = set()
@@ -2137,7 +2260,11 @@ async def async_list_devices(hass: HomeAssistant, log: Any = None) -> dict[str, 
         # Ohne Online-Status (seit 2.156.0): überwacht (Batterie, Laden, Empfang), aber ohne Status und Ausfälle
         no_status = not disabled and not unmonitored and device_status_off(hass, opts, device)
         # Deaktiviert, nicht überwacht oder ohne Online-Status: kein Status, keine Ausfälle.
-        online, since = (None, None) if disabled or unmonitored or no_status else live_status(hass, entries, now, offline_after, log, device.id, liveness_exclude(hass, device.id, entries, opts, device))
+        exclude = liveness_exclude(hass, device.id, entries, opts, device)
+        # "Ausfall bei Stille" (seit 2.252.0): stille Lebenszeichen zählen wie nicht verfügbare
+        quiet = {} if disabled or unmonitored or no_status else device_quiet(hass, device, entries, exclude, opts, now.timestamp())
+        online, since = (None, None) if disabled or unmonitored or no_status else live_status(hass, entries, now, offline_after, log, device.id, exclude, quiet)
+        last_seen, last_seen_guess = (None, False) if disabled else device_last_seen(hass, entries, exclude)
         at_least = False
         if since is not None:
             since, at_least = outage_start(log, device.id, since, started_at, offline_after)
@@ -2210,6 +2337,14 @@ async def async_list_devices(hass: HomeAssistant, log: Any = None) -> dict[str, 
                 "liveness_conn": liveness_conn_for(opts, scope, lconn_own.get(device.id)),
                 "liveness_conn_setting": lconn_own.get(device.id),
                 "liveness_conn_default": _liveness_conn_default(opts, scope),
+                # "Ausfall bei Stille" (seit 2.252.0): wirksame Minuten (0 = aus), Einstellung des Geräts, ohne sie (Label, Integration, global);
+                # silent = der laufende Ausfall kommt von der Stille (nicht "nicht verfügbar"); last_seen = letzte Meldung eines Lebenszeichens
+                "silent_after": silent_for(opts, scope, silent_own.get(device.id)),
+                "silent_setting": silent_own.get(device.id),
+                "silent_default": _silent_default(opts, scope),
+                "silent": online is False and silent_outage(hass, entries, exclude, quiet),
+                "last_seen": dt_util.utc_from_timestamp(last_seen).isoformat() if last_seen is not None else None,
+                "last_seen_at_least": last_seen_guess,
                 "has_connectivity": bool(connectivity_entities(entries)),
                 # Ausfall-Meldungen ohne Einstellung des Geräts (Herkunft im Popup).
                 "notify_default": _notify_default(opts, scope),

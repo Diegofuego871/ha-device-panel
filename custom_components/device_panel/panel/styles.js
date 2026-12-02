@@ -791,6 +791,15 @@ button.ai-head:focus-visible { outline: 2px solid #7c4dff; outline-offset: -2px;
 .opt.invalid > .opt-line .opt-input { border-color: var(--dp-error); box-shadow: inset 0 0 0 1px var(--dp-error); }
 .opt-link { margin: 14px 0 10px; }
 .opt-error { margin-top: 3px; color: var(--dp-error); font-size: 12px; line-height: 1.35; }
+/* "Ausfall bei Stille" (seit 2.252.0): Unterzeile mit Zahl und Einheit; die Einheit ist eine Reiterleiste (Design-Regel Auswahlknöpfe), nur kleiner */
+.opt-error[hidden] { display: none; }
+.sl-sub { display: flex; align-items: center; justify-content: space-between; gap: 8px 10px; flex-wrap: wrap; margin: 8px 0 2px 2px; padding: 4px 0 4px 12px; border-left: 3px solid color-mix(in srgb, var(--dp-primary) 30%, transparent); }
+.sl-sub .opt-label { color: var(--dp-text2); font-size: 13.5px; }
+.sl-ctl { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sl-ctl .opt-input input { width: 72px; }
+.sl-unit.sub-tabs { display: inline-flex; width: auto; min-width: 0; margin: 0; flex: none; }
+.sl-unit .sub-tab { flex: none; padding: 6px 10px; font-size: 13px; }
+.tile-v small.seen-silent { color: var(--dp-error); }
 /* Auswahl plus Uhrzeit nebeneinander (Batterie täglich um …). */
 .opt-pair { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
 .opt-pair .opt-select { flex: 0 1 190px; }

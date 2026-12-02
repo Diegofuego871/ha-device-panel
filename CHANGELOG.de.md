@@ -7,6 +7,27 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.252.0] - 2026-12-02
+
+Neue Regel "Ausfall bei Stille" auf allen vier Ebenen, dazu "Zuletzt gemeldet" im Geräte-Fenster und als Spalte der Tabelle; längere globale Zeiten; die Status-App frischt alle 3 Sekunden auf.
+
+### Hinzugefügt
+
+- **Regel "Ausfall bei Stille" (Issue #9):** Ein Gerät gilt als ausgefallen, wenn keines seiner Lebenszeichen eine eingestellte Zeit lang etwas gemeldet hat, auch wenn nichts "nicht verfügbar" ist. Gedacht für Sensoren, die bei leerer Batterie einfach ihren letzten Wert behalten. Standard: aus. Jede Meldung zählt, auch eine mit unverändertem Wert; "nicht verfügbar" und "unbekannt" sind keine Meldung. Der Ausfall beginnt bei der letzten Meldung und endet erst mit der nächsten echten Meldung.
+- **Auf allen vier Ebenen:** global (Einstellungen › Meldungen und Überwachung › Ausfall, Gruppe "Erkennung": ein Schalter, eingeschaltet ein Feld mit Wert und Einheit), pro Integration und pro Label (Standard / An / Aus, bei "An" Wert und Einheit) und pro Gerät (Geräte-Fenster › Einstellungen: Globaler Wert / An / Aus). Wirksam: Gerät > Label > Integration > global; bei mehreren Labels gewinnt "aus", sonst die längere Zeit. Wert und Einheit: Minuten, Stunden, Tage oder Monate (1 Monat = 30 Tage), von 10 Minuten bis 12 Monaten. Mit Herkunft, Zurücksetzen, Übersicht der eigenen Werte, Einrichtungsassistent (Label-Seite), Sicherung und Wiederherstellung.
+- **Übersteht einen Neustart von Home Assistant:** Das Panel führt eine eigene, gespeicherte Liste der letzten echten Meldung je Entität (Home Assistant selbst vergisst sie bei jedem Start und zeigt dann überall "eben gemeldet"). Ein Gerät, das still war, bleibt über einen Neustart ausgefallen, bis es wirklich wieder meldet; die Zeit, in der Home Assistant nicht lief, zählt für die übrigen Geräte nicht als Stille.
+- **"Zuletzt gemeldet" im Geräte-Fenster:** neue Kachel in der Gruppe "Gerät" unter "Hinzugefügt", mit "vor 5 Std." und der genauen Zeit; immer sichtbar, weil sie bei der Wahl der Zeit hilft. "vor über …", solange das Panel das Gerät erst seit dem Update beobachtet.
+- **Spalte "Zuletzt gemeldet" in der Tabelle:** als Standard ausgeblendet; einblenden unter Einstellungen › Ansicht › Spalten. Sortierbar (aufsteigend: zuoberst das Gerät, das am längsten nichts gemeldet hat); so sieht man, wo sich die Regel lohnt.
+- **Meldung und Protokoll:** Ein Ausfall wegen Stille sagt es ("keine Meldung seit …"); die Liste der Lebenszeichen im Geräte-Fenster kennzeichnet die stillen Entitäten.
+- **Grenze:** "Ausfall bei Stille" wirkt nur bei Integrationen, die auch unveränderte Werte in Home Assistant schreiben (viele Zigbee- und Batterie-Sensoren tun das). Meldet ein Gerät selten, eine grosszügige Zeit wählen; "Zuletzt gemeldet" zeigt, wie lange Geräte still bleiben.
+- **Tests:** die neuen Python-Tests `test_silence.py` (Liste, Neustart, Stillstand, vier Ebenen, Meldung) und die neue Suite `silent-e2e` (alle Ebenen, Wert und Einheit, Bereich, Übersicht und Zurücksetzen, Kachel, Spalte; Deutsch und Englisch, Desktop und Handy).
+
+### Geändert
+
+- **Global "Ausgefallen nach" und "Erst melden nach": bis 24 Stunden** (1440 Minuten) statt 60 Minuten, wie bisher schon pro Integration, Label und Gerät.
+- **Status-App: Live-Werte alle 3 Sekunden** statt 5, und in jedem Zeitraum (24 Std., 7 Tage, 30 Tage …), nicht nur bei "24 Std.". Dienste frischen alle 9 Sekunden auf, die Kurven über 24 Stunden alle 30 Sekunden, längere Zeiträume wie bisher alle 5 Minuten.
+- **Status-App: Ladeanzeige:** Das erste Laden von "System", "Dienste" und "Einstellungen" zeigt die drei sich drehenden Punkte statt des Texts "Lädt …" (Design-Regel Ladeanzeige).
+
 ## [2.251.0] - 2026-12-01
 
 Geräte-Fenster: Der Reiter "Schalter" lässt sich ein- und ausschalten (standardmässig aus); eine Neuinstallation sucht nicht täglich nach Updates.
@@ -6742,6 +6763,7 @@ Erste Vorabversion.
   GitHub Actions für die Prüfungen von HACS und hassfest sowie die Tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.252.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.252.0
 [2.251.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.251.0
 [2.250.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.250.0
 [2.249.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.249.0

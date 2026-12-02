@@ -42,8 +42,8 @@ from homeassistant.helpers.event import async_call_later, async_track_time_inter
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_AVAIL_DAYS, CONF_AVAIL_MB, CONF_OFFLINE_AFTER, CONF_STARTUP_GRACE, DATA_MONITOR_PAUSE, DOMAIN
-from .devices import device_back_since, device_down_since, device_offline_after, device_status, liveness_exclude, status_devices
+from .const import CONF_AVAIL_DAYS, CONF_AVAIL_MB, CONF_OFFLINE_AFTER, CONF_STARTUP_GRACE, DATA_MONITOR_PAUSE, DATA_SILENCE, DOMAIN
+from .devices import device_back_since, device_down_since, device_offline_after, device_quiet, device_status, liveness_entities, liveness_exclude, shown_devices, status_devices
 from .options_api import effective
 from .storage_util import PeriodicSaver
 
@@ -355,10 +355,23 @@ class AvailabilityLog:
         # Wechsel für die Meldungen: (Gerät, Zustand, Zeitpunkt); "gone" =
         # nicht mehr überwacht.
         changes: list[tuple[str, Any, float]] = []
+        # Letzte Meldungen festhalten (seit 2.252.0, silence.py): für alle gezeigten Geräte, erst nach der Anlaufphase (bis dahin stellen die
+        # Integrationen alte Werte wieder her, das sind keine Meldungen)
+        watch = self.hass.data.get(DATA_SILENCE)
+        if watch is not None and not in_grace:
+            known: set[str] = set()
+            for device, entries in shown_devices(self.hass, opts):
+                ids = [e.entity_id for e in liveness_entities(entries, liveness_exclude(self.hass, device.id, entries, opts, device))[0]]
+                known.update(ids)
+                watch.observe(ids, now)
+            if now - self._pruned_at > 3600:
+                watch.prune(known)
         for device, entries in status_devices(self.hass, opts):
             seen.add(device.id)
             exclude = liveness_exclude(self.hass, device.id, entries, opts, device)
-            online, since = device_status(self.hass, entries, now_dt, self._offline_after(opts, device), exclude)
+            # "Ausfall bei Stille": stille Lebenszeichen zählen wie nicht verfügbare
+            quiet = device_quiet(self.hass, device, entries, exclude, opts, now)
+            online, since = device_status(self.hass, entries, now_dt, self._offline_after(opts, device), exclude, quiet)
             state = None if online is None else ONLINE if online else OFFLINE
             events = self._events.setdefault(device.id, [])
             last = events[-1] if events else None
@@ -368,7 +381,7 @@ class AvailabilityLog:
             # noch Lebenszeichen. Sonst schrieb jeder Neustart für Geräte, die
             # schon vorher fehlten, ein "online" (last_changed = Start), und
             # die Meldung "wieder online" ging hinaus.
-            if online and device_down_since(self.hass, entries, exclude) is not None:
+            if online and device_down_since(self.hass, entries, exclude, quiet) is not None:
                 continue
             if last is None and state is None:
                 continue
@@ -380,7 +393,7 @@ class AvailabilityLog:
                 if (watch := self.hass.data.get(DATA_MONITOR_PAUSE)) is not None and (resumed := watch.resumed_at.pop(device.id, None)) is not None:
                     at = max(at, resumed)
             elif state == ONLINE:
-                back = device_back_since(self.hass, entries, exclude)
+                back = device_back_since(self.hass, entries, exclude, quiet, watch.seen_map(e.entity_id for e in entries) if watch is not None else None)
                 at = back.timestamp() if back else now
             else:
                 at = now

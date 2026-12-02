@@ -21,7 +21,7 @@ const TEXT = {
     zhaSub: "5 Geräte · 3 mit Batterie", noPush: "Ausfall ohne Push", noPers: "Ausfall ohne Anhaltend · Batterie ohne Push", unmon: "Nicht überwacht",
     diffInteg: "2 Integrationen", noPushMark: "Kein Push", noTarget: "kein Ziel gewählt", pushMark: "ausgefallen und Push",
     fields: "Bereich|Integration|Verbindungsart|Offline seit|Empfang zuletzt|Batterie zuletzt|Hersteller / Modell", title: "🔴 Ausgefallen: Temperatur Keller", fieldsLabel: "Inhalt der Ausfall-Meldung", noteBattery: "eigenen Inhalt im Reiter \"Batterie\"",
-    since: /^seit \d\d:\d\d$/, battery: "Batterie 0 %", actions: "Öffnen|24 Std. stumm", invented: "-72 dBm|64 %", exampleNote: "Kursiv: Beispielwert", range: "Erlaubt: 1 bis 60",
+    since: /^seit \d\d:\d\d$/, battery: "Batterie 0 %", actions: "Öffnen|24 Std. stumm", invented: "-72 dBm|64 %", exampleNote: "Kursiv: Beispielwert", range: "Erlaubt: 1 bis 1440",
     outageShort: "Sobald \"Erst melden nach\" um ist, an das Ziel im Reiter \"Allgemein\".",
     bFields: "Stand|Bereich|Integration|Hersteller / Modell", bTitle: "🪫 Batterie schwach: Temperatur Keller", bText: "0 % · Keller", bTextInteg: "0 % · Keller · BTHome",
     popBatPushOff: "Push für die Integration aus", muted: /^Stumm bis /, notifyOn: "Globale Einstellung",
@@ -35,7 +35,7 @@ const TEXT = {
     zhaSub: "5 devices · 3 with battery", noPush: "Outage: no push", noPers: "Outage: no persistent · Battery: no push", unmon: "Not monitored",
     diffInteg: "2 integrations", noPushMark: "No push", noTarget: "no target chosen", pushMark: "offline and push",
     fields: "Area|Integration|Connection type|Offline since|Last signal|Last battery level|Manufacturer / model", title: "🔴 Offline: Temperatur Keller", fieldsLabel: "Content of the outage notification", noteBattery: "own content in the tab \"Battery\"",
-    since: /^since \d\d:\d\d( [AP]M)?$/, battery: "battery 0 %", actions: "Open|Mute 24 h", invented: "-72 dBm|64 %", exampleNote: "Italic: example value", range: "Allowed: 1 to 60",
+    since: /^since \d\d:\d\d( [AP]M)?$/, battery: "battery 0 %", actions: "Open|Mute 24 h", invented: "-72 dBm|64 %", exampleNote: "Italic: example value", range: "Allowed: 1 to 1440",
     outageShort: "Once \"Report only after\" has passed, to the target in the tab \"General\".",
     bFields: "Level|Area|Integration|Manufacturer / model", bTitle: "🪫 Low battery: Temperatur Keller", bText: "0 % · Keller", bTextInteg: "0 % · Keller · BTHome",
     popBatPushOff: "Push off for the integration", muted: /^Muted until /, notifyOn: "Global setting",
@@ -154,8 +154,8 @@ for (const lang of ["de", "en"]) {
     await delay.scrollIntoViewIfNeeded();
     if (mobile) await delay.tap(); else await delay.click();
     await delay.fill("");
-    await delay.type("61");
-    check(`[${tag}] 61 Min. ungültig: Fehler unter dem Zeitstrahl`, (await text("[data-tl-error]")) === T.range && await ev(`return r.querySelector('[data-set="save"]').disabled && r.querySelector('.mtl input[data-opt="notify_delay"]').closest(".opt-input").classList.contains("bad")`), await text("[data-tl-error]"));
+    await delay.type("1441");
+    check(`[${tag}] 1441 Min. ungültig (seit 2.252.0 gilt global bis 24 Std.): Fehler unter dem Zeitstrahl`, (await text("[data-tl-error]")) === T.range && await ev(`return r.querySelector('[data-set="save"]').disabled && r.querySelector('.mtl input[data-opt="notify_delay"]').closest(".opt-input").classList.contains("bad")`), await text("[data-tl-error]"));
     await delay.fill("");
     await delay.type("5");
     check(`[${tag}] 5 Min. gültig`, await wait(`return !r.querySelector('[data-set="save"]').disabled && r.querySelector("[data-tl-error]").hidden`));

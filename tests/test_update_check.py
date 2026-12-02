@@ -140,6 +140,8 @@ async def test_options_from_panel_and_issue_follows(hass: HomeAssistant, entry, 
         "notify_delay_integrations": {},
         "flaky_outages_integrations": {},
         "liveness_connectivity_integrations": {},
+        "silent_after": 0,
+        "silent_after_integrations": {},
         "liveness_connectivity": True,
         "ai_assessment": False,
         "ai_task_entity": "",
@@ -223,7 +225,7 @@ async def test_options_from_panel_and_issue_follows(hass: HomeAssistant, entry, 
         "battery_push_daily": "new",
     }
     assert result["limits"] == {
-        "offline_after": [1, 60], "flaky_outages": [2, 50], "startup_grace": [0, 30], "battery_low": [1, 50], "notify_delay": [1, 60], "notify_group_min": [2, 20], "new_window": [1, 60], "updates_window": [1, 60], "charge_full": [50, 100], "charge_rise": [2, 80], "charge_stall": [5, 120], "routines_catch_up": [0, 60],
+        "offline_after": [1, 1440], "silent_after": [10, 525600], "flaky_outages": [2, 50], "startup_grace": [0, 30], "battery_low": [1, 50], "notify_delay": [1, 1440], "notify_group_min": [2, 20], "new_window": [1, 60], "updates_window": [1, 60], "charge_full": [50, 100], "charge_rise": [2, 80], "charge_stall": [5, 120], "routines_catch_up": [0, 60],
         "status_backup_minutes": [10, 1440], "status_cpu_limit": [1, 100], "status_ram_limit": [1, 100], "status_disk_limit": [1, 100], "status_cpu_minutes": [1, 60], "status_ram_minutes": [1, 60], "status_disk_minutes": [1, 60],
         "protocol_max_mb": [1, 200], "protocol_max_entries": [100, 100000], "log_max_mb": [1, 200], "log_max_entries": [100, 20000],
         "availability_keep_days": [7, 365], "availability_max_mb": [1, 200], "signal_keep_days": [7, 365], "signal_max_mb": [1, 200], "push_keep_days": [7, 365], "push_max_mb": [1, 200],
@@ -382,7 +384,7 @@ async def test_options_flow(hass: HomeAssistant, entry) -> None:
     # Zu gross: der Selektor lehnt ab, gespeichert bleibt der alte Wert.
     result = await hass.config_entries.options.async_init(entry.entry_id)
     with pytest.raises(InvalidData):
-        await hass.config_entries.options.async_configure(result["flow_id"], {"offline_after": 61})
+        await hass.config_entries.options.async_configure(result["flow_id"], {"offline_after": 1441})
     assert entry.options["offline_after"] == 10
 
 

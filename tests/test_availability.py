@@ -835,14 +835,19 @@ async def test_service_and_disabled_devices(hass: HomeAssistant, setup: Availabi
 
 
 async def test_number_options_are_checked(hass: HomeAssistant, setup: AvailabilityLog, hass_ws_client) -> None:
-    for value in (0, 61, True, 2.5, "3", None):
+    # Seit 2.252.0 gilt global bis 24 Stunden (1440 Minuten), vorher 60 Minuten
+    for value in (0, 1441, True, 2.5, "3", None):
         msg = await _set_options(hass, hass_ws_client, {"offline_after": value})
         assert msg["error"]["code"] == "invalid_format", value
+    for value in (0, 1441):
+        assert (await _set_options(hass, hass_ws_client, {"notify_delay": value}))["error"]["code"] == "invalid_format", value
     assert (await _set_options(hass, hass_ws_client, {"offline_after": 60, "startup_grace": 0}))["result"] == {"changed": True}
+    assert (await _set_options(hass, hass_ws_client, {"offline_after": 1440, "notify_delay": 1440}))["result"] == {"changed": True}
+    assert (await _set_options(hass, hass_ws_client, {"offline_after": 60, "notify_delay": 60}))["result"] == {"changed": True}
     entry = hass.config_entries.async_entries(DOMAIN)[0]
     assert entry.options["offline_after"] == 60 and entry.options["startup_grace"] == 0
     # Ungültig gespeichert (von Hand): Standard statt Fehler.
-    hass.config_entries.async_update_entry(entry, options={**entry.options, "flaky_outages": "viele", "offline_after": 999})
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "flaky_outages": "viele", "offline_after": 9999})
     from custom_components.device_panel.options_api import current_values
 
     values = current_values(entry)

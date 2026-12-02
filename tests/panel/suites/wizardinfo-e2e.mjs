@@ -14,7 +14,7 @@ const T = {
   en: { close: "Got it", titles: { target: "Where notifications go", outage: "Failed devices", delay: "Notify only after", bat: "Low from", lconn: "Connectivity sensor counts" } },
 };
 const STEP4 = ["target", "outage", "battery", "charge", "new", "updates"];
-const STEP5 = ["mon", "status", "after", "delay", "flaky", "lconn", "outage", "bat", "battery", "charge", "new", "updates"];
+const STEP5 = ["mon", "status", "after", "delay", "flaky", "lconn", "silent", "outage", "bat", "battery", "charge", "new", "updates"];
 
 for (const lang of ["de", "en"]) {
   const L = T[lang];

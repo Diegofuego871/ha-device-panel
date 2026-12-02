@@ -55,6 +55,7 @@ KINDS: dict[str, tuple[dict[str, Any], str]] = {
     "notify_delay": ({"type": f"{DOMAIN}/set_device_settings", "notify_delay": 50}, "notify_delay_setting"),
     "flaky": ({"type": f"{DOMAIN}/set_device_settings", "flaky": 5}, "flaky_setting"),
     "liveness_conn": ({"type": f"{DOMAIN}/set_device_settings", "liveness_conn": True}, "liveness_conn_setting"),
+    "silent": ({"type": f"{DOMAIN}/set_device_settings", "silent": 720}, "silent_setting"),
     "charge": ({"type": f"{DOMAIN}/set_device_settings", "charge": True}, "charge_setting"),
 }
 

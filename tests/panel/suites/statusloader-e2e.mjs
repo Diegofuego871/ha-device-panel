@@ -62,6 +62,22 @@ for (const lang of ["de", "en"]) for (const mobile of [false, true]) {
   await tap(`${card("ram")} [data-st-range="90d"]`);
   check(`[${tag}] "3 Monate" gewählt, lädt`, await ev(`return r.querySelector('${card("ram")} [data-st-range="90d"]').classList.contains("on") && !!r.querySelector('${card("ram")} .pl-ld')`));
   check(`[${tag}] am Ende steht "3 Monate" (die überholte Antwort für 30 Tage ändert nichts)`, await wait(`return !r.querySelector('${card("ram")} .pl-ld') && r.querySelector('${card("ram")} .st-sys-foot').textContent.includes(${JSON.stringify(lang === "de" ? "vor 3 Monaten" : "3 months ago")})`, 4000));
+  // Erstes Laden (seit 2.252.0): in jedem der drei Reiter die drei Punkte, nie ein Text "Lädt …" oder "Wird geladen …"
+  const first = (what) => ev(`const d = r.querySelector("${win}"); const f = d.querySelector("[data-st-first]"); return !!f && f.querySelectorAll(".pl-ld s").length === 3 && !/Lädt|Wird geladen|Loading/.test(d.textContent) && ${what}`);
+  await ev(`r.host._status.close()`);
+  await p.evaluate(() => { window.__systemDelay = 900; window.__statusDelay = 900; });
+  await ev(`const s = r.host._status; s.sys = null; s.data = null; s.open("system")`);
+  check(`[${tag}] Reiter "System", erstes Laden: drei Punkte in der Mitte, kein Text`, await first(`!d.querySelector(".st-sys")`));
+  check(`[${tag}] ... die Karten folgen, die Ladeanzeige ist weg`, await wait(`const d = r.querySelector("${win}"); return d.querySelectorAll(".st-sys").length === 4 && !d.querySelector("[data-st-first]")`));
+  await ev(`r.host._status.close()`);
+  await ev(`const s = r.host._status; s.sys = null; s.data = null; s.open("services")`);
+  check(`[${tag}] Reiter "Dienste", erstes Laden: drei Punkte, kein Text`, await first(`!d.querySelector(".st-line")`));
+  check(`[${tag}] ... die Teile folgen`, await wait(`const d = r.querySelector("${win}"); return d.querySelectorAll(".st-line").length === 8 && !d.querySelector("[data-st-first]")`));
+  await ev(`r.host._status.close()`);
+  await ev(`const s = r.host._status; s.sys = null; s.open("settings")`);
+  check(`[${tag}] Reiter "Einstellungen", erstes Laden der Quellen: drei Punkte unter "Quelle der Werte", kein Text`, await first(`true`));
+  check(`[${tag}] ... die Auswahl der Quellen folgt`, await wait(`const d = r.querySelector("${win}"); return d.querySelectorAll(".st-pickbtn").length === 4 && !d.querySelector("[data-st-first]")`));
+  await p.evaluate(() => { window.__systemDelay = 0; window.__statusDelay = 0; });
   check(`[${tag}] keine Fehler`, errors.length === 0, errors.join("|"));
   await ctx.close();
 }

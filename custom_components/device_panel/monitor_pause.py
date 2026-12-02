@@ -27,6 +27,7 @@ from .const import PAUSE_DATE, PAUSE_ONLINE
 from .devices import (
     async_load_type_overrides,
     async_set_device_settings,
+    device_quiet,
     device_settings,
     device_status,
     liveness_exclude,
@@ -98,7 +99,8 @@ class MonitorPauseWatch:
         entries = er.async_entries_for_device(ent_reg, dev)
         exclude = liveness_exclude(self.hass, dev, entries, opts, device)
         # Ohne Schwelle ("Ausgefallen nach"): für diese Pause zählt, ob jetzt ein Lebenszeichen da ist; ein kurzes Ausbleiben ist schon "weg"
-        reachable, _since = device_status(self.hass, entries, dt_util.utc_from_timestamp(now), 0, exclude)
+        # Ein stilles Gerät ("Ausfall bei Stille") ist ebenfalls weg
+        reachable, _since = device_status(self.hass, entries, dt_util.utc_from_timestamp(now), 0, exclude, device_quiet(self.hass, device, entries, exclude, opts, now))
         if not pause["seen_off"]:
             # Erst muss das Gerät weg gewesen sein, sonst endete die Pause bei einem Gerät, das noch läuft, gleich wieder
             if reachable is False:

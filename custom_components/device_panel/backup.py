@@ -67,6 +67,7 @@ from .devices import (
     type_overrides,
     valid_charge_wh,
     valid_flaky_setting,
+    valid_silent_setting,
     valid_monitor_pause,
     valid_notify_delay_setting,
     valid_offline_setting,
@@ -127,6 +128,7 @@ _DEVICE_SETTING_KEYS = (
     "offline",
     "notify_delay",
     "flaky",
+    "silent",
     "liveness_conn",
     "charge",
     "charge_full",
@@ -437,6 +439,8 @@ def _valid_device_setting(key: str, value: Any) -> bool:
         return valid_notify_delay_setting(value)
     if key == "flaky":
         return valid_flaky_setting(value)
+    if key == "silent":
+        return valid_silent_setting(value)
     if key == "charge_full":
         return _in_range(value, CONF_CHARGE_FULL)
     if key == "charge_rise":

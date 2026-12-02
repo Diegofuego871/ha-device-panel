@@ -9,12 +9,13 @@
  * "Speichern"; beim Schliessen mit Änderungen fragt die App nach. Die Systemwerte werden nur geholt, solange "System" oder "Einstellungen" offen ist.
  */
 
-// Takt des Fensters (seit 2.250.0): alle 5 Sekunden die aktuellen Werte der Karten (Reiter "System"), alle 30 Sekunden die Kurven mit 24 Std.,
-// alle 5 Minuten die mit längerem Zeitraum; die Teile im Reiter "Dienste" weiter alle 10 Sekunden. System Monitor liest selbst alle 15 Sekunden.
-const REFRESH_MS = 5000;
-const LOAD_EVERY = 2;
-const SYS_DAY_EVERY = 6;
-const SYS_LONG_EVERY = 60;
+// Takt des Fensters (seit 2.250.0, seit 2.252.0 alle 3 statt 5 Sekunden): bei jedem Takt die aktuellen Werte aller Karten (Reiter "System", in jedem
+// Zeitraum), alle 30 Sekunden die Kurven mit 24 Std., alle 5 Minuten die mit längerem Zeitraum; die Teile im Reiter "Dienste" alle 9 Sekunden.
+// System Monitor liest selbst alle 15 Sekunden.
+const REFRESH_MS = 3000;
+const LOAD_EVERY = 3;
+const SYS_DAY_EVERY = 10;
+const SYS_LONG_EVERY = 100;
 // So lange gilt eine geholte Kurve beim Zurückwechseln des Zeitraums (Millisekunden)
 const SYS_CACHE_MS = 60000;
 const SYS_RANGES = ["24h", "7d", "30d", "90d", "180d", "365d"];
@@ -84,11 +85,12 @@ export class StatusUi {
       const n = ++this._ticks;
       if (n % LOAD_EVERY === 0) this.load();
       if (this.ui.tab !== "system" || !this.sys) return;
-      // Kurven: alle 5 Minuten alle Karten, alle 30 Sekunden die mit 24 Std.; sonst nur die aktuellen Werte
+      // Die aktuellen Werte bei jedem Takt und für jede Karte, egal welchen Zeitraum sie zeigt (seit 2.252.0: vorher fiel der Takt aus, an dem
+      // Kurven fällig waren, und Karten mit längerem Zeitraum hingen dann hinterher). Kurven: alle 5 Minuten alle Karten, alle 30 Sekunden die mit 24 Std.
+      this.loadNow();
       const ids = this.sys.metrics.map((m) => m.id);
       const due = n % SYS_LONG_EVERY === 0 ? ids : n % SYS_DAY_EVERY === 0 ? ids.filter((k) => (this.ranges[k] || "24h") === "24h") : [];
       if (due.length) this.refreshSystem(due);
-      else this.loadNow();
     }, REFRESH_MS);
   }
 
@@ -260,7 +262,10 @@ export class StatusUi {
   pickRange(kind, key) {
     const hit = this.sysCache.get(`${kind}:${key}`);
     if (hit && this.sys && Date.now() - hit.at < SYS_CACHE_MS) {
-      this.mergeMetric(hit.metric);
+      // Die Kurve aus dem Zwischenspeicher, der aktuelle Wert aber von der Karte (er ist höchstens 3 Sekunden alt, der gespeicherte bis zu einer Minute)
+      const cur = this.sys.metrics.find((x) => x.id === kind);
+      const same = cur && (cur.entity_id ?? null) === (hit.metric.entity_id ?? null);
+      this.mergeMetric(same ? { ...hit.metric, current: cur.current, ...(kind === "disk" && cur.size ? { size: cur.size } : {}) } : hit.metric);
       this.sysLoading = { ...this.sysLoading, [kind]: false };
       this.render();
       return;
@@ -708,7 +713,7 @@ export class StatusUi {
     const { escape, mdi } = this.h;
     const t = (k, ...a) => this.t(k, ...a);
     const d = this.data;
-    if (!d) return `<p class="mg-note">${escape(this.error ? t("stLoadError", this.error) : t("rtLoading"))}</p>`;
+    if (!d) return this.error ? `<p class="mg-note">${escape(t("stLoadError", this.error))}</p>` : this.firstLoadHtml();
     const bad = d.problems > 0;
     const names = d.parts.filter((p) => p.state !== "ok").map((p) => t(`stPart_${p.id}`)).join(", ");
     const banner = bad
@@ -959,10 +964,15 @@ export class StatusUi {
     return `<div class="set-title">${escape(t("stSysSrcTitle"))}</div>${rows}<div class="opt-short">${escape(t("stSysSrcShort"))}</div><div class="opt-short">${escape(t("stSysSrcNet"))}</div>`;
   }
 
+  // Erstes Laden ohne alten Inhalt (seit 2.252.0): die drei Punkte allein in der Mitte, nie ein Text "Lädt …" (Design-Regel Ladeanzeige)
+  firstLoadHtml() {
+    return `<div class="pl-ldwrap empty" data-st-first>${this.host._loaderHtml("var(--dp-primary)", true)}</div>`;
+  }
+
   systemHtml() {
     const { escape } = this.h;
     const t = (k, ...a) => this.t(k, ...a);
-    if (!this.sys) return `<p class="mg-note">${escape(this.sysError ? t("stSysError", this.sysError) : t("stSysLoading"))}</p>`;
+    if (!this.sys) return this.sysError ? `<p class="mg-note">${escape(t("stSysError", this.sysError))}</p>` : this.firstLoadHtml();
     return `${this.sys.metrics.map((m) => this.metricHtml(m)).join("")}
       ${this.sysError ? `<div class="dlg-error" role="alert">${escape(t("stSysError", this.sysError))}</div>` : ""}`;
   }
@@ -979,7 +989,7 @@ export class StatusUi {
 
   settingsHtml() {
     const { escape } = this.h;
-    const source = this.sys ? this.sourceHtml() : `<div class="set-title">${escape(this.t("stSysSrcTitle"))}</div><p class="mg-note">${escape(this.sysError ? this.t("stSysError", this.sysError) : this.t("stSysLoading"))}</p>`;
+    const source = this.sys ? this.sourceHtml() : `<div class="set-title">${escape(this.t("stSysSrcTitle"))}</div>${this.sysError ? `<p class="mg-note">${escape(this.t("stSysError", this.sysError))}</p>` : this.firstLoadHtml()}`;
     const err = this.ui.saveError ? `<div class="dlg-error" role="alert">${escape(this.t("settingsSaveError"))} ${escape(this.ui.saveError)}</div>` : "";
     return `${this.configHtml()}${this.backupHtml()}${this.loadHtml()}${source}${err}`;
   }

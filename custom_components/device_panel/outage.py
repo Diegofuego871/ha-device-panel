@@ -63,7 +63,7 @@ from .const import (
     STORAGE_VERSION,
 )
 from .monitor_pause import async_set_pause
-from .devices import async_device_facts, async_mute_device, device_notify_delay, device_settings, liveness_report, notify_muted_until, primary_domain, status_devices
+from .devices import async_device_facts, async_mute_device, device_notify_delay, device_settings, device_silent_now, liveness_report, notify_muted_until, primary_domain, status_devices
 from .scope import listed
 from .options_api import notify_target, effective
 
@@ -78,6 +78,12 @@ EVENT_ACTION = "mobile_app_notification_action"
 
 def _local_time(ts: float) -> str:
     return dt_util.as_local(dt_util.utc_from_timestamp(ts)).strftime("%H:%M")
+
+
+def _local_day_time(ts: float) -> str:
+    """Uhrzeit, ab dem Vortag mit Datum: die letzte Meldung eines stillen Geräts liegt oft Tage zurück."""
+    local = dt_util.as_local(dt_util.utc_from_timestamp(ts))
+    return local.strftime("%H:%M") if local.date() == dt_util.now().date() else local.strftime("%d.%m. %H:%M")
 
 
 # Abstand der Selbstbereinigung (Geräte, die es nicht mehr gibt oder die nicht mehr überwacht werden)
@@ -347,7 +353,8 @@ class OutageNotifier:
             device = dev_reg.async_get(dev)
             if device is None:
                 continue
-            info.append({"id": dev, "name": device.name_by_user or device.name or dev, "value": value, **await async_device_facts(hass, device, opts)})
+            # Ausfall wegen Stille (seit 2.252.0): die Meldung nennt statt "seit" die letzte Meldung des Geräts
+            info.append({"id": dev, "name": device.name_by_user or device.name or dev, "value": value, "silent": not online and device_silent_now(hass, dev), **await async_device_facts(hass, device, opts)})
         if not info:
             return
         kind = "online" if online else "outage"
@@ -465,7 +472,7 @@ class OutageNotifier:
             elif field == "integration":
                 parts.append(i["integration"] or "")
             elif field == "since":
-                parts.append(push.text(hass, "outage_since", time=_local_time(i["value"])))
+                parts.append(push.text(hass, "outage_silent_since", time=_local_day_time(i["value"])) if i.get("silent") else push.text(hass, "outage_since", time=_local_time(i["value"])))
             elif field == "battery" and (bat := i["battery"]):
                 level = f"{bat['level']} %" if bat.get("level") is not None else push.text(hass, "battery_low") if bat.get("low") else None
                 if level:

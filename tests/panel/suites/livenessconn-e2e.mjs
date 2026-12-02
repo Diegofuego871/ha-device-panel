@@ -173,6 +173,14 @@ for (const lang of ["de", "en"]) {
     await ev(`const s = r.querySelector('.wz-lcard select[data-wz-lf="flaky"]'); s.value = "7"; s.dispatchEvent(new Event("change", { bubbles: true }))`);
     const vals = await ev(`return r.host._wizard.labelValues({})`);
     check(`[${tag}] Assistent: Label schreibt false und 7`, vals.liveness_connectivity_integrations?.["label:oft_offline"] === false && vals.flaky_outages_integrations?.["label:oft_offline"] === 7, JSON.stringify([vals.liveness_connectivity_integrations, vals.flaky_outages_integrations]));
+    // Ausfall bei Stille (seit 2.252.0) auf der Label-Seite: Standard, Aus (0) oder eine Zeit in Minuten
+    check(`[${tag}] Assistent: Auswahl "Ausfall bei Stille", Standard`, await ev(`const s = r.querySelector('.wz-lcard select[data-wz-lf="silent"]'); return !!s && s.value === "" && s.options.length >= 9`));
+    await ev(`const s = r.querySelector('.wz-lcard select[data-wz-lf="silent"]'); s.value = "1440"; s.dispatchEvent(new Event("change", { bubbles: true }))`);
+    const v2 = await ev(`return r.host._wizard.labelValues({})`);
+    check(`[${tag}] Assistent: Label schreibt 1440 Minuten`, v2.silent_after_integrations?.["label:oft_offline"] === 1440, JSON.stringify(v2.silent_after_integrations));
+    await ev(`const s = r.querySelector('.wz-lcard select[data-wz-lf="silent"]'); s.value = "0"; s.dispatchEvent(new Event("change", { bubbles: true }))`);
+    const v3 = await ev(`return r.host._wizard.labelValues({})`);
+    check(`[${tag}] Assistent: "Aus" schreibt 0`, v3.silent_after_integrations?.["label:oft_offline"] === 0, JSON.stringify(v3.silent_after_integrations));
     check(`[${tag}] keine Seitenfehler`, errors.length === 0, errors.join("; "));
     await ctx.close();
   }

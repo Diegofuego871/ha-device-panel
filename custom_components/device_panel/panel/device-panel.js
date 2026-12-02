@@ -79,6 +79,8 @@ const COLUMNS = [
   ["area", "colArea", false],
   ["outages", "colOutages", false],
   ["via", "colVia", false],
+  // Zuletzt gemeldet (seit 2.252.0): zeigt, welche Geräte lange nichts gemeldet haben und wo sich "Ausfall bei Stille" lohnt
+  ["seen", "colSeen", false],
 ];
 // Angaben auf den Karten (Handy), gleiche Schlüssel wie die Spalten.
 const CARD_FIELDS = [
@@ -90,6 +92,7 @@ const CARD_FIELDS = [
   ["avail", "colAvail", false],
   ["model", "colModel", false],
   ["software", "colSoftware", false],
+  ["seen", "colSeen", false],
 ];
 const COL_LABEL = Object.fromEntries([["name", "colName"], ["signal", "sortSignal"], ...COLUMNS.map(([k, label]) => [k, label])]);
 // Im Blatt (Handy) heisst die Sortierung nach dem Namen "Name", nicht "Gerät".
@@ -97,7 +100,7 @@ const SORT_LABEL = { ...COL_LABEL, name: "sortName", default: "sortDefault" };
 // "default": nach Gruppe (Ausfälle zuerst, längste zuoberst).
 const SORT_KEYS = ["default", "name", "signal", ...COLUMNS.map(([k]) => k)];
 // Auf dem Handy wählbar, in dieser Reihenfolge.
-const SORT_MOBILE = ["default", "name", "status", "avail", "battery", "signal", "integration", "type", "area"];
+const SORT_MOBILE = ["default", "name", "status", "avail", "battery", "signal", "integration", "type", "area", "seen"];
 // Schwacher Empfang (wie die Ursachen-Regeln in docs/CONCEPT.md).
 const WEAK_DBM = -80;
 // Farben der Empfänger im Weg des Bluetooth-Empfangs (Fenster "Empfang"), nach erstem Auftreten.
@@ -372,7 +375,18 @@ const LOGO = `<svg width="30" height="30" viewBox="22 22 212 212" aria-hidden="t
 // (tests/panel/suites/consistency-e2e.mjs und tests/test_consistency.py prüfen das gegen das Backend)
 // Wählbare Werte für "Instabil ab" pro Integration/Label (Unterbrüche in 24 Std.)
 const FLAKY_PRESETS = [2, 3, 4, 5, 7, 10, 15, 20];
-const RESET_KINDS = ["battery", "notify", "connection", "signal", "offline", "notify_delay", "flaky", "liveness_conn", "charge"];
+const RESET_KINDS = ["battery", "notify", "connection", "signal", "offline", "notify_delay", "flaky", "liveness_conn", "silent", "charge"];
+// "Ausfall bei Stille" (seit 2.252.0, Issue #9): gespeichert in Minuten (0 = aus); die Einheit ist nur Anzeige. 1 Monat = 30 Tage, wie im Backend.
+const SILENT_UNITS = [["min", 1], ["hour", 60], ["day", 1440], ["month", 43200]];
+const SILENT_RANGE = [10, 525600];
+// Vorschlag beim Einschalten: ein Tag; Batterie-Sensoren melden meist stündlich bis täglich, kürzer gäbe falsche Ausfälle
+const SILENT_START = 1440;
+// Grösste Einheit, in der der Wert ganzzahlig aufgeht; eine gewählte Einheit bleibt, solange der Wert darin aufgeht
+const silentSplit = (minutes, unit = null) => {
+  const m = Number.isInteger(minutes) && minutes > 0 ? minutes : SILENT_START;
+  const [u, f] = SILENT_UNITS.find(([k, x]) => k === unit && m % x === 0) || [...SILENT_UNITS].reverse().find(([, x]) => m % x === 0);
+  return [m / f, u];
+};
 const newResets = () => Object.fromEntries(RESET_KINDS.map((k) => [k, new Set()]));
 const EE_TAPS = 5;
 const EE_MS = 7400;
@@ -398,13 +412,13 @@ const QUIET_DAY_DEFAULT = { on: true, from: "22:00", to: "07:00" };
 // für den Punkt am Reiter und das Etikett "geändert" des Abschnitts.
 const MON_TAB_KEYS = {
   overview: ["notify_service", "notify_click_target", "quiet_enabled", "quiet_days", "quiet_mode", "quiet_topics"],
-  outage: ["notify_service_outage", "offline_after", "notify_delay", "flaky_outages", "liveness_connectivity", "startup_grace", "notify_outage", "notify_online", "notify_group", "notify_group_min", "outage_persistent", "notify_fields", "emoji_outage", "emoji_group", "emoji_online", "reset_offline", "reset_notify_delay", "reset_notify"],
+  outage: ["notify_service_outage", "offline_after", "notify_delay", "flaky_outages", "liveness_connectivity", "silent_after", "startup_grace", "notify_outage", "notify_online", "notify_group", "notify_group_min", "outage_persistent", "notify_fields", "emoji_outage", "emoji_group", "emoji_online", "reset_offline", "reset_notify_delay", "reset_notify"],
   charge: ["notify_service_charge", "notify_charge", "charge_live", "charge_full", "charge_rise", "charge_stall", "notify_charge_stop", "charge_integrations", "emoji_charge", "emoji_charge_stop", "reset_charge"],
   battery: ["notify_service_battery", "battery_low", "battery_push", "battery_push_mode", "battery_push_time", "battery_push_daily", "battery_persistent", "battery_fields", "emoji_battery", "reset_battery"],
   new: ["notify_service_new", "notify_new", "new_window", "new_persistent", "new_fields", "emoji_new"],
   updates: ["notify_service_updates", "notify_updates", "updates_mode", "updates_time", "updates_window", "updates_repeat", "updates_kinds", "updates_exclude", "updates_include", "updates_integrations_on", "updates_integrations_off", "emoji_updates"],
   sig: ["signal_low", "reset_signal"],
-  integ: ["offline_after_integrations", "notify_delay_integrations", "flaky_outages_integrations", "liveness_connectivity_integrations", "charge_full_integrations", "charge_rise_integrations", "charge_stall_integrations", "charge_stop_integrations", "charge_live_integrations", "notify_exclude_integrations", "persistent_exclude_integrations", "battery_low_integrations", "battery_push_exclude_integrations", "new_exclude_integrations", "signal_low_integrations"],
+  integ: ["offline_after_integrations", "notify_delay_integrations", "flaky_outages_integrations", "liveness_connectivity_integrations", "silent_after_integrations", "charge_full_integrations", "charge_rise_integrations", "charge_stall_integrations", "charge_stop_integrations", "charge_live_integrations", "notify_exclude_integrations", "persistent_exclude_integrations", "battery_low_integrations", "battery_push_exclude_integrations", "new_exclude_integrations", "signal_low_integrations"],
 };
 
 // Register "Labels" (seit 2.155.1): die Zuordnungen pro Integration tragen auch die Labels ("label:<ID>"), dazu die Liste der eingerichteten
@@ -534,7 +548,7 @@ const CHARGE_FULL_PRESETS = [100, 95, 90, 80];
 const CHARGE_FULL_OWN_START = 85;
 const CHARGE_WH_RANGE = [0.1, 5000];
 const CHARGE_FULL_RANGE = [50, 100];
-const INTEG_OWN_MAPS = ["offline_after_integrations", "notify_delay_integrations", "flaky_outages_integrations", "liveness_connectivity_integrations", "battery_low_integrations", "signal_low_integrations", "charge_full_integrations", "charge_rise_integrations", "charge_stall_integrations", "charge_stop_integrations", "charge_live_integrations"];
+const INTEG_OWN_MAPS = ["offline_after_integrations", "notify_delay_integrations", "flaky_outages_integrations", "liveness_connectivity_integrations", "silent_after_integrations", "battery_low_integrations", "signal_low_integrations", "charge_full_integrations", "charge_rise_integrations", "charge_stall_integrations", "charge_stop_integrations", "charge_live_integrations"];
 // Liste der Integrationen mit Lademeldung (seit 1.32.0 auch hier einstellbar): zurücksetzen = aus, der Standard.
 const INTEG_OWN_LISTS = ["notify_exclude_integrations", "persistent_exclude_integrations", "battery_push_exclude_integrations", "new_exclude_integrations", "charge_integrations"];
 
@@ -693,6 +707,7 @@ const devOwnCount = (d) =>
     d.notify_delay_setting != null,
     d.flaky_setting != null,
     d.liveness_conn_setting != null,
+    d.silent_setting != null,
     d.battery_setting != null,
     d.signal_setting != null,
     d.charge_setting != null,
@@ -706,7 +721,7 @@ const devOwnCount = (d) =>
     d.monitor_pause_setting != null,
     d.notify_off || (d.notify_mute_until && Date.parse(d.notify_mute_until) > Date.now()),
   ].filter(Boolean).length;
-const hasOverride = (d) => d.offline_setting != null || d.monitor_pause_setting != null || d.notify_delay_setting != null || d.flaky_setting != null || d.liveness_conn_setting != null || d.battery_setting != null || Boolean(d.notify_off) || Boolean(d.connection_manual) || d.signal_setting != null;
+const hasOverride = (d) => d.offline_setting != null || d.monitor_pause_setting != null || d.notify_delay_setting != null || d.flaky_setting != null || d.liveness_conn_setting != null || d.silent_setting != null || d.battery_setting != null || Boolean(d.notify_off) || Boolean(d.connection_manual) || d.signal_setting != null;
 
 const defaultView = () => ({
   sort: "default",
@@ -807,6 +822,8 @@ class DevicePanel extends HTMLElement {
     super();
     this.attachShadow({ mode: "open" });
     this._devices = [];
+    // Einheit und ungültige Eingabe der Zeit von "Ausfall bei Stille" je Ebene (siehe _silentSubHtml)
+    this._silentUi = {};
     // Favoriten (seit 2.22.0): Geräte-IDs des Benutzers, gespeichert wie die Ansicht in den HA-Benutzerdaten
     this._favs = new Set();
     this._favUpdated = 0;
@@ -1693,6 +1710,8 @@ class DevicePanel extends HTMLElement {
       if (this._rename && ev.target.matches?.('input[data-dlg="rename-input"]')) this._rename.value = ev.target.value;
       if (ev.target.matches?.('input[data-dlg="ai-q"]')) this._aiDraft.set(this._detailId, ev.target.value);
       if (ev.target.matches?.('input[data-dlg="dev-search"]')) this._devSearchInput(ev.target);
+      // Zeit von "Ausfall bei Stille": der Entwurf folgt beim Tippen, ohne Neuaufbau
+      if (ev.target.matches?.("input[data-silent-n]")) this._silentInput(ev.target);
     });
     dlg.addEventListener("keydown", (ev) => {
       if (ev.target.matches?.('input[data-dlg="ai-q"]') && ev.key === "Enter" && !ev.isComposing) {
@@ -1856,6 +1875,14 @@ class DevicePanel extends HTMLElement {
           this._delayRangeError = null;
           this._setDeviceSettings(this._detailId, { notify_delay: v });
         }
+      } else if (el.matches?.('select[data-dlg="dev-silent"]')) {
+        // An: mit der bisher geltenden Zeit beginnen (sonst ein Tag); Aus = 0; Standard = Label, Integration bzw. global
+        const d = this._devices.find((x) => x.id === this._detailId);
+        const start = [d?.silent_after, d?.silent_default?.minutes].find((v) => Number.isInteger(v) && v > 0) ?? SILENT_START;
+        delete this._silentUi.dev;
+        // Der Fokus kann noch im Zahlenfeld stehen (Tastatur): trotzdem neu aufbauen, die Unterzeile kommt oder geht
+        this._devForce = true;
+        this._setDeviceSettings(this._detailId, { silent: el.value === "on" ? start : el.value === "off" ? 0 : null });
       } else if (el.matches?.('select[data-dlg="dev-lconn"]')) {
         // Eigene Wahl für dieses Gerät oder zurück auf Label, Integration bzw. global
         this._setDeviceSettings(this._detailId, { liveness_conn: el.value === "on" ? true : el.value === "off" ? false : null });
@@ -2500,6 +2527,9 @@ class DevicePanel extends HTMLElement {
         return [d.manufacturer, d.model].filter(Boolean).join(" ") || null;
       case "software":
         return d.sw_version || null;
+      case "seen":
+        // Aufsteigend steht zuoberst, wer am längsten nichts gemeldet hat
+        return d.last_seen ? Date.parse(d.last_seen) || null : null;
       case "via":
         // Auch bei einem Thread-Router (seit 2.234.0): sein stärkster Nachbar
         return d.via || d.thread_neighbor?.name || null;
@@ -3831,6 +3861,7 @@ class DevicePanel extends HTMLElement {
     if (Number.isInteger(d.notify_delay_setting)) out.push(tag("time", "bell", this._t("offlineMin", d.notify_delay_setting), this._t("ovrDelayOwnTip", this._t("offlineMin", d.notify_delay_setting))));
     if (Number.isInteger(d.flaky_setting)) out.push(tag("time", "alert", this._t("flakyCount", d.flaky_setting), this._t("ovrFlakyOwnTip", d.flaky_setting)));
     if (typeof d.liveness_conn_setting === "boolean") out.push(tag("time", "link", this._t("diffLconn", this._t(d.liveness_conn_setting ? "lconnOn" : "lconnOff")), this._t("ovrLconnOwnTip", this._t(d.liveness_conn_setting ? "lconnOn" : "lconnOff"))));
+    if (Number.isInteger(d.silent_setting)) out.push(tag("time", "timer", this._t("diffSilent", this._silentWord(d.silent_setting)), this._t("ovrSilentOwnTip", this._silentWord(d.silent_setting))));
     const setting = d.battery_setting;
     if (setting === "off") out.push(tag("bat-off", "batteryOff", "", this._t("ovrBatOffTip")));
     else if (Number.isInteger(setting)) out.push(tag("bat", "battery", `${setting} %`, this._t("ovrBatOwnTip", setting, d.battery_default?.pct ?? 15)));
@@ -3996,6 +4027,7 @@ class DevicePanel extends HTMLElement {
       area: (d) => (d.area ? escape(d.area) : dash),
       outages: (d) => (d.avail24 ? `<span class="${d.avail24.outages ? "nbad" : ""}">${d.avail24.outages || 0}</span>` : dash),
       via: (d) => (d.via || d.thread_neighbor?.name ? escape(d.via || d.thread_neighbor.name) : dash),
+      seen: (d) => (d.last_seen ? `<span class="${d.silent ? "nbad" : ""}" title="${escape(this._fmtTime(Date.parse(d.last_seen) / 1000, true, true))}">${escape(this._seenText(d))}</span>` : dash),
     };
     // Kopf: Klick sortiert (aufsteigend, absteigend, Standard).
     const th = (key) => {
@@ -4042,6 +4074,8 @@ class DevicePanel extends HTMLElement {
         return escape([d.manufacturer, d.model].filter(Boolean).join(" "));
       case "software":
         return d.sw_version ? escape(this._t("fieldSw", d.sw_version)) : "";
+      case "seen":
+        return d.last_seen ? escape(this._t("fieldSeen", this._seenText(d))) : "";
       default:
         return "";
     }
@@ -4183,7 +4217,7 @@ class DevicePanel extends HTMLElement {
     }
   }
 
-  _devEdit(id, changes) {
+  _devEdit(id, changes, quiet = false) {
     const d = this._devices.find((x) => x.id === id);
     if (!d) return;
     if (this._devDraft?.id !== id) this._devDraft = { id, orig: {}, cur: {} };
@@ -4196,7 +4230,7 @@ class DevicePanel extends HTMLElement {
     }
     this._devSetError = null;
     this._devSaved = false;
-    this._render();
+    if (!quiet) this._render();
   }
 
   // Geänderte Felder (ein Feld, das wieder auf den alten Wert steht, zählt nicht)
@@ -4579,6 +4613,7 @@ class DevicePanel extends HTMLElement {
     this._offRangeError = null;
     this._delayRangeError = null;
     this._flakyRangeError = null;
+    delete this._silentUi.dev;
     this._chargeRangeError = null;
     this._chargeFullRangeError = null;
     this._chargeStallRangeError = null;
@@ -4897,6 +4932,21 @@ class DevicePanel extends HTMLElement {
         t("devLconn")
       )}</div>${d.has_connectivity ? "" : `<div class="opt-short">${escape(t("devLconnNone"))}</div>`}${origin(lMode !== "default", ld.integration, lMode !== "default" || ld.integration ? t("originLconnWould", word(ld.global)) : "", t("devLconnShort"))}</div>`;
     }
+    // "Ausfall bei Stille" pro Gerät (seit 2.252.0, Issue #9): Standard von Label, Integration bzw. global, oder fest an (mit eigener Zeit) bzw. aus
+    {
+      const sd = d.silent_default || { minutes: 0, integration: null, global: 0 };
+      const own = d.silent_setting;
+      const sMode = Number.isInteger(own) ? (own > 0 ? "on" : "off") : "default";
+      const word = (m) => this._silentWord(m);
+      const sLabel = sd.integration ? this._via(sd.integration, t("devLconnInteg", word(sd.minutes))) : t("devLconnGlobal", word(sd.minutes));
+      const seen = d.last_seen ? ` ${t("devSilentSeen", this._seenText(d))}` : "";
+      parts.out += `<div class="opt${sMode !== "default" ? " changed" : ""}"><div class="opt-line"><span class="opt-label">${escape(t("optSilent"))}</span>${sel(
+        "dev-silent",
+        [["default", sLabel], ["on", t("devLconnOn")], ["off", t("devLconnOff")]],
+        sMode,
+        t("optSilent")
+      )}</div>${sMode === "on" ? this._silentSubHtml("dev", own, "dlg") : ""}<div class="opt-short">${escape(t("devSilentNote") + seen)}</div>${origin(sMode !== "default", sd.integration, sMode !== "default" || sd.integration ? t("originLconnWould", word(sd.global)) : "", t("devSilentShort"))}</div>`;
+    }
     if (d.has_battery) {
       const integ = def.integration ? this._integrations[def.integration] || def.integration : null;
       parts.bat += `<div class="opt${mode !== "default" ? " changed" : ""}"><div class="opt-line"><span class="opt-label">${escape(t("devBattery"))}</span>${sel(
@@ -5118,7 +5168,7 @@ class DevicePanel extends HTMLElement {
       sig: hasSignal ? parts.sig : note("devNoSignal"),
     };
     const ownTab = {
-      out: d.offline_setting != null || d.monitor_pause_setting != null || d.notify_delay_setting != null || d.flaky_setting != null || d.liveness_conn_setting != null || silenced,
+      out: d.offline_setting != null || d.monitor_pause_setting != null || d.notify_delay_setting != null || d.flaky_setting != null || d.liveness_conn_setting != null || d.silent_setting != null || silenced,
       bat: d.battery_setting != null || d.charge_wh_setting != null,
       chg: [d.charge_setting, d.charge_full_setting, d.charge_rise_setting, d.charge_stall_setting, d.charge_stop_setting, d.charge_live_setting, d.charge_rec_setting].some((v) => v != null),
       sig: d.signal_setting != null,
@@ -5187,6 +5237,14 @@ class DevicePanel extends HTMLElement {
     if (d.charge_wh_setting != null) tiles.push(this._tile(this._t("tileCapacity"), `${escape(this._fmtPct(d.charge_wh_setting))} Wh`));
     tiles.push(this._tile(this._t("area"), text(d.area)));
     if (d.created_at) tiles.push(this._tile(this._t("added"), `${escape(this._fmtTime(Date.parse(d.created_at) / 1000, true, true))}${d.new ? `<small>${escape(this._t("newTag"))}</small>` : ""}`));
+    // Zuletzt gemeldet (seit 2.252.0): immer sichtbar, weil die Angabe bei der Wahl der Zeit für "Ausfall bei Stille" hilft
+    tiles.push(
+      this._tile(
+        this._t("lastSeen"),
+        d.last_seen ? `${escape(this._seenText(d))}<small>${escape(this._fmtTime(Date.parse(d.last_seen) / 1000, true, true))}</small>${d.silent ? `<small class="seen-silent">${escape(this._t("seenSilent"))}</small>` : ""}` : `<span class="t3">${escape(this._t("seenNone"))}</span>`,
+        "seen-tile"
+      )
+    );
     return `<div class="tiles">${tiles.join("")}</div>`;
   }
 
@@ -5372,6 +5430,94 @@ class DevicePanel extends HTMLElement {
   }
 
   // Wo die Wahl "Verbindungssensor zählt" für dieses Gerät eingestellt ist (Gerät, Label, Integration oder allgemein)
+  // --- "Ausfall bei Stille" (seit 2.252.0, Issue #9): dieselbe Unterzeile (Zahl und Einheit) auf allen Ebenen ---------------
+  // scope: "global", "integ:<Integration oder label:ID>" oder "dev" (das offene Geräte-Popup). this._silentUi[scope] hält die gewählte
+  // Einheit und einen ungültigen, noch getippten Wert; der Entwurf behält dann den letzten gültigen.
+
+  // Zeit in Worten in der grössten passenden Einheit ("6 Stunden", "1 Tag")
+  _silentText(minutes) {
+    const [n, unit] = silentSplit(minutes);
+    return this._t({ min: "silentDurMin", hour: "silentDurHour", day: "silentDurDay", month: "silentDurMonth" }[unit], n);
+  }
+
+  // Wert in Worten: Zeit oder "aus"
+  _silentWord(minutes) {
+    return Number.isInteger(minutes) && minutes > 0 ? this._silentText(minutes) : this._t("lconnOff");
+  }
+
+  // "vor 5 Std." bzw. "vor über 5 Std.", wenn die Merkliste den Zeitpunkt nur schätzt (erste Beobachtung nach der Einrichtung)
+  _seenText(d) {
+    const sec = (Date.now() + this._offset - Date.parse(d.last_seen)) / 1000;
+    if (sec < 60) return this._t("seenNow");
+    return this._t(d.last_seen_at_least ? "seenAgoMin" : "seenAgo", this._fmtSeconds(sec, true));
+  }
+
+  // where: "set" (Zahnrad) oder "dlg" (Geräte-Popup); bestimmt, welcher Klick-Hörer die Einheit bekommt und den Schlüssel der Kapsel
+  _silentSubHtml(scope, minutes, where, disabled = false) {
+    const ui = this._silentUi[scope] || {};
+    const [n, unit] = ui.error ? [ui.raw, ui.unit] : silentSplit(minutes, ui.unit);
+    const label = this._t("silentAfter");
+    const names = { min: "silentUnitMin", hour: "silentUnitHour", day: "silentUnitDay", month: "silentUnitMonth" };
+    const tabs = SILENT_UNITS.map(
+      ([u]) =>
+        `<button type="button" role="tab" class="sub-tab${u === unit ? " on" : ""}" data-${where}="silent-unit" data-id="${escape(scope)}" data-key="${u}" data-group="${escape(scope)}" aria-selected="${u === unit}" ${disabled ? "disabled" : ""}>${escape(this._t(names[u]))}</button>`
+    ).join("");
+    return `<div class="sl-sub"><span class="opt-label">${escape(label)}</span><span class="sl-ctl"><span class="opt-input${ui.error ? " bad" : ""}"><input type="number" inputmode="numeric" step="1" min="1" data-silent-n="${escape(scope)}" value="${escape(n)}" aria-label="${escape(label)}" ${disabled ? "disabled" : ""}></span><div class="sub-tabs sl-unit" role="tablist" aria-label="${escape(this._t("silentUnit"))}">${tabs}</div></span></div><div class="opt-error" data-silent-err ${ui.error ? "" : "hidden"}>${escape(this._t("silentRange"))}</div>`;
+  }
+
+  // Minuten aus Zahl und Einheit; null ausserhalb von 10 Minuten bis 12 Monaten
+  _silentMinutes(raw, unit) {
+    const n = Number(raw);
+    const minutes = n * (SILENT_UNITS.find(([u]) => u === unit)?.[1] || 1);
+    return String(raw).trim() !== "" && Number.isInteger(n) && minutes >= SILENT_RANGE[0] && minutes <= SILENT_RANGE[1] ? minutes : null;
+  }
+
+  // quiet: beim Tippen, ohne Neuaufbau (der Cursor bliebe sonst nicht stehen); nur Zähler und Knöpfe im Fuss folgen
+  _silentPut(scope, minutes, quiet = false) {
+    if (scope === "dev") {
+      this._devEdit(this._detailId, { silent: minutes }, quiet);
+      if (quiet) {
+        const foot = this.shadowRoot.querySelector("dialog.device .dlg-actions");
+        if (foot) foot.outerHTML = this._devActionsHtml();
+      }
+      return;
+    }
+    const st = this._settings;
+    if (!st?.draft) return;
+    if (scope === "global") st.draft.silent_after = minutes;
+    else st.draft.silent_after_integrations = { ...(st.draft.silent_after_integrations || {}), [scope.slice(6)]: minutes };
+    if (quiet) this._updateSettingsMeta();
+    else this._renderSettings();
+  }
+
+  // Tippen im Zahlenfeld: gültig → Entwurf nachführen; ungültig → Feld rot, der Entwurf behält den letzten gültigen Wert
+  _silentInput(el) {
+    const scope = el.dataset.silentN;
+    const sub = el.closest(".sl-sub");
+    const unit = sub?.querySelector(".sub-tab.on")?.dataset.key || "min";
+    const minutes = this._silentMinutes(el.value, unit);
+    this._silentUi[scope] = minutes === null ? { unit, raw: el.value, error: true } : { unit };
+    el.closest(".opt-input")?.classList.toggle("bad", minutes === null);
+    const err = sub?.nextElementSibling;
+    if (err?.matches?.("[data-silent-err]")) err.hidden = minutes !== null;
+    if (minutes !== null) this._silentPut(scope, minutes, true);
+    else if (scope !== "dev") this._updateSettingsMeta();
+  }
+
+  // Andere Einheit: die Zahl bleibt stehen (6 Stunden → 6 Tage), wie man es beim Umstellen erwartet
+  _silentUnit(btn) {
+    const scope = btn.dataset.id;
+    const unit = btn.dataset.key;
+    const raw = btn.closest(".sl-sub")?.querySelector("input[data-silent-n]")?.value ?? "";
+    const minutes = this._silentMinutes(raw, unit);
+    this._silentUi[scope] = minutes === null ? { unit, raw, error: true } : { unit };
+    if (minutes !== null) this._silentPut(scope, minutes);
+    else if (scope === "dev") {
+      this._devForce = true;
+      this._renderDevice();
+    } else this._renderSettings();
+  }
+
   _lconnLevel(d) {
     if (typeof d.liveness_conn_setting === "boolean") return this._t("lconnLvlDevice");
     const key = d.liveness_conn_default?.integration;
@@ -5556,6 +5702,8 @@ class DevicePanel extends HTMLElement {
     if (!this._devForce && d && typing?.dataset?.dlg === "dev-off-min" && typing.value !== String(d.offline_setting)) return;
     if (!this._devForce && d && typing?.dataset?.dlg === "dev-delay-min" && typing.value !== String(d.notify_delay_setting)) return;
     if (!this._devForce && d && typing?.dataset?.dlg === "dev-flaky-count" && typing.value !== String(d.flaky_setting)) return;
+    // Zeit von "Ausfall bei Stille": der Entwurf folgt beim Tippen (ohne Neuaufbau), sonst spränge der Cursor
+    if (!this._devForce && d && typing?.dataset?.silentN) return;
     this._devForce = false;
     let html;
     if (!d) {
@@ -5698,6 +5846,7 @@ class DevicePanel extends HTMLElement {
     if (!btn || btn.disabled) return;
     const action = btn.dataset.dlg;
     if (action === "close") this._requestCloseDevice();
+    else if (action === "silent-unit") this._silentUnit(btn);
     else if (action === "save") this._devSave();
     else if (action === "dev-pause") this._openDevicePause(this._detailId);
     else if (action === "dev-pause-quick") this._openDevicePause(this._detailId, true);
@@ -6610,6 +6759,7 @@ class DevicePanel extends HTMLElement {
   async _openSettings(tab = "overview") {
     const dialog = this.shadowRoot.querySelector("dialog.settings");
     if (!dialog || !this._hass) return;
+    this._silentUi = this._silentUi.dev ? { dev: this._silentUi.dev } : {};
     // resets: Geräte, deren eigene Einstellung beim Speichern auf den globalen
     // Wert zurückgeht (Variante A, docs/mockups/override-v1).
     this._settings = {
@@ -7886,6 +8036,8 @@ class DevicePanel extends HTMLElement {
     for (const [key, [min, max]] of Object.entries(st.data.limits || {})) {
       if (!(key in st.draft)) continue;
       const v = st.draft[key];
+      // "Ausfall bei Stille": 0 heisst aus und liegt bewusst unter dem Bereich der Zeit
+      if (key === "silent_after" && v === 0) continue;
       if (!Number.isInteger(v) || v < min || v > max) errors[key] = this._t("settingsRange", min, max);
     }
     if (st.draft.update_check_time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(String(st.draft.update_check_time))) errors.update_check_time = this._t("timeError");
@@ -7893,6 +8045,10 @@ class DevicePanel extends HTMLElement {
     if ("updates_time" in st.draft && !/^([01]\d|2[0-3]):[0-5]\d$/.test(String(st.draft.updates_time || ""))) errors.updates_time = this._t("timeError");
     if ("battery_push_time" in st.draft && !/^([01]\d|2[0-3]):[0-5]\d$/.test(String(st.draft.battery_push_time || ""))) {
       errors.battery_push_time = this._t("timeError");
+    }
+    // Getippte, ungültige Zeit von "Ausfall bei Stille" (der Entwurf hält noch den letzten gültigen Wert): Speichern gesperrt
+    for (const [scope, ui] of Object.entries(this._silentUi)) {
+      if (ui.error && scope !== "dev") errors[scope === "global" ? "silent_after" : "silent_after_integrations"] = this._t("silentRange");
     }
     if (this._batInvalid().length) errors.battery_low_integrations = this._t("settingsRange", ...(st.data.limits?.battery_low || [1, 50]));
     // Warnschwelle des Empfangs pro Funkart ausserhalb des Bereichs der Einheit.
@@ -8142,7 +8298,7 @@ class DevicePanel extends HTMLElement {
     if (id === "devset") {
       // Geräte mit eigener Einstellung, die nicht zum Zurücksetzen markiert sind
       const st = this._settings;
-      return ["offline", "notify_delay", "flaky", "liveness_conn", "notify", "battery", "connection", "signal", "charge"].reduce((n, k) => n + (st?.data?.overrides?.[k] || []).filter((x) => !st.resets[k].has(x.id)).length, 0);
+      return ["offline", "notify_delay", "flaky", "liveness_conn", "silent", "notify", "battery", "connection", "signal", "charge"].reduce((n, k) => n + (st?.data?.overrides?.[k] || []).filter((x) => !st.resets[k].has(x.id)).length, 0);
     }
     if (id === "integrations") return (d.exclude_integrations || []).length;
     if (id === "types") return (d.exclude_types || []).length;
@@ -8242,7 +8398,7 @@ class DevicePanel extends HTMLElement {
     const active = this.shadowRoot.activeElement;
     const focusSel = active && dialog.contains(active) && active.dataset
       ? active.dataset.set ? `[data-set="${active.dataset.set}"]${active.dataset.id ? `[data-id="${active.dataset.id}"]` : ""}${active.dataset.key ? `[data-key="${active.dataset.key}"]` : ""}`
-        : active.dataset.lsearch ? `[data-lsearch="${active.dataset.lsearch}"]` : active.dataset.opt ? `[data-opt="${active.dataset.opt}"]` : active.dataset.bat ? `[data-bat="${active.dataset.bat}"]` : active.dataset.batMode ? `[data-bat-mode="${active.dataset.batMode}"]` : active.dataset.sig ? `[data-sig="${active.dataset.sig}"]` : active.dataset.sigMode ? `[data-sig-mode="${active.dataset.sigMode}"]` : active.dataset.connInteg ? `[data-conn-integ="${active.dataset.connInteg}"]` : active.dataset.typeInteg ? `[data-type-integ="${active.dataset.typeInteg}"]` : active.dataset.offMode ? `[data-off-mode="${active.dataset.offMode}"]` : active.dataset.delayMode ? `[data-delay-mode="${active.dataset.delayMode}"]` : active.dataset.flakyMode ? `[data-flaky-mode="${active.dataset.flakyMode}"]` : active.dataset.lconnMode ? `[data-lconn-mode="${active.dataset.lconnMode}"]` : active.dataset.imon ? `[data-imon="${active.dataset.imon}"]` : active.dataset.istatus ? `[data-istatus="${active.dataset.istatus}"]` : active.dataset.list && active.dataset.value ? `[data-list="${active.dataset.list}"][data-value="${active.dataset.value}"]` : active.dataset.emoji ? `[data-emoji="${active.dataset.emoji}"]` : active.dataset.nfield ? `[data-nfield="${active.dataset.nfield}"]` : active.dataset.bfield ? `[data-bfield="${active.dataset.bfield}"]` : active.dataset.newfield ? `[data-newfield="${active.dataset.newfield}"]` : active.dataset.qday !== undefined ? `[data-qday="${active.dataset.qday}"][data-qfield="${active.dataset.qfield}"]` : active.dataset.qdayOn !== undefined ? `[data-qday-on="${active.dataset.qdayOn}"]` : active.dataset.qtopic ? `[data-qtopic="${active.dataset.qtopic}"]` : active.dataset.ukind ? `[data-ukind="${active.dataset.ukind}"]` : active.dataset.uitem ? `[data-uitem="${active.dataset.uitem}"]` : active.dataset.cinteg ? `[data-cinteg="${active.dataset.cinteg}"]` : active.dataset.cfullInteg ? `[data-cfull-integ="${active.dataset.cfullInteg}"]` : active.dataset.criseInteg ? `[data-crise-integ="${active.dataset.criseInteg}"]` : active.dataset.cfull !== undefined ? "[data-cfull]" : active.dataset.ver ? `[data-ver="${active.dataset.ver}"]` : null
+        : active.dataset.silentN ? `[data-silent-n="${active.dataset.silentN}"]` : active.dataset.silentSw ? `[data-silent-sw]` : active.dataset.silentMode ? `[data-silent-mode="${active.dataset.silentMode}"]` : active.dataset.lsearch ? `[data-lsearch="${active.dataset.lsearch}"]` : active.dataset.opt ? `[data-opt="${active.dataset.opt}"]` : active.dataset.bat ? `[data-bat="${active.dataset.bat}"]` : active.dataset.batMode ? `[data-bat-mode="${active.dataset.batMode}"]` : active.dataset.sig ? `[data-sig="${active.dataset.sig}"]` : active.dataset.sigMode ? `[data-sig-mode="${active.dataset.sigMode}"]` : active.dataset.connInteg ? `[data-conn-integ="${active.dataset.connInteg}"]` : active.dataset.typeInteg ? `[data-type-integ="${active.dataset.typeInteg}"]` : active.dataset.offMode ? `[data-off-mode="${active.dataset.offMode}"]` : active.dataset.delayMode ? `[data-delay-mode="${active.dataset.delayMode}"]` : active.dataset.flakyMode ? `[data-flaky-mode="${active.dataset.flakyMode}"]` : active.dataset.lconnMode ? `[data-lconn-mode="${active.dataset.lconnMode}"]` : active.dataset.imon ? `[data-imon="${active.dataset.imon}"]` : active.dataset.istatus ? `[data-istatus="${active.dataset.istatus}"]` : active.dataset.list && active.dataset.value ? `[data-list="${active.dataset.list}"][data-value="${active.dataset.value}"]` : active.dataset.emoji ? `[data-emoji="${active.dataset.emoji}"]` : active.dataset.nfield ? `[data-nfield="${active.dataset.nfield}"]` : active.dataset.bfield ? `[data-bfield="${active.dataset.bfield}"]` : active.dataset.newfield ? `[data-newfield="${active.dataset.newfield}"]` : active.dataset.qday !== undefined ? `[data-qday="${active.dataset.qday}"][data-qfield="${active.dataset.qfield}"]` : active.dataset.qdayOn !== undefined ? `[data-qday-on="${active.dataset.qdayOn}"]` : active.dataset.qtopic ? `[data-qtopic="${active.dataset.qtopic}"]` : active.dataset.ukind ? `[data-ukind="${active.dataset.ukind}"]` : active.dataset.uitem ? `[data-uitem="${active.dataset.uitem}"]` : active.dataset.cinteg ? `[data-cinteg="${active.dataset.cinteg}"]` : active.dataset.cfullInteg ? `[data-cfull-integ="${active.dataset.cfullInteg}"]` : active.dataset.criseInteg ? `[data-crise-integ="${active.dataset.criseInteg}"]` : active.dataset.cfull !== undefined ? "[data-cfull]" : active.dataset.ver ? `[data-ver="${active.dataset.ver}"]` : null
       : null;
     if (!setHtml(dialog, html)) return;
     // Die Versionszeile wurde eben mit aufgebaut: als aktuell vermerken, sonst
@@ -8359,7 +8515,7 @@ class DevicePanel extends HTMLElement {
     const list = st.data.overrides?.[kind] || [];
     const marked = st.resets[kind];
     const all = list.length > 0 && list.every((x) => marked.has(x.id));
-    const pre = { battery: "ovrBat", notify: "ovrNotify", connection: "ovrConn", signal: "ovrSig", offline: "ovrTime", notify_delay: "ovrDelay", flaky: "ovrFlaky", liveness_conn: "ovrLconn", charge: "ovrCharge" }[kind];
+    const pre = { battery: "ovrBat", notify: "ovrNotify", connection: "ovrConn", signal: "ovrSig", offline: "ovrTime", notify_delay: "ovrDelay", flaky: "ovrFlaky", liveness_conn: "ovrLconn", silent: "ovrSilent", charge: "ovrCharge" }[kind];
     const btn = list.length
       ? `<button type="button" class="ovr-all" data-set="ovr-all" data-key="${kind}" ${all ? "disabled" : ""}>${mdi("reset", 15)}${escape(t("ovrResetAll"))}</button>`
       : "";
@@ -8376,12 +8532,14 @@ class DevicePanel extends HTMLElement {
           ? t("flakyCount", x.value)
         : kind === "liveness_conn"
           ? t(x.value ? "lconnOn" : "lconnOff")
+        : kind === "silent"
+          ? this._silentWord(x.value)
         : kind === "notify" || x.value === "off"
           ? t("ovrOff")
           : kind === "signal"
             ? t("ovrSigValue", sigLimitText(x.value))
             : `${x.value} %`;
-    const back = kind === "connection" ? t("ovrToAuto") : kind === "offline" || kind === "notify_delay" || kind === "flaky" || kind === "liveness_conn" || kind === "charge" ? t("ovrToInteg") : t("ovrToGlobal");
+    const back = kind === "connection" ? t("ovrToAuto") : kind === "offline" || kind === "notify_delay" || kind === "flaky" || kind === "liveness_conn" || kind === "silent" || kind === "charge" ? t("ovrToInteg") : t("ovrToGlobal");
     const rows = list
       .map((x) => {
         const on = marked.has(x.id);
@@ -9120,6 +9278,7 @@ class DevicePanel extends HTMLElement {
     const delayMap = d.notify_delay_integrations || {};
     const flakyMap = d.flaky_outages_integrations || {};
     const lconnMap = d.liveness_connectivity_integrations || {};
+    const silentMap = d.silent_after_integrations || {};
     const batMap = d.battery_low_integrations || {};
     const noPush = new Set(d.notify_exclude_integrations || []);
     const noPers = new Set(d.persistent_exclude_integrations || []);
@@ -9132,7 +9291,7 @@ class DevicePanel extends HTMLElement {
       ? (d.labels || []).map((id) => ({ domain: `${LABEL_PREFIX}${id}`, name: this._scopeName(`${LABEL_PREFIX}${id}`), devices: this._labelInfo(id)?.devices || 0, label: true }))
       : (cat.integrations || []).filter((i) => !hidden.has(i.domain)).map((i) => ({ domain: i.domain, name: i.name, devices: i.devices }));
     const known = new Set(list.map((x) => x.domain));
-    for (const dom of [...Object.keys(offMap), ...Object.keys(delayMap), ...Object.keys(flakyMap), ...Object.keys(lconnMap), ...Object.keys(batMap), ...Object.keys(sigMap), ...noPush, ...noPers, ...noBatPush, ...noNew, ...chargeOn, ...Object.keys(d.charge_full_integrations || {}), ...Object.keys(d.charge_rise_integrations || {}), ...Object.keys(d.charge_stall_integrations || {}), ...Object.keys(d.charge_stop_integrations || {}), ...Object.keys(d.charge_live_integrations || {})]) {
+    for (const dom of [...Object.keys(offMap), ...Object.keys(delayMap), ...Object.keys(flakyMap), ...Object.keys(lconnMap), ...Object.keys(silentMap), ...Object.keys(batMap), ...Object.keys(sigMap), ...noPush, ...noPers, ...noBatPush, ...noNew, ...chargeOn, ...Object.keys(d.charge_full_integrations || {}), ...Object.keys(d.charge_rise_integrations || {}), ...Object.keys(d.charge_stall_integrations || {}), ...Object.keys(d.charge_stop_integrations || {}), ...Object.keys(d.charge_live_integrations || {})]) {
       if (known.has(dom) || hidden.has(dom) || isLabelKey(dom) !== labels) continue;
       known.add(dom);
       list.push({ domain: dom, name: this._integrations[dom] || dom, devices: 0 });
@@ -9145,7 +9304,7 @@ class DevicePanel extends HTMLElement {
       const dl = delayMap[x.domain];
       // Ohne Online-Status (seit 2.156.0): kein Ausfall, also auch keine Zeiten und Ausfall-Meldungen zu nennen
       const nostat = off === "nostatus";
-      const out = nostat ? t("integNoStatus") : [Number.isInteger(off) || flags.length ? t("diffOutage", Number.isInteger(off) ? t("offlineMin", off) : null, flags) : "", Number.isInteger(dl) ? t("diffDelay", t("offlineMin", dl)) : "", Number.isInteger(flakyMap[x.domain]) ? t("diffFlaky", flakyMap[x.domain]) : "", typeof lconnMap[x.domain] === "boolean" ? t("diffLconn", t(lconnMap[x.domain] ? "lconnOn" : "lconnOff")) : ""].filter(Boolean).join(", ") || null;
+      const out = nostat ? t("integNoStatus") : [Number.isInteger(off) || flags.length ? t("diffOutage", Number.isInteger(off) ? t("offlineMin", off) : null, flags) : "", Number.isInteger(dl) ? t("diffDelay", t("offlineMin", dl)) : "", Number.isInteger(flakyMap[x.domain]) ? t("diffFlaky", flakyMap[x.domain]) : "", typeof lconnMap[x.domain] === "boolean" ? t("diffLconn", t(lconnMap[x.domain] ? "lconnOn" : "lconnOff")) : "", Number.isInteger(silentMap[x.domain]) ? t("diffSilent", this._silentWord(silentMap[x.domain])) : ""].filter(Boolean).join(", ") || null;
       const batText = b !== undefined || noBatPush.has(x.domain) ? t("diffBattery", Number.isInteger(b) ? b : null, b === "off", noBatPush.has(x.domain)) : null;
       const sigCount = Object.keys(sigMap[x.domain] || {}).length;
       const sigDiff = sigCount ? t("diffSignal", sigCount) : null;
@@ -9227,6 +9386,9 @@ class DevicePanel extends HTMLElement {
       ],
       true
     );
+    // Ausfall bei Stille (seit 2.252.0, Issue #9): Schalter (aus = Standard), an mit Zeit und Einheit darunter
+    const sOn = Number.isInteger(d.silent_after) && d.silent_after > 0;
+    const silentRow = `<div class="opt${changes.has("silent_after") ? " changed" : ""}${errors.silent_after ? " invalid" : ""}"><div class="opt-line"><span class="opt-label">${escape(t("optSilent"))}${ui.infoBtn("silent_after")}</span><label class="switch"><input type="checkbox" data-silent-sw="global" ${sOn ? "checked" : ""} aria-label="${escape(t("optSilent"))}"><span></span></label></div>${sOn ? this._silentSubHtml("global", d.silent_after, "set") : ""}<div class="opt-short">${escape(t("optSilentShort"))}</div>${this._settings.info.has("silent_after") ? `<div class="opt-info">${escape(t("optSilentInfo"))}</div>` : ""}</div>`;
     const err = errors.offline_after || errors.notify_delay;
     const lane = `${tl}<div class="opt-error mtl-err" data-tl-error="offline_after,notify_delay" ${err ? "" : "hidden"}>${escape(err || "")}</div>
       <div class="opt-short mtl-note">${escape(t("tlNote"))}${ui.infoBtn("offline_after")}</div>
@@ -9235,6 +9397,7 @@ class DevicePanel extends HTMLElement {
       <div class="mon-grp">${escape(t("grpDetect"))}</div>
       ${ui.row("flaky_outages", t("optFlaky"), ui.num("flaky_outages", t("unitOutages"), t("optFlaky")), t("optFlakyShort"), t("optFlakyInfo"))}
       ${ui.row("liveness_connectivity", t("optLconn"), ui.sw("liveness_connectivity", t("optLconn")), t("optLconnShort"), t("optLconnInfo"))}
+      ${silentRow}
       ${ui.row("startup_grace", t("optGrace"), ui.num("startup_grace", t("minuteUnit"), t("optGrace")), t("optGraceShort"), t("optGraceInfo"))}
       <div class="mon-grp">${escape(t("grpNotify"))}</div>
       ${ui.targetRow("outage")}
@@ -9245,7 +9408,7 @@ class DevicePanel extends HTMLElement {
       ${ui.row("outage_persistent", t("optPersistent"), ui.sw("outage_persistent", t("optPersistent")), t("optOutagePersistentShort"), null)}
       ${this._notifyFieldsHtml(d, changes)}
       <div class="mon-grp">${escape(t("grpDiff"))}</div>
-      ${this._integDiffBox(d, "out")}${this._overridesHtml("offline")}${this._overridesHtml("notify_delay")}${this._overridesHtml("flaky")}${this._overridesHtml("liveness_conn")}${this._overridesHtml("notify")}`;
+      ${this._integDiffBox(d, "out")}${this._overridesHtml("offline")}${this._overridesHtml("notify_delay")}${this._overridesHtml("flaky")}${this._overridesHtml("liveness_conn")}${this._overridesHtml("silent")}${this._overridesHtml("notify")}`;
   }
 
   _monBatteryHtml(d, changes, errors, ui) {
@@ -9734,6 +9897,15 @@ class DevicePanel extends HTMLElement {
       .map(([v, l]) => `<option value="${v}"${v === lconnVal ? " selected" : ""}>${escape(l)}</option>`)
       .join("");
     const lconnSel = `<span class="opt-select"><select data-lconn-mode="${escape(dom)}" ${outOff ? "disabled" : ""} aria-label="${escape(`${t("optLconn")}: ${item.name}`)}">${lconnOpts}</select>${mdi("chevronDown", 18)}</span>`;
+    // Ausfall bei Stille (seit 2.252.0): Standard (global), An mit eigener Zeit oder Aus; ein Label geht vor der Integration
+    const silentOwn = (d.silent_after_integrations || {})[dom];
+    const gSilent = val("silent_after");
+    const silentVal = Number.isInteger(silentOwn) ? (silentOwn > 0 ? "on" : "off") : "default";
+    const silentOpts = [["default", t("integOffDefault", this._silentWord(gSilent))], ["on", t("lconnOnOpt")], ["off", t("lconnOffOpt")]]
+      .map(([v, l]) => `<option value="${v}"${v === silentVal ? " selected" : ""}>${escape(l)}</option>`)
+      .join("");
+    const silentSel = `<span class="opt-select"><select data-silent-mode="${escape(dom)}" ${outOff ? "disabled" : ""} aria-label="${escape(`${t("optSilent")}: ${item.name}`)}">${silentOpts}</select>${mdi("chevronDown", 18)}</span>`;
+    const savedSilent = (saved.silent_after_integrations || {})[dom];
     const delayErr = !nostat && Number.isInteger(delayOwn) && Number.isInteger(eff) && delayOwn < eff ? t("integDelayError", fmt(eff)) : "";
     const offSel = `<span class="opt-select"><select data-off-mode="${escape(dom)}" ${outOff ? "disabled" : ""} aria-label="${escape(`${t("optOfflineAfter")}: ${item.name}`)}">${offOpts}</select>${mdi("chevronDown", 18)}</span>`;
     // Gleiche Reiter wie in den Einstellungen und im Geräte-Popup (seit 1.42.0): Ausfall | Batterie | Laden | Neu | Empfang | Geräte,
@@ -9776,6 +9948,13 @@ class DevicePanel extends HTMLElement {
             lconnSel,
             origin(typeof lconnOwn === "boolean", t(gLconn ? "lconnOn" : "lconnOff")),
             `<div class="opt-short">${escape(t("integLconnShort"))}</div>`
+          ) +
+          opt(
+            !same(Number.isInteger(silentOwn) ? silentOwn : null, Number.isInteger(savedSilent) ? savedSilent : null),
+            t("optSilent"),
+            silentSel,
+            origin(Number.isInteger(silentOwn), this._silentWord(gSilent)),
+            `${silentVal === "on" ? this._silentSubHtml(`integ:${dom}`, silentOwn, "set", outOff) : ""}<div class="opt-short">${escape(t(isLabel ? "labelSilentShort" : "integSilentShort"))}</div>`
           ) +
           listSw("notify_exclude_integrations", t("optPushOutage"), outOff) +
           (tgt("outage") && d.notify_outage ? "" : `<div class="opt-short mon-hint">${escape(t(tgt("outage") ? "integPushGlobalOff" : "noTargetWarn"))}</div>`) +
@@ -9938,12 +10117,12 @@ class DevicePanel extends HTMLElement {
     const sigHtml = sigRows ? `<div class="opt-short sig-intro">${escape(t("sigIntegShort"))}</div>${sigRows}` : empty("integNoSignal");
     // Geräte der Integration mit eigener Einstellung, zum Zurücksetzen wie im Reiter.
     const ov = st.data.overrides || {};
-    const devs = ["offline", "notify_delay", "flaky", "liveness_conn", "notify", "battery", "charge"].flatMap((kind) => (ov[kind] || []).filter((x) => x.domain === dom).map((x) => ({ kind, x })));
+    const devs = ["offline", "notify_delay", "flaky", "liveness_conn", "silent", "notify", "battery", "charge"].flatMap((kind) => (ov[kind] || []).filter((x) => x.domain === dom).map((x) => ({ kind, x })));
     const devsHtml = devs.length
       ? `<div class="ovr-list">${devs
           .map(({ kind, x }) => {
             const on = st.resets[kind].has(x.id);
-            const value = kind === "offline" ? (x.value === "off" ? t("ovrKindUnmon") : x.value === "nostatus" ? t("ovrKindNoStatus") : t("ovrKindOffline", fmt(x.value))) : kind === "notify_delay" ? t("ovrKindDelay", fmt(x.value)) : kind === "flaky" ? t("ovrKindFlaky", x.value) : kind === "liveness_conn" ? t("ovrKindLconn", t(x.value ? "lconnOn" : "lconnOff")) : kind === "notify" ? t("ovrKindNotify") : kind === "charge" ? this._chargeOwnText(x.value) : t("ovrKindBattery", x.value);
+            const value = kind === "offline" ? (x.value === "off" ? t("ovrKindUnmon") : x.value === "nostatus" ? t("ovrKindNoStatus") : t("ovrKindOffline", fmt(x.value))) : kind === "notify_delay" ? t("ovrKindDelay", fmt(x.value)) : kind === "flaky" ? t("ovrKindFlaky", x.value) : kind === "liveness_conn" ? t("ovrKindLconn", t(x.value ? "lconnOn" : "lconnOff")) : kind === "silent" ? t("ovrKindSilent", this._silentWord(x.value)) : kind === "notify" ? t("ovrKindNotify") : kind === "charge" ? this._chargeOwnText(x.value) : t("ovrKindBattery", x.value);
             const label = t(on ? "ovrUndo" : "ovrReset", x.name);
             return `<div class="ovr-row${on ? " reset" : ""}${kind === "charge" ? " long" : ""}"><span class="ovr-name">${escape(x.name)}${x.area ? `<small>${escape(x.area)}</small>` : ""}</span>
             <span class="ovr-val">${on ? `<s>${escape(value)}</s> ${escape(t("ovrToInteg"))}` : escape(value)}</span>
@@ -9963,10 +10142,10 @@ class DevicePanel extends HTMLElement {
         typeSel("data-type-integ", typeOwn, (saved.type_integrations || {})[dom], [["", t("connIntegAuto")], ...TYPE_ORDER.map((k) => [k, t(typeKey(k))])], t("typeLabel")) +
         typeSel("data-conn-integ", connOwn, (saved.connection_integrations || {})[dom], [["", t("connIntegAuto")], ...CONN_MANUAL.map((k) => [k, t(CONN[k].key)])], t("connType"))
       : "";
-    const anyOwn = (isLabel && Boolean(typeOwn || connOwn)) || off !== undefined || delayOwn !== undefined || flakyOwn !== undefined || lconnOwn !== undefined || dom in batMap || chargeMaps.some((k) => dom in (d[k] || {})) || dom in (d.signal_low_integrations || {}) || ["notify_exclude_integrations", "persistent_exclude_integrations", "battery_push_exclude_integrations", "new_exclude_integrations", "charge_integrations"].some(has);
+    const anyOwn = (isLabel && Boolean(typeOwn || connOwn)) || off !== undefined || delayOwn !== undefined || flakyOwn !== undefined || lconnOwn !== undefined || silentOwn !== undefined || dom in batMap || chargeMaps.some((k) => dom in (d[k] || {})) || dom in (d.signal_low_integrations || {}) || ["notify_exclude_integrations", "persistent_exclude_integrations", "battery_push_exclude_integrations", "new_exclude_integrations", "charge_integrations"].some(has);
     // Reiter: Punkt, wenn es dort eine eigene Einstellung der Integration gibt (Geräte: eigene der Geräte).
     const own = {
-      out: off !== undefined || delayOwn !== undefined || flakyOwn !== undefined || lconnOwn !== undefined || has("notify_exclude_integrations") || has("persistent_exclude_integrations"),
+      out: off !== undefined || delayOwn !== undefined || flakyOwn !== undefined || lconnOwn !== undefined || silentOwn !== undefined || has("notify_exclude_integrations") || has("persistent_exclude_integrations"),
       bat: dom in batMap || has("battery_push_exclude_integrations"),
       chg: has("charge_integrations") || chargeMaps.some((k) => dom in (d[k] || {})),
       new: has("new_exclude_integrations"),
@@ -10415,7 +10594,7 @@ class DevicePanel extends HTMLElement {
           : devTab === "devset"
             ? // Alle Geräte mit eigener Einstellung an einem Ort (seit 2.0.7); jede Liste steht auch beim jeweiligen Thema.
               `<div class="opt-short ex-intro">${escape(t("devSetIntro"))}</div>` +
-              ["offline", "notify_delay", "flaky", "liveness_conn", "notify", "battery", "connection", "signal", "charge"].map((k) => this._overridesHtml(k)).join("")
+              ["offline", "notify_delay", "flaky", "liveness_conn", "silent", "notify", "battery", "connection", "signal", "charge"].map((k) => this._overridesHtml(k)).join("")
           : devTab === "devs"
             ? hiddenDevs.length
               ? exTable("exclude_devices", hiddenDevs, t("hiddenIntro"), false, null, t("hiddenShowAll"))
@@ -10731,6 +10910,8 @@ class DevicePanel extends HTMLElement {
         // Die Eingabe hat der Nutzer von Hand verändert: gleicht sich der Neuaufbau nicht an
         // (setHtml überspringt gleiches HTML), also das Feld selbst nachführen.
         this._syncEmoji(btn.dataset.key, true);
+      } else if (action === "silent-unit") {
+        this._silentUnit(btn);
       } else if (action === "ovr-all" || action === "ovr-one") {
         if (!st.data) return;
         const [kind, id] = btn.dataset.key.split(/:(.*)/s);
@@ -10844,6 +11025,10 @@ class DevicePanel extends HTMLElement {
         return;
       }
       if (!st?.draft || el.type !== "number") return;
+      if (el.dataset.silentN) {
+        this._silentInput(el);
+        return;
+      }
       if (el.dataset.bat) {
         // Das Feld gibt es nur bei "Eigene Schwelle": leer ist dort ungültig
         // (zurück auf den globalen Wert geht es über die Auswahl).
@@ -10910,6 +11095,29 @@ class DevicePanel extends HTMLElement {
         if (el.value === "default") delete own[el.dataset.offMode];
         else own[el.dataset.offMode] = el.value === "off" ? "off" : Number(el.value);
         st.draft.offline_after_integrations = own;
+        this._renderSettings();
+        return;
+      }
+      if (st?.draft && el.dataset?.silentSw) {
+        // Global ein: mit der gespeicherten Zeit beginnen, sonst mit einem Tag
+        delete this._silentUi.global;
+        const was = st.data?.values?.silent_after;
+        st.draft.silent_after = el.checked ? (Number.isInteger(was) && was > 0 ? was : SILENT_START) : 0;
+        this._renderSettings();
+        return;
+      }
+      if (st?.draft && el.tagName === "SELECT" && el.dataset.silentMode) {
+        const dom = el.dataset.silentMode;
+        const own = { ...(st.draft.silent_after_integrations || {}) };
+        delete this._silentUi[`integ:${dom}`];
+        if (el.value === "default") delete own[dom];
+        else if (el.value === "off") own[dom] = 0;
+        else {
+          // An: gespeicherte eigene Zeit, sonst die globale, sonst ein Tag
+          const was = (st.data?.values?.silent_after_integrations || {})[dom];
+          own[dom] = [was, st.draft.silent_after].find((v) => Number.isInteger(v) && v > 0) ?? SILENT_START;
+        }
+        st.draft.silent_after_integrations = own;
         this._renderSettings();
         return;
       }
@@ -11247,6 +11455,8 @@ class DevicePanel extends HTMLElement {
       const keys = SUB_TAB_KEYS[tab.dataset.key] || [];
       tab.classList.toggle("chg", keys.some((k) => changes.includes(k)));
       const n = tab.querySelector(".sub-n");
+      // Reiterleisten ohne Zähler (Einheit von "Ausfall bei Stille") tragen data-group nur für die Lage der Kapsel
+      if (!n) continue;
       const count = this._subCount(tab.dataset.key, st.draft);
       n.textContent = count;
       n.hidden = !count;

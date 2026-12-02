@@ -7,6 +7,27 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.252.0] - 2026-12-02
+
+New rule "Offline when silent" on all four levels, with "Last reported" in the device window and as a table column; longer global times; Status app refreshes every 3 seconds.
+
+### Added
+
+- **Rule "Offline when silent" (issue #9):** a device counts as offline when none of its liveness entities has reported anything for a set time, even if nothing is "unavailable". Made for sensors that simply keep their last value when the battery is empty. Off by default. Every report counts, also one with an unchanged value; "unavailable" and "unknown" are not a report. The outage starts at the last report and only ends with the next real report.
+- **On all four levels:** global (Settings › Notifications and monitoring › Outage, group "Detection": a switch, when on a field with value and unit), per integration and per label (Standard / On / Off, when on value and unit), and per device (device window › Settings: Global value / On / Off). Effective: device > label > integration > global; with several labels "off" wins, otherwise the longer time. Value and unit: minutes, hours, days or months (1 month = 30 days), from 10 minutes to 12 months. With origin, reset, the overview of own values, the setup wizard (label page), backup and restore.
+- **Survives a restart of Home Assistant:** the panel keeps its own stored list of the last real report per entity (Home Assistant itself forgets it on every start and then shows "just reported" for everything). A device that was silent stays offline across a restart until it really reports again; the time during which Home Assistant was not running does not count as silence for the other devices.
+- **"Last reported" in the device window:** a new tile in the group "Device" below "Added", with "5 h ago" and the exact time; always visible, because it helps to choose the time. "over … ago" while the panel has only seen the device since the update.
+- **Table column "Last reported":** hidden by default; switch it on under Settings › View › Columns. Sortable (ascending: the device that has been silent the longest on top), to see where the rule is worth switching on.
+- **Notification and log:** an outage because of silence says so ("no report since …"); the liveness list in the device window marks the silent entities.
+- **Limit:** "Offline when silent" only works for integrations that also write unchanged values to Home Assistant (many Zigbee and battery sensors do). If a device reports rarely, choose a generous time; "Last reported" shows how long devices stay silent.
+- **Tests:** the new Python tests `test_silence.py` (list, restart, downtime, four levels, notification) and the new suite `silent-e2e` (all levels, value and unit, range, overview and reset, tile, column; German and English, desktop and phone).
+
+### Changed
+
+- **Global "Offline after" and "Report only after": up to 24 hours** (1440 minutes) instead of 60 minutes, as per integration, label and device before.
+- **Status app: live values every 3 seconds** instead of 5, and in every time range (24 h, 7 days, 30 days …), not only in "24 h". Services refresh every 9 seconds, the 24-hour curves every 30 seconds, longer ranges every 5 minutes as before.
+- **Status app: loading indicator:** the first load of "System", "Services" and "Settings" shows the three rotating dots instead of the text "Loading …" (design rule for loading indicators).
+
 ## [2.251.0] - 2026-12-01
 
 Device window: the tab "Switches" can be switched on and off (off by default); a new installation does not search for updates daily.
@@ -6641,6 +6662,7 @@ First pre-release.
   GitHub Actions for HACS/hassfest validation and tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.252.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.252.0
 [2.251.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.251.0
 [2.250.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.250.0
 [2.249.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.249.0

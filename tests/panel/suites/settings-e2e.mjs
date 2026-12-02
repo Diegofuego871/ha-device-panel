@@ -22,7 +22,7 @@ const TEXT = {
     secInt: "Integrationen", secDev: "Geräte im Panel", tabTypes: "Typen", sumInt1: "1 Integration ausgeblendet", show: "Anzeigen", all: "Alle umschalten",
     zha: "Zigbee Home Automation", zhaSub: "5 Geräte", outlet: "Steckdose", sumTypes1: "1 Integration, 1 Typ ausgeblendet", sumTypesAll: "1 Integration, 11 Typen ausgeblendet",
    
-    offLabel: "Ausgefallen nach", unit: "Min.", range: "Erlaubt: 1 bis 60",
+    offLabel: "Ausgefallen nach", unit: "Min.", range: "Erlaubt: 1 bis 1440",
     sumDisp: "Dienst-Geräte und deaktivierte Geräte ausgeblendet", sumDispDis: "Dienst-Geräte ausgeblendet · deaktivierte angezeigt",
     sumDispBoth: "Dienst-Geräte und deaktivierte Geräte angezeigt", grpDis: "Deaktiviert", ofTotal: "von 17", four: "4 Änderungen", five: "5 Änderungen",
    
@@ -59,7 +59,7 @@ const TEXT = {
     secInt: "Integrations", secDev: "Devices in the panel", tabTypes: "Types", sumInt1: "1 integration hidden", show: "Show", all: "Toggle all",
     zha: "Zigbee Home Automation", zhaSub: "5 devices", outlet: "Outlet", sumTypes1: "1 integration, 1 type hidden", sumTypesAll: "1 integration, 11 types hidden",
    
-    offLabel: "Offline after", unit: "min", range: "Allowed: 1 to 60",
+    offLabel: "Offline after", unit: "min", range: "Allowed: 1 to 1440",
     sumDisp: "Service devices and disabled devices hidden", sumDispDis: "Service devices hidden · disabled shown",
     sumDispBoth: "Service devices and disabled devices shown", grpDis: "Disabled", ofTotal: "of 17", four: "4 changes", five: "5 changes",
    

@@ -22,7 +22,7 @@ const TEXT = {
     save: "Save", restore: "Restore default", done: "Done", fixed: "Device always visible", hideArea: "Show Area",
   },
 };
-const DEFAULT_COLS = "status,connection,avail,type,integration,battery,model,software,area,outages,via";
+const DEFAULT_COLS = "status,connection,avail,type,integration,battery,model,software,area,outages,via,seen";
 
 for (const lang of ["de", "en"]) {
   const T = TEXT[lang];
@@ -133,7 +133,7 @@ for (const lang of ["de", "en"]) {
       await tap(".view-btn");
       await wait(`return r.querySelector("${D}").open`);
       await tap(`${D} [data-vreset="cols"]`);
-      check(`[${tag}] Standard wiederherstellen`, (await state()) === "status+,connection+,avail+,type+,integration+,battery+,model+,software+,area-,outages-,via-", await state());
+      check(`[${tag}] Standard wiederherstellen`, (await state()) === "status+,connection+,avail+,type+,integration+,battery+,model+,software+,area-,outages-,via-,seen-", await state());
       await save();
       check(`[${tag}] Speichern: Standard gespeichert, Dialog bleibt offen`, (await savedSoon((v) => v.desktop.cols[0][0] === "status" && v.desktop.cols.find(([k]) => k === "area")[1] === false)) && (await ev(`return r.querySelector("${D}").open`)));
       await tap(`${D} .dlg-actions [data-set="close"]`);

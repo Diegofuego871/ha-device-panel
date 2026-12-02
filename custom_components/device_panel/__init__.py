@@ -37,6 +37,8 @@ from .outage import OutageNotifier
 from .quiet import QuietManager
 from .signal_history import RANGES as SIGNAL_RANGES
 from .signal_history import STORAGE_KEY as SIGNAL_STORE_KEY
+from .silence import STORAGE_KEY as SILENCE_STORE_KEY
+from .silence import SilenceWatch
 from .signal_history import SignalLog, async_signal_history, async_signal_listeners
 from . import magic
 from .magic import STORE_KEY as MAGIC_STORE_KEY
@@ -108,6 +110,7 @@ from .const import (
     DATA_BACKUP_ALERT,
     DATA_STATUS,
     DATA_SIGNAL,
+    DATA_SILENCE,
     DATA_TYPE_OVERRIDES,
     DATA_WS_REGISTERED,
     DEVICE_TYPES,
@@ -160,6 +163,7 @@ from .devices import (
     device_settings,
     CHARGE_WH_MIN,
     valid_flaky_setting,
+    valid_silent_setting,
     valid_notify_delay_setting,
     valid_offline_setting,
     valid_signal_setting,
@@ -202,6 +206,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Typ von Hand und Einstellungen pro Gerät vor dem Protokoll: beide
     # entscheiden mit, was überwacht und gemeldet wird.
     await async_load_type_overrides(hass)
+    # Merkliste der letzten Meldungen (seit 2.252.0) vor dem Protokoll: es liest sie bei jeder Prüfung
+    if DATA_SILENCE not in hass.data:
+        silence_watch = SilenceWatch(hass)
+        await silence_watch.async_load()
+        hass.data[DATA_SILENCE] = silence_watch
     if DATA_AVAILABILITY not in hass.data:
         log = AvailabilityLog(hass)
         await log.async_start()
@@ -342,6 +351,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await quiet_manager.async_stop()
     if (log := hass.data.pop(DATA_AVAILABILITY, None)) is not None:
         await log.async_stop()
+    if (silence_watch := hass.data.pop(DATA_SILENCE, None)) is not None:
+        await silence_watch.async_save()
     if (new_devices := hass.data.pop(DATA_NEW, None)) is not None:
         await new_devices.async_stop()
     if (update_queue := hass.data.pop(DATA_UPDATE_QUEUE, None)) is not None:
@@ -390,7 +401,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
         protocol_log = Protocol(hass)
         await protocol_log.async_load()
     await protocol_log.async_remove_all()
-    for key in (AVAILABILITY_STORE_KEY, DEVICES_STORE_KEY, NOTIFY_STORE_KEY, BATTERY_STORE_KEY, NEW_STORE_KEY, UPDATES_STORE_KEY, CHARGE_STORE_KEY, SIGNAL_STORE_KEY, MAGIC_STORE_KEY, RECIPIENT_GROUPS_STORE_KEY, ROUTINES_STORE_KEY, AI_MEMORY_STORE_KEY, SUMMARY_STORE_KEY, PUSH_STORE_KEY, update_check.PANEL_STORE_KEY):
+    for key in (AVAILABILITY_STORE_KEY, SILENCE_STORE_KEY, DEVICES_STORE_KEY, NOTIFY_STORE_KEY, BATTERY_STORE_KEY, NEW_STORE_KEY, UPDATES_STORE_KEY, CHARGE_STORE_KEY, SIGNAL_STORE_KEY, MAGIC_STORE_KEY, RECIPIENT_GROUPS_STORE_KEY, ROUTINES_STORE_KEY, AI_MEMORY_STORE_KEY, SUMMARY_STORE_KEY, PUSH_STORE_KEY, update_check.PANEL_STORE_KEY):
         await Store(hass, STORAGE_VERSION, key).async_remove()
     # Heruntergeladene Icons der Meldungen; der statische Pfad bleibt bis zum
     # Neustart angemeldet, der Ordner wird bei Bedarf neu angelegt.
@@ -1165,6 +1176,13 @@ def _pause_future(value: dict[str, Any]) -> dict[str, Any]:
     return value
 
 
+def _silent_setting(value: Any) -> Any:
+    """"Ausfall bei Stille" des Geräts (seit 2.252.0): 0 (aus für dieses Gerät) oder Minuten von 10 bis 525600."""
+    if not valid_silent_setting(value):
+        raise vol.Invalid("0 oder ganze Zahl von 10 bis 525600 erwartet")
+    return value
+
+
 def _flaky_setting(value: Any) -> Any:
     """"Instabil ab" des Geräts (seit 2.182.0): ganze Zahl von 2 bis 50 Unterbrüche in 24 Std."""
     if not valid_flaky_setting(value):
@@ -1200,6 +1218,8 @@ def _signal_setting(value: Any) -> Any:
         vol.Optional("notify_delay"): vol.Any(None, _notify_delay_setting),
         # "Instabil ab" (seit 2.182.0): None = Label, Integration bzw. global, Zahl = Unterbrüche in 24 Std.
         vol.Optional("flaky"): vol.Any(None, _flaky_setting),
+        # "Ausfall bei Stille" des Geräts (seit 2.252.0): None = Label, Integration bzw. global
+        vol.Optional("silent"): vol.Any(None, _silent_setting),
         # "Verbindungssensor zählt" des Geräts (seit 2.184.0): None = Label, Integration bzw. global, sonst ein oder aus.
         vol.Optional("liveness_conn"): vol.Any(None, bool),
         # Lademeldung (seit 1.30.0): None = Integration, True/False = am Gerät.
@@ -1235,7 +1255,7 @@ async def _ws_set_device_settings(
     if dr.async_get(hass).async_get(msg["device_id"]) is None:
         connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "device not found")
         return
-    changes = {k: msg[k] for k in ("battery", "notify", "signal", "offline", "notify_delay", "flaky", "liveness_conn", "charge", "charge_full", "charge_rise", "charge_stall", "charge_stop", "charge_live", "charge_wh", "charge_rec", "monitor_pause", "liveness_exclude") if k in msg}
+    changes = {k: msg[k] for k in ("battery", "notify", "signal", "offline", "notify_delay", "flaky", "silent", "liveness_conn", "charge", "charge_full", "charge_rise", "charge_stall", "charge_stop", "charge_live", "charge_wh", "charge_rec", "monitor_pause", "liveness_exclude") if k in msg}
     # "Erst melden nach" des Geräts nie kürzer als sein "Ausgefallen nach" (seit 2.91.0, wie global und pro Integration): Fehler, nichts gespeichert
     if error := await async_notify_delay_error(hass, msg["device_id"], changes):
         connection.send_error(msg["id"], websocket_api.ERR_INVALID_FORMAT, error)
@@ -1415,6 +1435,8 @@ async def _ws_rename_device(
         vol.Optional("flaky", default=[]): [str],
         # "Verbindungssensor zählt" des Geräts (seit 2.184.0): zurück auf Label, Integration bzw. global.
         vol.Optional("liveness_conn", default=[]): [str],
+        # "Ausfall bei Stille" des Geräts (seit 2.252.0): zurück auf Label, Integration bzw. global.
+        vol.Optional("silent", default=[]): [str],
         # Lademeldung des Geräts: alle eigenen Werte zurück auf Integration bzw. global.
         vol.Optional("charge", default=[]): [str],
     }
@@ -1425,7 +1447,7 @@ async def _ws_reset_device_settings(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
     """Einstellungen pro Gerät zurücksetzen, gibt die Zahl der Geräte zurück."""
-    done = await async_reset_device_settings(hass, msg["battery"], msg["notify"], msg["connection"], msg["signal"], msg["offline"], msg["charge"], msg["notify_delay"], msg["flaky"], msg["liveness_conn"])
+    done = await async_reset_device_settings(hass, msg["battery"], msg["notify"], msg["connection"], msg["signal"], msg["offline"], msg["charge"], msg["notify_delay"], msg["flaky"], msg["liveness_conn"], msg["silent"])
     # Batterie-Warnung sofort nachführen (Push, anhaltende Benachrichtigung).
     if done["battery"] and (watch := hass.data.get(DATA_BATTERY)) is not None:
         await watch.async_check()
