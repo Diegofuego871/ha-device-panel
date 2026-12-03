@@ -152,14 +152,18 @@ Bereich. Vorbild in Aufbau, Arbeitsweise und Design ist die Integration
 
 ## Prüfungen vor jedem Commit
 
+- Alles in einem Aufruf, nebeneinander: `tests/check.sh` (statische Prüfungen, Python-Tests auf allen Kernen, Panel-Suiten; `tests/check.sh status silent`
+  nimmt nur die Panel-Suiten mit diesem Namensanfang, `PANEL=0 tests/check.sh` lässt sie weg). Die einzelnen Prüfungen darunter bleiben gültig.
 - Python: `python -m pyflakes custom_components/device_panel/*.py`
 - JSON gültig, `strings.json` identisch mit `translations/en.json`
 - `node --input-type=module --check < Datei` für alle Panel-Dateien (`node --check`
   allein findet in den Modulen keine Syntaxfehler, siehe LEARNINGS)
 - kein "ß" in Code, Texten, README, CHANGELOG
 - README und CHANGELOG DE/EN gleich aufgebaut (Test)
-- `python -m pytest` (Python 3.13, `pip install pytest-homeassistant-custom-component`)
+- `python -m pytest -n auto` (Python 3.13, `pip install pytest-homeassistant-custom-component`; `-n auto` nutzt alle Kerne)
 - `cd tests/panel && npm ci && npx playwright-core install chromium && node run.mjs`
+  (die längsten Suiten zuerst nach `tests/panel/durations.json`; nach grösseren Änderungen an den Suiten mit `PANEL_DURATIONS=1 node run.mjs` neu messen.
+  GitHub teilt den Lauf mit `--shard=I/4` auf vier Runner auf)
 - Realistische Tests auf Desktop und Handy (390 × 844), echte Klicks/Taps.
 
 ## Commit-Nachrichten

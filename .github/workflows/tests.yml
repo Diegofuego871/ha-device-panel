@@ -13,7 +13,7 @@ jobs:
   python:
     name: Python (Home Assistant)
     runs-on: ubuntu-latest
-    # Ein Lauf dauert etwa 2 Minuten; hängt er, soll er nicht 6 Stunden Laufzeit verbrauchen
+    # Ein Lauf dauert etwa 1 Minute (seit 2.253.0 auf allen Kernen, pytest-xdist); hängt er, soll er nicht 6 Stunden Laufzeit verbrauchen
     timeout-minutes: 20
     steps:
       - name: Checkout
@@ -23,6 +23,9 @@ jobs:
         uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.13"
+          # Die Pakete aus dem Zwischenspeicher statt jedes Mal neu geladen; der Schlüssel folgt dieser Datei (dort steht die feste Version)
+          cache: pip
+          cache-dependency-path: .github/workflows/tests.yml
 
       - name: Node.js (für die Prüfung der Panel-Texte)
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -35,13 +38,20 @@ jobs:
         run: pip install pytest-homeassistant-custom-component==0.13.316
 
       - name: Tests
-        run: python -m pytest -q
+        # -n auto: ein Prozess je Kern (pytest-xdist kommt mit der Test-Bibliothek)
+        run: python -m pytest -q -n auto
 
-  panel:
-    name: Panel (Playwright)
+  panel-teil:
+    name: Panel Teil ${{ matrix.shard }}
     runs-on: ubuntu-latest
-    # Ein Lauf dauert etwa 15 Minuten; ein langsamer Runner (einmal 2 Std. 45 Min.) lässt Suiten sporadisch scheitern, ein Abbruch nach 60 Minuten meldet das früh
-    timeout-minutes: 60
+    # Vier Runner nebeneinander (seit 2.253.0): jeder nimmt einen Viertel der Suiten, nach Dauer gleichmässig verteilt (tests/panel/durations.json).
+    # Vorher lief alles auf einem Runner etwa 15 Minuten. Ein langsamer Runner lässt Suiten sporadisch scheitern, ein Abbruch nach 30 Minuten meldet das früh
+    timeout-minutes: 30
+    strategy:
+      # Ein roter Teil bricht die anderen nicht ab: sonst sähe man nur den ersten Fehler
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     defaults:
       run:
         working-directory: tests/panel
@@ -53,6 +63,8 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
+          cache: npm
+          cache-dependency-path: tests/panel/package-lock.json
 
       - name: Abhängigkeiten
         run: npm ci
@@ -61,11 +73,24 @@ jobs:
         run: npx playwright-core install --with-deps chromium
 
       - name: Suiten
-        run: node run.mjs
+        run: node run.mjs --shard=${{ matrix.shard }}/4
 
       - name: Bildschirmfotos bei Fehlern
         if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: panel-screenshots
+          name: panel-screenshots-${{ matrix.shard }}
           path: tests/panel/output
+
+  panel:
+    # Ein Ergebnis für alle Teile unter dem bisherigen Namen: wer auf "Panel (Playwright)" schaut (oder es als Pflichtprüfung setzt), sieht weiter eine Zeile
+    name: Panel (Playwright)
+    runs-on: ubuntu-latest
+    needs: panel-teil
+    if: always()
+    timeout-minutes: 5
+    steps:
+      - name: Ergebnis der Teile
+        run: |
+          echo "Teile: ${{ needs.panel-teil.result }}"
+          test "${{ needs.panel-teil.result }}" = "success"

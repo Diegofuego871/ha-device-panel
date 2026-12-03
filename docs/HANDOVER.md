@@ -11,6 +11,14 @@ Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 
 - `charge.py` `known_rechargeable`: Lademeldung gilt (global + Gerät/Integration), oder am Gerät ausdrücklich "Ein", oder Live-Aktivität für das Gerät an; `rechargeable()` und `charging_of()` nutzen sie (vorher nur `enabled()` mit globalem Schalter). Test `test_rechargeable_by_device_charge_or_live`.
 
+## Stand (Tests schneller, ohne neue Version: Prüfkette parallel, GitHub in vier Teilen)
+
+- Nutzerwunsch: Wartezeit vor dem Commit senken, lokal und auf GitHub. Gemessen (4 Kerne): Python 84 s → 26 s mit `-n auto`; die Panel-Suiten sind lokal durch die Kerne begrenzt (3 → 10 Arbeiter bringt rund 10 %), der Gewinn liegt auf GitHub.
+- `tests/check.sh`: statische Prüfungen, Python (`-n auto`) und Panel-Suiten nebeneinander, Protokolle in `tests/panel/output/check/`.
+- `tests/panel/run.mjs`: so viele Arbeiter wie Kerne, längste Suiten zuerst (`durations.json`, neu messen mit `PANEL_DURATIONS=1`), Dauer je Suite und gesamt, `--shard=I/N`.
+- `.github/workflows/tests.yml`: Python mit `-n auto` und pip-Zwischenspeicher; Panel als Matrix `Panel Teil 1..4` (`--shard`), npm-Zwischenspeicher; der Job "Panel (Playwright)" fasst die Teile unter dem alten Namen zusammen.
+- Offen (Entscheid des Nutzers): lokal nur gezielte Suiten und den vollen Lauf GitHub überlassen.
+
 ## Stand (2.253.0, Durchschnitt und Spitze der Status-App korrekt, "Zuletzt gemeldet" nennt die Entität)
 
 - Nutzerbefund (Fotos Netzwerk 24 Std. Spitze 393,9, 7 Tage 109,7 Mbit/s): "Spitze" war der höchste Punkt der Kurve, und deren Punkte mitteln je nach Zeitraum über 5 Minuten bis einen Tag. Entscheid des Nutzers: Spitze des Netzwerks = höchste Rate über 1 Minute, eigene Aufzeichnung; reicht sie nicht über den Zeitraum, "seit <Datum>".
