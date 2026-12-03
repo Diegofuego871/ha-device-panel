@@ -7,6 +7,23 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.253.0] - 2026-12-03
+
+Status app: average and peak are now correct in every time range; "Last reported" names the entity.
+
+### Added
+
+- **Network: own record of the peaks:** Home Assistant keeps only the increase per hour for counters in the long run, so a real peak could not be shown for longer ranges. The panel now records it itself: per hour the highest rate averaged over one minute, kept for 12 months (own small file, runtime data, not part of the backup). On the first start it fills the record from the recorder history (about the last 10 days); after that it follows hourly and whenever the card is open.
+- **"Last reported" names the entity:** the tile in the device window shows which liveness entity reported last (for example "Battery"), with the entity ID as a tooltip; the tooltip of the table column names it too.
+- **Tests:** the new Python tests `test_system_peaks.py` (minute window, average over time, peak from the statistics maximum, own record with backfill, restart and follow-up) and extended suites `statusnet-e2e` and `silent-e2e`.
+
+### Changed
+
+- **Network: the peak is the highest rate over 1 minute, in every time range:** until now "peak" was the highest point of the drawn curve, and each point of the curve is an average over a section whose length depends on the range (about 5 minutes for 24 hours, 34 minutes for 7 days, one hour or one day beyond that). The same event therefore showed different peaks. Now the value is measured the same way everywhere. If a range reaches further back than the record, the peak carries the date since when it is measured ("since 24.11.").
+- **Network: average and peak moved into the two tiles** "Inbound" and "Outbound" below the curve, each with its own unit; the line in the footer was cut off on the phone. A short note explains the peak and that the curve shows the average per section. The axis follows the curve.
+- **CPU, memory, disk: peak from 30 days on:** it now comes from the maximum that Home Assistant stores per hour (or day) in the long-term statistics, plus the history since the last full hour. Until now it was the highest hourly or daily average and therefore too low. For CPU and memory the curve also shows the highest value per section in these ranges, as it already did for 24 hours and 7 days.
+- **CPU, memory, disk: average weighted by time:** for 24 hours and 7 days each value now counts for as long as it lasted; until now every recorded change counted the same, whether it lasted 15 seconds or an hour.
+
 ## [2.252.0] - 2026-12-02
 
 New rule "Offline when silent" on all four levels, with "Last reported" in the device window and as a table column; longer global times; Status app refreshes every 3 seconds.
@@ -6662,6 +6679,7 @@ First pre-release.
   GitHub Actions for HACS/hassfest validation and tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.253.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.253.0
 [2.252.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.252.0
 [2.251.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.251.0
 [2.250.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.250.0

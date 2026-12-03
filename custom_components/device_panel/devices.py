@@ -1308,12 +1308,25 @@ def device_quiet(
     return watch.quiet([e.entity_id for e in liveness_entities(entries, exclude)[0]], minutes, now)
 
 
-def device_last_seen(hass: HomeAssistant, entries: list[er.RegistryEntry], exclude: frozenset[str] | set[str]) -> tuple[float | None, bool]:
-    """(Letzte Meldung der Lebenszeichen-Entitäten des Geräts, nur "mindestens"); (None, False), solange nichts beobachtet wurde."""
+def device_last_seen(
+    hass: HomeAssistant, entries: list[er.RegistryEntry], exclude: frozenset[str] | set[str], device_name: str = ""
+) -> tuple[float | None, bool, dict[str, str] | None]:
+    """
+    (Letzte Meldung der Lebenszeichen-Entitäten des Geräts, nur "mindestens", die Entität dazu); (None, False, None), solange nichts beobachtet
+    wurde. Die Entität (seit 2.253.0) mit ID und Namen ohne den Gerätenamen davor ("Batterie" statt "Türe Wohnzimmer Batterie").
+    """
     watch = hass.data.get(DATA_SILENCE)
     if watch is None:
-        return None, False
-    return watch.last_seen([e.entity_id for e in liveness_entities(entries, exclude)[0]])
+        return None, False, None
+    seen, guess, entity_id = watch.last_seen([e.entity_id for e in liveness_entities(entries, exclude)[0]])
+    if entity_id is None:
+        return seen, guess, None
+    entry = next((e for e in entries if e.entity_id == entity_id), None)
+    state = hass.states.get(entity_id)
+    name = str((state.name if state is not None else None) or (entry.name or entry.original_name if entry is not None else None) or entity_id)
+    if device_name and name.lower().startswith(device_name.lower()) and name[len(device_name) :].strip():
+        name = name[len(device_name) :].strip()
+    return seen, guess, {"entity_id": entity_id, "name": name}
 
 
 def device_silent_now(hass: HomeAssistant, device_id: str) -> bool:
@@ -2264,7 +2277,7 @@ async def async_list_devices(hass: HomeAssistant, log: Any = None) -> dict[str, 
         # "Ausfall bei Stille" (seit 2.252.0): stille Lebenszeichen zählen wie nicht verfügbare
         quiet = {} if disabled or unmonitored or no_status else device_quiet(hass, device, entries, exclude, opts, now.timestamp())
         online, since = (None, None) if disabled or unmonitored or no_status else live_status(hass, entries, now, offline_after, log, device.id, exclude, quiet)
-        last_seen, last_seen_guess = (None, False) if disabled else device_last_seen(hass, entries, exclude)
+        last_seen, last_seen_guess, last_seen_entity = (None, False, None) if disabled else device_last_seen(hass, entries, exclude, device.name_by_user or device.name or "")
         at_least = False
         if since is not None:
             since, at_least = outage_start(log, device.id, since, started_at, offline_after)
@@ -2345,6 +2358,7 @@ async def async_list_devices(hass: HomeAssistant, log: Any = None) -> dict[str, 
                 "silent": online is False and silent_outage(hass, entries, exclude, quiet),
                 "last_seen": dt_util.utc_from_timestamp(last_seen).isoformat() if last_seen is not None else None,
                 "last_seen_at_least": last_seen_guess,
+                "last_seen_entity": last_seen_entity,
                 "has_connectivity": bool(connectivity_entities(entries)),
                 # Ausfall-Meldungen ohne Einstellung des Geräts (Herkunft im Popup).
                 "notify_default": _notify_default(opts, scope),

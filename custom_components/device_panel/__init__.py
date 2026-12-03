@@ -37,6 +37,8 @@ from .outage import OutageNotifier
 from .quiet import QuietManager
 from .signal_history import RANGES as SIGNAL_RANGES
 from .signal_history import STORAGE_KEY as SIGNAL_STORE_KEY
+from .net_peak import STORAGE_KEY as NET_PEAKS_STORE_KEY
+from .net_peak import async_setup as async_setup_net_peaks
 from .silence import STORAGE_KEY as SILENCE_STORE_KEY
 from .silence import SilenceWatch
 from .signal_history import SignalLog, async_signal_history, async_signal_listeners
@@ -110,6 +112,7 @@ from .const import (
     DATA_BACKUP_ALERT,
     DATA_STATUS,
     DATA_SIGNAL,
+    DATA_NET_PEAKS,
     DATA_SILENCE,
     DATA_TYPE_OVERRIDES,
     DATA_WS_REGISTERED,
@@ -211,6 +214,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         silence_watch = SilenceWatch(hass)
         await silence_watch.async_load()
         hass.data[DATA_SILENCE] = silence_watch
+    # Aufzeichnung der Netzwerk-Spitzen (seit 2.253.0): stündlich aus dem Verlauf, bevor der Recorder die Zählerstände löscht
+    if DATA_NET_PEAKS not in hass.data:
+        entry.async_on_unload(await async_setup_net_peaks(hass))
     if DATA_AVAILABILITY not in hass.data:
         log = AvailabilityLog(hass)
         await log.async_start()
@@ -353,6 +359,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await log.async_stop()
     if (silence_watch := hass.data.pop(DATA_SILENCE, None)) is not None:
         await silence_watch.async_save()
+    if (net_peaks := hass.data.pop(DATA_NET_PEAKS, None)) is not None:
+        await net_peaks.async_save()
     if (new_devices := hass.data.pop(DATA_NEW, None)) is not None:
         await new_devices.async_stop()
     if (update_queue := hass.data.pop(DATA_UPDATE_QUEUE, None)) is not None:
@@ -401,7 +409,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
         protocol_log = Protocol(hass)
         await protocol_log.async_load()
     await protocol_log.async_remove_all()
-    for key in (AVAILABILITY_STORE_KEY, SILENCE_STORE_KEY, DEVICES_STORE_KEY, NOTIFY_STORE_KEY, BATTERY_STORE_KEY, NEW_STORE_KEY, UPDATES_STORE_KEY, CHARGE_STORE_KEY, SIGNAL_STORE_KEY, MAGIC_STORE_KEY, RECIPIENT_GROUPS_STORE_KEY, ROUTINES_STORE_KEY, AI_MEMORY_STORE_KEY, SUMMARY_STORE_KEY, PUSH_STORE_KEY, update_check.PANEL_STORE_KEY):
+    for key in (AVAILABILITY_STORE_KEY, SILENCE_STORE_KEY, NET_PEAKS_STORE_KEY, DEVICES_STORE_KEY, NOTIFY_STORE_KEY, BATTERY_STORE_KEY, NEW_STORE_KEY, UPDATES_STORE_KEY, CHARGE_STORE_KEY, SIGNAL_STORE_KEY, MAGIC_STORE_KEY, RECIPIENT_GROUPS_STORE_KEY, ROUTINES_STORE_KEY, AI_MEMORY_STORE_KEY, SUMMARY_STORE_KEY, PUSH_STORE_KEY, update_check.PANEL_STORE_KEY):
         await Store(hass, STORAGE_VERSION, key).async_remove()
     # Heruntergeladene Icons der Meldungen; der statische Pfad bleibt bis zum
     # Neustart angemeldet, der Ordner wird bei Bedarf neu angelegt.

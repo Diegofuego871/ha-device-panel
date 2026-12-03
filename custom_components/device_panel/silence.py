@@ -137,14 +137,14 @@ class SilenceWatch:
                 out[eid] = seen
         return out
 
-    def last_seen(self, entity_ids: Iterable[str]) -> tuple[float | None, bool]:
-        """(Letzte Meldung über alle genannten Entitäten, nur geschätzt); (None, False) ohne Eintrag."""
-        best: tuple[float, bool] | None = None
+    def last_seen(self, entity_ids: Iterable[str]) -> tuple[float | None, bool, str | None]:
+        """(Letzte Meldung über alle genannten Entitäten, nur geschätzt, welche Entität sie gab); (None, False, None) ohne Eintrag."""
+        best: tuple[float, bool, str] | None = None
         for eid in entity_ids:
             seen = self._seen.get(eid)
             if seen is not None and (best is None or seen > best[0]):
-                best = (seen, eid in self._guess)
-        return best if best is not None else (None, False)
+                best = (seen, eid in self._guess, eid)
+        return best if best is not None else (None, False, None)
 
     def seen_map(self, entity_ids: Iterable[str]) -> dict[str, float]:
         return {eid: self._seen[eid] for eid in entity_ids if eid in self._seen}

@@ -2083,7 +2083,7 @@
         // Netzwerk (seit 2.249.0): zwei Linien in Mbit/s; wie system_stats.async_net. __systemNone: nichts gefunden, __systemOff: Zähler ausgeschaltet,
         // Option status_net_interface "weg0": gewählt, aber es gibt sie nicht
         const dn = dayOf[rg("net")];
-        const netBase = { id: "net", entity_id: null, interface: "", name: "", scope: "none", mode: "rate", unit: "Mbit/s", axis_max: 1, start: now - dn * 86400, end: now, days: dn, current: { in: null, out: null }, avg: { in: null, out: null }, max: { in: null, out: null }, total: { in: null, out: null }, source: "none", disabled: [], points: { in: [], out: [] }, missing: false, pending: false, off: false };
+        const netBase = { id: "net", entity_id: null, interface: "", name: "", scope: "none", mode: "rate", unit: "Mbit/s", axis_max: 1, start: now - dn * 86400, end: now, days: dn, current: { in: null, out: null }, avg: { in: null, out: null }, max: { in: null, out: null }, max_since: { in: null, out: null }, total: { in: null, out: null }, source: "none", disabled: [], points: { in: [], out: [] }, missing: false, pending: false, off: false };
         const netIfaces = window.__systemNone ? [] : ["end0", "wlan0", "docker0"].map((i) => ({ interface: i, off: off }));
         const netOwn = window.__opts.status_net_interface || "";
         let net = netBase;
@@ -2095,7 +2095,7 @@
           const inn = curve(dn === 1 ? 288 : 200, (x) => Math.max(0.4, 3 + 2 * Math.sin(x * 20) + (x > 0.18 && x < 0.2 ? 38 : 0) + (x > 0.78 && x < 0.9 ? 58 + 14 * Math.sin(x * 70) : 0)), dn);
           const outt = curve(dn === 1 ? 288 : 200, (x) => Math.max(0.2, 1.2 + 0.8 * Math.sin(x * 33) + (x > 0.8 && x < 0.85 ? 11 : 0)), dn);
           const r3 = (pts) => pts.map(([t, v]) => [t, Math.round(v * 1000) / 1000]);
-          net = { ...netBase, interface: iface, name: iface, scope: netOwn ? "own" : "host", entity_id: `sensor.netz_in_${iface}`, axis_max: 100, current: { in: (window.__now || {}).netIn ?? 12.4, out: (window.__now || {}).netOut ?? 1.8 }, avg: { in: 6.2, out: 1.9 }, max: { in: 72.4, out: 12.1 },
+          net = { ...netBase, interface: iface, name: iface, scope: netOwn ? "own" : "host", entity_id: `sensor.netz_in_${iface}`, axis_max: 100, current: { in: (window.__now || {}).netIn ?? 12.4, out: (window.__now || {}).netOut ?? 1.8 }, avg: { in: 6.2, out: 1.9 }, max: { in: 72.4, out: 12.1 }, max_since: { in: dn >= 30 ? now - 9 * 86400 : null, out: dn >= 30 ? now - 9 * 86400 : null },
             total: { in: 18.4e9 * dn, out: 2.1e9 * dn }, source: ["24h", "7d"].includes(rg("net")) ? "history" : window.__systemNoStats ? "history" : "statistics", points: { in: r3(inn), out: r3(outt) } };
         }
         const filler = Array.from({ length: 90 }, (_, i) => ({ entity_id: `sensor.fuellung_${i + 1}`, name: `Füllung ${String(i + 1).padStart(2, "0")}`, unit: "%", pref: true }));
@@ -2237,6 +2237,7 @@
                 // Fester Bezugspunkt (Seitenstart): ein echter Zeitstempel ändert sich zwischen zwei Abfragen auch nicht
                 last_seen: ago === null ? null : new Date((window.__seenBase ||= Date.now()) - ago * 1000).toISOString(),
                 last_seen_at_least: ago !== null && idx % 9 === 3,
+                last_seen_entity: ago === null ? null : { entity_id: `sensor.${d.id}_batterie`, name: new URLSearchParams(location.search).get("lang") === "en" ? "Battery" : "Batterie" },
               };
             })(),
             has_connectivity: Boolean((window.__detailExtra?.[d.id] || []).some((e) => e.connectivity)),

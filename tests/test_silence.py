@@ -50,6 +50,8 @@ async def test_off_by_default_and_last_seen(hass: HomeAssistant, setup, freezer)
     await _tick(hass, setup, freezer, 1)
     d = await _listed(hass, dev.id)
     assert d["last_seen"] > first["last_seen"] and d["last_seen_at_least"] is False
+    # Welche Entität zuletzt gemeldet hat (seit 2.253.0), mit Namen ohne den Gerätenamen davor
+    assert d["last_seen_entity"]["entity_id"].startswith("sensor.") and d["last_seen_entity"]["name"] and first["last_seen_entity"] is not None
     # "Nicht verfügbar" ist keine Meldung
     seen = d["last_seen"]
     hass.states.async_set(sensor, "unavailable")

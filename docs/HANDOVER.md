@@ -11,6 +11,15 @@ Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 
 - `charge.py` `known_rechargeable`: Lademeldung gilt (global + Gerät/Integration), oder am Gerät ausdrücklich "Ein", oder Live-Aktivität für das Gerät an; `rechargeable()` und `charging_of()` nutzen sie (vorher nur `enabled()` mit globalem Schalter). Test `test_rechargeable_by_device_charge_or_live`.
 
+## Stand (2.253.0, Durchschnitt und Spitze der Status-App korrekt, "Zuletzt gemeldet" nennt die Entität)
+
+- Nutzerbefund (Fotos Netzwerk 24 Std. Spitze 393,9, 7 Tage 109,7 Mbit/s): "Spitze" war der höchste Punkt der Kurve, und deren Punkte mitteln je nach Zeitraum über 5 Minuten bis einen Tag. Entscheid des Nutzers: Spitze des Netzwerks = höchste Rate über 1 Minute, eigene Aufzeichnung; reicht sie nicht über den Zeitraum, "seit <Datum>".
+- `system_stats.py`: `minute_rates` (Uhrminuten, `NET_PEAK_WINDOW_S` 60, zählt ab `NET_PEAK_MIN_S` 45 gemessenen Sekunden), `_net_peak` (Verlauf: genau für den Zeitraum; Statistik: aus der Aufzeichnung), `max_since` je Richtung (ab `NET_PEAK_SINCE_S` nach Beginn), Achse aus der Kurve statt aus der Spitze. `_stat_rows` liest Mittel und Maximum der Langzeitstatistik; `_points` liefert Kennzahlen (`avg` über die Zeit via `step_mean`, `max`, `peaks`); CPU/RAM zeichnen ab 30 Tagen die Maxima je Abschnitt. Der Rest seit der letzten vollen Stunde kommt aus dem Verlauf.
+- `net_peak.py` `NetPeaks` (Ablage `device_panel.net_peaks`, Laufzeitdaten): je Zähler `hours` {Stundenbeginn: Mbit/s}, `since`, `done`; `async_update` liest den Verlauf ab der zuletzt angefangenen Stunde (erstes Mal und nach langer Pause `BACKFILL_S` 10 Tage), höchstens alle 60 s; `async_setup` führt stündlich nach (und 2 Minuten nach dem Start) für die gewählte Schnittstelle. Nur ganze Stunden im Zeitraum zählen.
+- Panel `status-ui.js`: Ø und Spitze des Netzwerks in den Kacheln `[data-st-net-sum]` (`data-st-net-avg`, `data-st-net-peak`, `data-st-net-since`), Hinweis `data-st-net-note`; der Fuss trägt nur noch den Zeitraum. Die Kurve des Netzwerks bleibt das Mittel je Abschnitt (bewusst: für die Zeit vor der Aufzeichnung gäbe es keine Spitzenkurve).
+- "Zuletzt gemeldet": `silence.last_seen` gibt die Entität mit, `devices.device_last_seen` Namen ohne Gerätenamen, Feld `last_seen_entity` {entity_id, name}; Kachel `.seen-by`.
+- Tests: `tests/test_system_peaks.py` (6), `statusnet-e2e`, `silent-e2e`.
+
 ## Stand (2.252.0, "Ausfall bei Stille" auf vier Ebenen, "Zuletzt gemeldet", global 24 Std., Status-App 3 s)
 
 - Nutzerwunsch und Issue #9 (Mockups `docs/mockups/silent-v1`): Gerät gilt als ausgefallen, wenn keine Lebenszeichen-Entität länger als X etwas gemeldet hat. Standard aus. Gespeichert in Minuten (0 = aus, 10 bis 525600; 1 Monat = 30 Tage); die Einheit (Minuten, Stunden, Tage, Monate) ist nur Anzeige.

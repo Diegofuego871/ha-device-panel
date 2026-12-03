@@ -829,6 +829,13 @@ export class StatusUi {
     return { num: Number(x).toLocaleString(this.host._locale?.() || undefined, { maximumFractionDigits: x < 100 ? 1 : 0 }), unit };
   }
 
+  // Datum kurz (Tag und Monat, in einem anderen Jahr mit Jahr): seit wann die Spitze gemessen wird
+  day(seconds) {
+    const d = new Date(seconds * 1000);
+    const opts = { day: "numeric", month: "numeric", ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) };
+    return d.toLocaleDateString(this.host._locale?.() || undefined, opts);
+  }
+
   // Menge in Byte (Summe im Zeitraum), dezimal wie im Netzwerk üblich: kB, MB, GB, TB
   bytes(n) {
     const steps = [[1e12, "TB"], [1e9, "GB"], [1e6, "MB"], [1e3, "kB"]];
@@ -889,13 +896,18 @@ export class StatusUi {
     }
     else if (!has) body = `<p class="st-sys-note">${escape(t("stSysNoData"))}</p>`;
     else {
-      const unit = m.axis_max >= 1000 ? "Gbit/s" : m.axis_max < 1 ? "kbit/s" : "Mbit/s";
-      const f = m.axis_max >= 1000 ? 1 / 1000 : m.axis_max < 1 ? 1000 : 1;
-      const n = (v) => (v == null ? "–" : this.num(v * f));
-      const stats = t("stSysNetAvgMax", n(m.avg.in), n(m.max.in), n(m.avg.out), n(m.max.out), unit);
-      const total = (dir) => `<div class="nw-${dir}"><span>${escape(t(dir === "in" ? "stSysNetIn" : "stSysNetOut"))}, ${escape(t(`stSysRange_${range}`))}</span><b>${m.total[dir] == null ? "–" : escape(this.bytes(m.total[dir]))}</b></div>`;
-      body = `${this.netPlotHtml(m)}<div class="st-sys-foot"><span>${escape(t(`stSysAgo_${range}`))}</span><span class="mid">${escape(stats)}</span></div>
+      // Ø und Spitze stehen seit 2.253.0 in den Kacheln je Richtung (vorher eine Zeile im Fuss, auf dem Handy abgeschnitten): die Spitze ist die
+      // höchste Rate über eine Minute, in jedem Zeitraum gleich gemessen; reicht die Messung nicht über den ganzen Zeitraum, steht das Datum dabei
+      const shown = (v) => { const r = this.rate(v); return `${r.num} ${r.unit}`; };
+      const total = (dir) => {
+        const since = m.max_since?.[dir];
+        const avg = m.avg[dir] == null ? "" : `<small data-st-net-avg>${escape(t("stSysNetAvg", shown(m.avg[dir])))}</small>`;
+        const peak = m.max[dir] == null ? "" : `<small data-st-net-peak>${escape(t("stSysNetPeak", shown(m.max[dir])))}${since ? ` <i data-st-net-since>${escape(t("stSysNetPeakSince", this.day(since)))}</i>` : ""}</small>`;
+        return `<div class="nw-${dir}"><span>${escape(t(dir === "in" ? "stSysNetIn" : "stSysNetOut"))}, ${escape(t(`stSysRange_${range}`))}</span><b>${m.total[dir] == null ? "–" : escape(this.bytes(m.total[dir]))}</b>${avg}${peak}</div>`;
+      };
+      body = `${this.netPlotHtml(m)}<div class="st-sys-foot"><span>${escape(t(`stSysAgo_${range}`))}</span><span class="mid"></span></div>
         <div class="nw-sum" data-st-net-sum>${total("in")}${total("out")}</div>
+        ${m.max.in != null || m.max.out != null ? `<p class="st-sys-note nw-note" data-st-net-note>${escape(t("stSysNetPeakNote"))}</p>` : ""}
         ${!["24h", "7d"].includes(range) && m.source !== "statistics" ? `<p class="st-sys-note">${escape(t("stSysNoStats"))}</p>` : ""}`;
     }
     return `<div class="st-sys" data-st-metric-card="net">${head}${tabs}${body}</div>`;

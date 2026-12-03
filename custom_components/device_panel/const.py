@@ -13,7 +13,7 @@ PANEL_HTML_FILE = "panel.html"
 STATIC_URL_PATH = f"/{DOMAIN}"
 PANEL_STATIC_URL_PATH = f"{STATIC_URL_PATH}/panel"
 # Cache-Buster: bei jeder Änderung unter panel/ von Hand erhöhen.
-PANEL_VERSION = "570"
+PANEL_VERSION = "571"
 PANEL_PAGE_URL = f"{PANEL_STATIC_URL_PATH}/{PANEL_HTML_FILE}?v={PANEL_VERSION}"
 # Dashboard-Karten (seit 2.216.0): ES-Modul im Ordner des Panels; ?v= ist der Cache-Buster
 CARD_URL = f"{PANEL_STATIC_URL_PATH}/card.js?v={PANEL_VERSION}"
@@ -116,6 +116,8 @@ SILENT_OFF = 0
 # 10 Minuten bis 12 Monate (ein Monat = 30 Tage)
 SILENT_RANGE = (10, 525600)
 DATA_SILENCE = f"{DOMAIN}_silence"
+# Aufzeichnung der Netzwerk-Spitzen je Stunde (seit 2.253.0, net_peak.py)
+DATA_NET_PEAKS = f"{DOMAIN}_net_peaks"
 CONF_LIVENESS_CONN_INTEGRATIONS = "liveness_connectivity_integrations"
 MONITOR_OFF = "off"
 # "Ohne Online-Status" (seit 2.156.0): das Gerät bleibt überwacht (Batterie, Laden, Empfang), aber ohne Ausfälle, Ausfall-Statistik und Ausfall-Meldungen;

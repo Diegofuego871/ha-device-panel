@@ -4027,7 +4027,7 @@ class DevicePanel extends HTMLElement {
       area: (d) => (d.area ? escape(d.area) : dash),
       outages: (d) => (d.avail24 ? `<span class="${d.avail24.outages ? "nbad" : ""}">${d.avail24.outages || 0}</span>` : dash),
       via: (d) => (d.via || d.thread_neighbor?.name ? escape(d.via || d.thread_neighbor.name) : dash),
-      seen: (d) => (d.last_seen ? `<span class="${d.silent ? "nbad" : ""}" title="${escape(this._fmtTime(Date.parse(d.last_seen) / 1000, true, true))}">${escape(this._seenText(d))}</span>` : dash),
+      seen: (d) => (d.last_seen ? `<span class="${d.silent ? "nbad" : ""}" title="${escape(this._fmtTime(Date.parse(d.last_seen) / 1000, true, true) + (d.last_seen_entity?.name ? ` · ${d.last_seen_entity.name}` : ""))}">${escape(this._seenText(d))}</span>` : dash),
     };
     // Kopf: Klick sortiert (aufsteigend, absteigend, Standard).
     const th = (key) => {
@@ -5241,7 +5241,7 @@ class DevicePanel extends HTMLElement {
     tiles.push(
       this._tile(
         this._t("lastSeen"),
-        d.last_seen ? `${escape(this._seenText(d))}<small>${escape(this._fmtTime(Date.parse(d.last_seen) / 1000, true, true))}</small>${d.silent ? `<small class="seen-silent">${escape(this._t("seenSilent"))}</small>` : ""}` : `<span class="t3">${escape(this._t("seenNone"))}</span>`,
+        d.last_seen ? `${escape(this._seenText(d))}<small>${escape(this._fmtTime(Date.parse(d.last_seen) / 1000, true, true))}</small>${d.last_seen_entity?.name ? `<small class="seen-by" title="${escape(d.last_seen_entity.entity_id || "")}">${mdi("pulse", 12)}${escape(d.last_seen_entity.name)}</small>` : ""}${d.silent ? `<small class="seen-silent">${escape(this._t("seenSilent"))}</small>` : ""}` : `<span class="t3">${escape(this._t("seenNone"))}</span>`,
         "seen-tile"
       )
     );

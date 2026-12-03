@@ -800,6 +800,9 @@ button.ai-head:focus-visible { outline: 2px solid #7c4dff; outline-offset: -2px;
 .sl-unit.sub-tabs { display: inline-flex; width: auto; min-width: 0; margin: 0; flex: none; }
 .sl-unit .sub-tab { flex: none; padding: 6px 10px; font-size: 13px; }
 .tile-v small.seen-silent { color: var(--dp-error); }
+/* Welche Entität zuletzt gemeldet hat (seit 2.253.0): eine Zeile mit kleinem Puls, lange Namen kürzen */
+.tile-v small.seen-by { display: flex; align-items: center; gap: 4px; margin-top: 2px; color: var(--dp-text2); }
+.tile-v small.seen-by svg { flex: none; }
 /* Auswahl plus Uhrzeit nebeneinander (Batterie täglich um …). */
 .opt-pair { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
 .opt-pair .opt-select { flex: 0 1 190px; }
@@ -2409,6 +2412,9 @@ dialog.app-dlg::backdrop { background: rgba(0,0,0,0.5); }
 .nw-sum { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 0; }
 .nw-sum > div { padding: 8px 10px; border-radius: 12px; background: var(--dp-bg); font-size: 12px; color: var(--dp-text2); min-width: 0; }
 .nw-sum > div span { color: var(--nw); }
+.nw-sum > div small { display: block; margin-top: 2px; font-size: 11.5px; color: var(--dp-text2); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.nw-sum > div small i { display: block; font-style: normal; color: var(--dp-text3); }
+.nw-note { margin-top: 8px; font-size: 11.5px; }
 .nw-sum > div b { display: block; font-size: 15px; font-weight: 500; color: var(--dp-text); font-variant-numeric: tabular-nums; margin-top: 1px; }
 .st-ctl { display: inline-flex; align-items: center; gap: 14px; flex: none; }
 /* Platz des Schalters in der Zeile Mindestdauer, damit das Feld über denen der Grenzen steht (seit 2.74.0) */

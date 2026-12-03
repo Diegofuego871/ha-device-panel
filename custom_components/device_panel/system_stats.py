@@ -41,8 +41,8 @@ from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
-from .battery_history import _history, _statistics, _value, held, thin
-from .const import CONF_STATUS_CPU_ENTITY, CONF_STATUS_DISK_ENTITY, CONF_STATUS_NET_IFACE, CONF_STATUS_RAM_ENTITY, DOMAIN
+from .battery_history import _history, _value, held, thin
+from .const import CONF_STATUS_CPU_ENTITY, CONF_STATUS_DISK_ENTITY, CONF_STATUS_NET_IFACE, CONF_STATUS_RAM_ENTITY, DATA_NET_PEAKS, DOMAIN
 from .options_api import effective
 
 _LOGGER = logging.getLogger(__name__)
@@ -86,6 +86,11 @@ _NET_SKIP = ("docker", "veth", "br_", "hassio", "virbr")
 NET_MAX_GAP_S = 3 * 3600
 # Aktueller Wert: Mittel der letzten Minute (System Monitor liest alle 15 Sekunden, das sind vier Abstände; ein einzelner schwankt zu stark)
 NET_CURRENT_S = 60
+# Die Spitze ist die höchste Rate im Mittel über eine Uhrminute (Wahl des Nutzers, 2.253.0); eine Minute zählt ab so vielen gemessenen Sekunden
+NET_PEAK_WINDOW_S = 60
+NET_PEAK_MIN_S = 45
+# Liegt der Beginn der Messung der Spitze so viel nach dem Beginn des Zeitraums, nennt die Karte ihn ("seit ...")
+NET_PEAK_SINCE_S = 2 * 3600
 # Sensoren der Festplatte von System Monitor: Prozent, belegt, frei (der Anhang am unique_id nennt die Platte: "" für "/")
 _DISK_KEYS = ("disk_use_percent", "disk_use", "disk_free")
 
@@ -322,31 +327,79 @@ def thin_peaks(points: list[tuple[float, float]], start: float, end: float, limi
     return out
 
 
+def _stat_rows(hass: HomeAssistant, entity_id: str, start: datetime, end: datetime, period: str) -> list[tuple[float, float, float, float]] | None:
+    """
+    Langzeitstatistik je Stunde bzw. Tag: (Beginn, Ende, Mittel, Maximum); None ohne Statistik. Im Executor. Das Maximum ist der höchste
+    Wert, den der Sensor in dem Abschnitt hatte: Home Assistant behält ihn dauerhaft, anders als die einzelnen Werte (seit 2.253.0 gelesen;
+    vorher galt das höchste Stunden- bzw. Tagesmittel als Spitze, und die war damit zu tief).
+    """
+    from homeassistant.components.recorder.statistics import statistics_during_period  # noqa: PLC0415
+
+    rows = statistics_during_period(hass, start, end, {entity_id}, period, None, {"mean", "max"}).get(entity_id)
+    if not rows:
+        return None
+    out = []
+    for row in rows:
+        if row.get("mean") is None:
+            continue
+        mean = float(row["mean"])
+        out.append((float(row["start"]), float(row["end"]), mean, float(row["max"]) if row.get("max") is not None else mean))
+    return out
+
+
+def step_mean(points: list[tuple[float, float]]) -> float | None:
+    """
+    Mittel über die Zeit: jeder Wert gilt bis zum nächsten Punkt (der Recorder schreibt nur Änderungen). Das einfache Mittel der Punkte
+    wäre verfälscht: ein Wert, der eine Stunde stand, zählte gleich viel wie einer, der 15 Sekunden stand.
+    """
+    total = seconds = 0.0
+    for (t0, v), (t1, _v) in zip(points, points[1:], strict=False):
+        total += v * (t1 - t0)
+        seconds += t1 - t0
+    if seconds > 0:
+        return total / seconds
+    return points[-1][1] if points else None
+
+
 async def _points(
     hass: HomeAssistant, entity_id: str, days: int, now: float, parse: Callable[[str], float | None] = _value, scale: float = 1.0
-) -> tuple[list[tuple[float, float]], str, str]:
+) -> tuple[list[tuple[float, float]], str, str, dict[str, Any]]:
     """
-    Punkte der letzten days Tage: (Punkte, Quelle "statistics"|"history"|"none", Periode "hour"|"day"). parse liest einen Zustand
-    (der Verlauf), scale rechnet die Werte der Statistik um (Gigabyte belegt in Prozent der Platte).
+    Punkte der letzten days Tage: (Punkte, Quelle "statistics"|"history"|"none", Periode "hour"|"day", Kennzahlen). parse liest einen Zustand
+    (der Verlauf), scale rechnet die Werte der Statistik um (Gigabyte belegt in Prozent der Platte). Kennzahlen: "avg" (Mittel über die Zeit),
+    "max" (höchster Wert, den der Sensor im Zeitraum hatte) und "peaks" (je Abschnitt der Statistik das Maximum, für Kurven, die Spitzen
+    zeigen; None beim Verlauf, dort sind die Punkte selbst alle Werte).
     """
     start = now - days * 86400
     state = hass.states.get(entity_id)
+    summary: dict[str, Any] = {"avg": None, "max": None, "peaks": None}
     if "recorder" not in hass.config.components:
         points, _steady = held([], state, parse, start, now)
-        return points, "none", "hour"
+        if points:
+            summary["avg"], summary["max"] = step_mean(points), max(v for _t, v in points)
+        return points, "none", "hour", summary
     from homeassistant.components.recorder import get_instance  # noqa: PLC0415
 
     instance = get_instance(hass)
     start_dt, end_dt = dt_util.utc_from_timestamp(start), dt_util.utc_from_timestamp(now)
     points: list[tuple[float, float]] | None = None
+    rows: list[tuple[float, float, float, float]] = []
+    tail: list[tuple[float, float]] = []
     source, period = "history", "hour"
     try:
         if days >= STATS_FROM_DAYS:
             period = "day" if days >= DAILY_FROM_DAYS else "hour"
-            points = await instance.async_add_executor_job(_statistics, hass, entity_id, start_dt, end_dt, period)
-            if points is not None:
-                points = [(t, v * scale) for t, v in points]
+            found = await instance.async_add_executor_job(_stat_rows, hass, entity_id, start_dt, end_dt, period)
+            # Nur ganze Abschnitte im Zeitraum: das Maximum eines angeschnittenen könnte von vor dem Beginn stammen
+            rows = [r for r in found or [] if r[0] >= start - 1 and r[0] < now]
+            if rows:
+                half = 43200 if period == "day" else 1800
+                points = [(t0 + half, mean * scale) for t0, _t1, mean, _top in rows]
                 source = "statistics"
+                # Die Statistik endet mit dem letzten vollen Abschnitt: den Rest bis jetzt liefert der Verlauf (für Mittel und Spitze)
+                last = min(rows[-1][1], now)
+                tail = await instance.async_add_executor_job(_history, hass, entity_id, dt_util.utc_from_timestamp(last), end_dt, parse)
+                tail = sorted(p for p in tail if last <= p[0] <= now)
             else:
                 period = "hour"
         if points is None:
@@ -354,12 +407,23 @@ async def _points(
     except Exception as err:  # noqa: BLE001
         # Recorder nicht bereit oder Abfrage fehlgeschlagen: wie ohne Daten, aber im Log sichtbar
         _LOGGER.warning("Systemwert %s nicht lesbar: %s", entity_id, err)
-        points = []
+        points, rows, tail = [], [], []
     points = sorted(p for p in points if start <= p[0] <= now)
     recorded = bool(points)
     # Bis jetzt: der aktuelle Stand gilt seit seiner letzten Änderung
     points, _steady = held(points, state, parse, start, now)
-    return points, source if recorded else "none", period
+    if rows:
+        tail, _steady = held(tail, state, parse, rows[-1][1], now)
+        tail_seconds = max(0.0, tail[-1][0] - tail[0][0]) if len(tail) > 1 else 0.0
+        seconds = sum(t1 - t0 for t0, t1, _m, _x in rows) + tail_seconds
+        total = sum(mean * scale * (t1 - t0) for t0, t1, mean, _x in rows) + (step_mean(tail) or 0.0) * tail_seconds
+        summary["avg"] = total / seconds if seconds > 0 else None
+        summary["max"] = max([top * scale for _t0, _t1, _m, top in rows] + [v for _t, v in tail])
+        half = 43200 if period == "day" else 1800
+        summary["peaks"] = [(t0 + half, top * scale) for t0, _t1, _m, top in rows] + [p for p in tail if p[0] > rows[-1][0] + half]
+    elif points:
+        summary["avg"], summary["max"] = step_mean(points), max(v for _t, v in points)
+    return points, source if recorded else "none", period, summary
 
 
 def current_percent(hass: HomeAssistant, kind: str) -> float | None:
@@ -380,23 +444,23 @@ def current_percent(hass: HomeAssistant, kind: str) -> float | None:
 
 
 async def _longer_history(
-    hass: HomeAssistant, percent_entity: str, days: int, now: float, points: list[tuple[float, float]], source: str
-) -> tuple[list[tuple[float, float]], str]:
+    hass: HomeAssistant, percent_entity: str, days: int, now: float, points: list[tuple[float, float]], source: str, summary: dict[str, Any]
+) -> tuple[list[tuple[float, float]], str, dict[str, Any]]:
     """Verlauf aus "belegt" in Prozent, wenn er weiter zurückreicht als der des Prozent-Sensors (mindestens eine Stunde früher)."""
     group = disk_group(hass, percent_entity) or {}
     use_entry = group.get("disk_use")
     if use_entry is None or use_entry.disabled_by:
-        return points, source
+        return points, source, summary
     used = _size(hass.states.get(use_entry.entity_id))
     total = _total_of(hass, use_entry.entity_id, used) if used is not None else None
     if used is None or not total:
-        return points, source
-    other, other_source, _period = await _points(hass, use_entry.entity_id, days, now, _percent_of(100 / total), 100 / total)
+        return points, source, summary
+    other, other_source, _period, other_summary = await _points(hass, use_entry.entity_id, days, now, _percent_of(100 / total), 100 / total)
     if other_source == "none" or not other:
-        return points, source
+        return points, source, summary
     if source != "none" and points and points[0][0] <= other[0][0] + 3600:
-        return points, source
-    return other, other_source
+        return points, source, summary
+    return other, other_source, other_summary
 
 
 def net_interfaces(hass: HomeAssistant) -> dict[str, dict[str, er.RegistryEntry]]:
@@ -495,6 +559,26 @@ def counter_intervals(points: list[tuple[float, float]], bits_per_unit: float) -
     return out
 
 
+def minute_rates(intervals: list[tuple[float, float, float]]) -> dict[int, float]:
+    """
+    Rate je Uhrminute in Mbit/s: {Beginn der Minute: Rate}. Das feste Fenster von NET_PEAK_WINDOW_S macht die Spitze in jedem Zeitraum
+    vergleichbar (seit 2.253.0; vorher war sie der höchste Punkt der Kurve, und der mittelt je nach Zeitraum über 5 Minuten bis einen Tag).
+    Die Bits eines Abstands verteilen sich gleichmässig auf die Minuten, die er berührt; eine Minute zählt nur, wenn sie fast ganz gemessen ist
+    (sonst gäbe ein einzelner kurzer Abstand eine Scheinspitze).
+    """
+    bits: dict[int, float] = {}
+    seconds: dict[int, float] = {}
+    for t0, t1, amount in intervals:
+        rate = amount / (t1 - t0)
+        minute = int(t0 // NET_PEAK_WINDOW_S)
+        while minute * NET_PEAK_WINDOW_S < t1:
+            part = min(t1, (minute + 1) * NET_PEAK_WINDOW_S) - max(t0, minute * NET_PEAK_WINDOW_S)
+            bits[minute] = bits.get(minute, 0.0) + rate * part
+            seconds[minute] = seconds.get(minute, 0.0) + part
+            minute += 1
+    return {m * NET_PEAK_WINDOW_S: bits[m] / seconds[m] / 1e6 for m in bits if seconds[m] >= NET_PEAK_MIN_S}
+
+
 def rate_points(intervals: list[tuple[float, float, float]], start: float, end: float, limit: int = MAX_POINTS) -> list[tuple[float, float]]:
     """
     Höchstens limit Punkte in Mbit/s: je gleich langem Abschnitt die Bits geteilt durch die Sekunden, die dort gemessen wurden (Lücken
@@ -557,6 +641,25 @@ async def _net_current(hass: HomeAssistant, entity_id: str, now: float) -> float
     return sum(b for _t0, _t1, b in recent) / seconds / 1e6 if seconds > 0 else None
 
 
+async def _net_peak(
+    hass: HomeAssistant, entity_id: str, intervals: list[tuple[float, float, float]], source: str, start: float, now: float
+) -> tuple[float | None, float | None]:
+    """
+    Spitze eines Zählers im Zeitraum (höchste Rate über eine Uhrminute, Mbit/s) und seit wann sie gemessen ist. Aus dem Verlauf genau für
+    den Zeitraum; kommt die Kurve aus der Langzeitstatistik (die kennt für Zähler nur den Zuwachs je Stunde), aus der eigenen Aufzeichnung
+    (net_peak.py). Die Aufzeichnung wird bei jedem Abruf nachgeführt, damit sie auch die laufende Stunde kennt.
+    """
+    store = hass.data.get(DATA_NET_PEAKS)
+    if store is not None:
+        await store.async_update(entity_id, now)
+    if source == "history":
+        rates = {t: v for t, v in minute_rates(intervals).items() if t >= start}
+        return (max(rates.values()), intervals[0][0]) if rates else (None, None)
+    if source == "statistics" and store is not None:
+        return store.peak(entity_id, start)
+    return None, None
+
+
 async def async_net(hass: HomeAssistant, own: str, days: int, now: float) -> dict[str, Any]:
     """
     Die Karte "Netzwerk": Schnittstelle (eigene oder automatisch), je Richtung ("in", "out") aktueller Wert, Mittel, Spitze, Summe (Byte) und
@@ -581,6 +684,8 @@ async def async_net(hass: HomeAssistant, own: str, days: int, now: float) -> dic
         "current": dict(empty),
         "avg": dict(empty),
         "max": dict(empty),
+        # Seit wann die Spitze gemessen ist, wenn nicht über den ganzen Zeitraum (sonst None)
+        "max_since": dict(empty),
         "total": dict(empty),
         "source": "none",
         "disabled": [],
@@ -605,6 +710,7 @@ async def async_net(hass: HomeAssistant, own: str, days: int, now: float) -> dic
             out["disabled"] = _disabled_payload(net_disabled(found, iface))
         return out
     sources = []
+    tops: list[float] = []
     for direction, entry in live.items():
         (intervals, source), current = await asyncio.gather(_net_intervals(hass, entry.entity_id, days, now), _net_current(hass, entry.entity_id, now))
         sources.append(source)
@@ -612,13 +718,17 @@ async def async_net(hass: HomeAssistant, own: str, days: int, now: float) -> dic
         out["points"][direction] = [[round(t, 1), round(v, 3)] for t, v in pts]
         seconds = sum(t1 - t0 for t0, t1, _b in intervals)
         bits = sum(b for _t0, _t1, b in intervals)
+        peak, since = await _net_peak(hass, entry.entity_id, intervals, source, out["start"], now)
         if pts:
             out["avg"][direction] = round(bits / seconds / 1e6, 3) if seconds > 0 else None
-            out["max"][direction] = round(max(v for _t, v in pts), 3)
+            out["max"][direction] = None if peak is None else round(peak, 3)
+            out["max_since"][direction] = round(since) if peak is not None and since is not None and since > out["start"] + NET_PEAK_SINCE_S else None
             out["total"][direction] = round(bits / 8)
+            tops.append(max(v for _t, v in pts))
         out["current"][direction] = None if current is None else round(current, 3)
     out["source"] = "statistics" if "statistics" in sources else "history" if "history" in sources else "none"
-    top = max([v for d in ("in", "out") for v in (out["max"][d], out["current"][d]) if v is not None] or [0.0])
+    # Die Achse folgt der Kurve (Mittel je Abschnitt), nicht der Spitze: die liegt oft weit darüber und drückte die Kurve flach
+    top = max([*tops, *(v for v in out["current"].values() if v is not None)] or [0.0])
     out["axis_max"] = _axis_max(top)
     return out
 
@@ -688,20 +798,24 @@ async def async_metric(hass: HomeAssistant, kind: str, own: str, days: int, now:
     if kind == "disk" and out["size"] is None and scope in ("host", "supervisor"):
         # Prozent oder belegt gefunden, aber "frei" bzw. "gesamt" (für Prozent und Grösse) ausgeschaltet?
         out["disabled"] = _disabled_payload(disabled_sources(hass, kind, entity_id))
-    points, source, _period = await _points(hass, entity_id, days, now, parse, scale)
+    points, source, _period, summary = await _points(hass, entity_id, days, now, parse, scale)
     if kind == "disk" and out["mode"] == "percent" and scope in ("host", "own"):
         # Ein eben eingeschalteter Prozent-Sensor hat erst ab jetzt Werte; "belegt" läuft schon länger. Ist die Gesamtgrösse bekannt, den
         # längeren Verlauf von "belegt" in Prozent umrechnen, damit er nicht verloren scheint (seit 2.70.0)
-        points, source = await _longer_history(hass, entity_id, days, now, points, source)
+        points, source, summary = await _longer_history(hass, entity_id, days, now, points, source, summary)
     out["source"] = source
     out["current"] = parse(state.state)
     if points:
-        values = [v for _t, v in points]
-        out["avg"] = round(sum(values) / len(values), 1)
-        out["max"] = round(max(values), 1)
-        # CPU und Arbeitsspeicher: je Abschnitt der höchste Wert, sonst verschwindet ein kurzer Ausschlag im Mittel (2.74.0)
-        shrink = thin_peaks if kind in ("cpu", "ram") else thin
-        out["points"] = [[round(t, 1), round(v, 1)] for t, v in shrink(points, out["start"], now, MAX_POINTS)]
+        # Mittel über die Zeit und der höchste Wert, den der Sensor im Zeitraum hatte (seit 2.253.0 in jedem Zeitraum richtig: ab 30 Tagen
+        # aus dem Maximum der Langzeitstatistik statt aus dem höchsten Stundenmittel)
+        out["avg"] = None if summary["avg"] is None else round(summary["avg"], 1)
+        out["max"] = None if summary["max"] is None else round(summary["max"], 1)
+        # CPU und Arbeitsspeicher: je Abschnitt der höchste Wert, sonst verschwindet ein kurzer Ausschlag im Mittel (2.74.0); ab 30 Tagen
+        # aus den Maxima der Statistik, damit die Kurve in jedem Zeitraum dasselbe zeigt und ihre Höhe zur Angabe "Spitze" passt
+        peaky = kind in ("cpu", "ram")
+        draw = summary["peaks"] if peaky and summary["peaks"] else points
+        shrink = thin_peaks if peaky else thin
+        out["points"] = [[round(t, 1), round(v, 1)] for t, v in shrink(draw, out["start"], now, MAX_POINTS)]
     if out["mode"] == "absolute":
         out["axis_max"] = _axis_max(max(out["max"] or 0.0, out["current"] or 0.0))
     if out["current"] is not None:

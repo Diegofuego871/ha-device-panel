@@ -7,6 +7,23 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.253.0] - 2026-12-03
+
+Status-App: Durchschnitt und Spitze stimmen jetzt in jedem Zeitraum; "Zuletzt gemeldet" nennt die Entität.
+
+### Hinzugefügt
+
+- **Netzwerk: eigene Aufzeichnung der Spitzen:** Home Assistant behält für Zähler langfristig nur den Zuwachs je Stunde; eine echte Spitze liess sich für längere Zeiträume darum nicht angeben. Das Panel merkt sie sich jetzt selbst: je Stunde die höchste Rate im Mittel über eine Minute, für 12 Monate (eigene kleine Datei, Laufzeitdaten, nicht in der Sicherung). Beim ersten Start füllt es die Aufzeichnung aus dem Verlauf des Recorders (etwa die letzten 10 Tage); danach führt es sie stündlich nach und immer, wenn die Karte offen ist.
+- **"Zuletzt gemeldet" nennt die Entität:** Die Kachel im Geräte-Fenster zeigt, welches Lebenszeichen zuletzt gemeldet hat (zum Beispiel "Batterie"), mit der Entitäts-ID als Tooltip; der Tooltip der Tabellenspalte nennt sie ebenfalls.
+- **Tests:** die neuen Python-Tests `test_system_peaks.py` (Minutenfenster, Mittel über die Zeit, Spitze aus dem Maximum der Statistik, eigene Aufzeichnung mit Nachfüllen, Neustart und Nachführen) und erweiterte Suiten `statusnet-e2e` und `silent-e2e`.
+
+### Geändert
+
+- **Netzwerk: Die Spitze ist die höchste Rate über 1 Minute, in jedem Zeitraum:** Bisher war "Spitze" der höchste Punkt der gezeichneten Kurve, und jeder Punkt der Kurve ist ein Mittel über einen Abschnitt, dessen Länge vom Zeitraum abhängt (rund 5 Minuten bei 24 Stunden, 34 Minuten bei 7 Tagen, darüber eine Stunde oder ein Tag). Dasselbe Ereignis zeigte darum verschiedene Spitzen. Jetzt wird überall gleich gemessen. Reicht ein Zeitraum weiter zurück als die Aufzeichnung, steht bei der Spitze das Datum, seit dem gemessen wird ("seit 24.11.").
+- **Netzwerk: Durchschnitt und Spitze stehen in den zwei Kacheln** "Eingang" und "Ausgang" unter der Kurve, je mit eigener Einheit; die Zeile im Fuss war auf dem Handy abgeschnitten. Ein kurzer Hinweis erklärt die Spitze und dass die Kurve das Mittel je Abschnitt zeigt. Die Achse folgt der Kurve.
+- **CPU, Arbeitsspeicher, Festplatte: Spitze ab 30 Tagen:** Sie kommt jetzt aus dem Maximum, das Home Assistant je Stunde (bzw. Tag) in der Langzeitstatistik behält, dazu der Verlauf seit der letzten vollen Stunde. Bisher war es das höchste Stunden- oder Tagesmittel und damit zu tief. Bei CPU und Arbeitsspeicher zeigt auch die Kurve in diesen Zeiträumen je Abschnitt den höchsten Wert, wie schon bei 24 Stunden und 7 Tagen.
+- **CPU, Arbeitsspeicher, Festplatte: Durchschnitt nach Dauer gewichtet:** Bei 24 Stunden und 7 Tagen zählt jeder Wert so lange, wie er galt; bisher zählte jede aufgezeichnete Änderung gleich viel, ob sie 15 Sekunden oder eine Stunde dauerte.
+
 ## [2.252.0] - 2026-12-02
 
 Neue Regel "Ausfall bei Stille" auf allen vier Ebenen, dazu "Zuletzt gemeldet" im Geräte-Fenster und als Spalte der Tabelle; längere globale Zeiten; die Status-App frischt alle 3 Sekunden auf.
@@ -6763,6 +6780,7 @@ Erste Vorabversion.
   GitHub Actions für die Prüfungen von HACS und hassfest sowie die Tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.253.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.253.0
 [2.252.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.252.0
 [2.251.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.251.0
 [2.250.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.250.0

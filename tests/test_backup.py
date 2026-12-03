@@ -383,7 +383,7 @@ def test_every_store_is_classified() -> None:
 
     backed_up = {"devices", "magic", "routines", "panel", "healthcheck", "recipient_groups"}  # healthcheck: die Dienste (mit URL); Zustand dort ist Laufzeit
     runtime = {
-        "ai", "availability", "backup_alert", "battery", "charge", "debug", "healthcheck_log", "new", "notify", "protocol_index", "push_log", "quiet", "signal", "silence",
+        "ai", "availability", "backup_alert", "battery", "charge", "debug", "healthcheck_log", "net_peaks", "new", "notify", "protocol_index", "push_log", "quiet", "signal", "silence",
         "summary", "timers", "updates",
     }
     found: set[str] = set()

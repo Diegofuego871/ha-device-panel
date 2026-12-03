@@ -58,6 +58,7 @@ for (const lang of ["de", "en"]) {
     await openDev("e", false);
     const tile = await ev(`const t=r.querySelector("dialog.device .seen-tile"); return t ? t.querySelector(".tile-k").textContent + "|" + t.querySelector(".tile-v").textContent : ""`);
     check(`[${tag}] Kachel "${T.tile}" mit "${T.ago}" und genauer Zeit`, tile.startsWith(`${T.tile}|`) && tile.includes(T.ago) && tile.includes("5") && await ev(`return !!r.querySelector("dialog.device .seen-tile small")`), tile);
+    check(`[${tag}] Kachel nennt die Entität, die zuletzt gemeldet hat`, (await ev(`return r.querySelector("dialog.device .seen-tile .seen-by")?.textContent.trim() || ""`)) === (lang === "de" ? "Batterie" : "Battery") && await ev(`return r.querySelector("dialog.device .seen-tile .seen-by").title === "sensor.e_batterie"`));
     await closeDev();
 
     // --- Gerät: Standard global (aus), An beginnt bei einem Tag, Einheit als Reiterleiste mit Kapsel
