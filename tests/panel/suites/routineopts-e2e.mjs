@@ -129,11 +129,12 @@ for (const lang of ["de", "en"]) {
     await wait(`return r.querySelector("dialog.rtall-dlg [data-rta='routine-edit']")`);
     check(`[${tag}] Liste nennt Einstellung und Rückstellung`, await ev(`const t = r.querySelector("dialog.rtall-dlg .mg-card .mg-t small").textContent; return t.includes("50 %") && t.includes(${JSON.stringify(T.sentRestore)})`), await text("dialog.rtall-dlg .mg-card .mg-t small"));
 
-    // Bearbeiten: Werte bleiben, "Zurück" von "Wann" führt zur Seite Optionen
+    // Bearbeiten beginnt bei "Was" (seit 2.254.0): Werte bleiben, "Weiter" führt zur Seite Optionen
     await tap('dialog.rtall-dlg [data-rta="routine-edit"]');
     await wait(`return r.querySelector("${win}")?.open`);
-    await tap(`${win} [data-rt="nav-back"]`);
-    check(`[${tag}] Bearbeiten, Zurück von "Wann": Seite "${T.name}" mit den gespeicherten Werten`, await wait(`const d = r.querySelector("${win}"); return d.querySelector('[data-rt="opt"][data-k="brightness_pct"]')?.value === "50" && d.querySelector('[data-rt-val="color_temp_kelvin"]').textContent === "2700 K"`));
+    check(`[${tag}] Bearbeiten beginnt bei Schritt 1 (kein "Zurück")`, await ev(`return !r.querySelector('${win} [data-rt="nav-back"]')`) && (await stepText()).startsWith(T.step(1, 7).split(" ").slice(0, 2).join(" ")), await stepText());
+    await tap(`${win} [data-rt="nav-next"]`);
+    check(`[${tag}] Bearbeiten, Weiter von "Was": Seite "${T.name}" mit den gespeicherten Werten`, await wait(`const d = r.querySelector("${win}"); return d.querySelector('[data-rt="opt"][data-k="brightness_pct"]')?.value === "50" && d.querySelector('[data-rt-val="color_temp_kelvin"]').textContent === "2700 K"`));
     await tap(`${win} [data-rt="close"]`);
     await wait(`return !r.querySelector("${win}")?.open`);
 

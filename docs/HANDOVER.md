@@ -11,6 +11,11 @@ Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 
 - `charge.py` `known_rechargeable`: Lademeldung gilt (global + Gerät/Integration), oder am Gerät ausdrücklich "Ein", oder Live-Aktivität für das Gerät an; `rechargeable()` und `charging_of()` nutzen sie (vorher nur `enabled()` mit globalem Schalter). Test `test_rechargeable_by_device_charge_or_live`.
 
+## Stand (2.254.0, Routine bearbeiten beginnt bei Schritt 1)
+
+- Nutzerwunsch (Fotos): Beim Bearbeiten einer Routine öffnete der Assistent bei Schritt 2 "Wann"; er soll bei Schritt 1 beginnen. `routines.js` `startWizard`: `step` beim Bearbeiten = `this.steps()[0]` (bei einer Szene ohne "Was" die erste vorhandene Seite). "Speichern" (`nav-quick`) gab es auf Schritt 1 schon.
+- Tests: `routine-e2e`, `routineopts-e2e`, `routinetrigger-e2e` angepasst (ein "Weiter" mehr, Prüfung Schritt 1).
+
 ## Stand (Tests schneller, ohne neue Version: Prüfkette parallel, GitHub in vier Teilen)
 
 - Nutzerwunsch: Wartezeit vor dem Commit senken, lokal und auf GitHub. Gemessen (4 Kerne): Python 84 s → 26 s mit `-n auto`; die Panel-Suiten sind lokal durch die Kerne begrenzt (3 → 10 Arbeiter bringt rund 10 %), der Gewinn liegt auf GitHub.

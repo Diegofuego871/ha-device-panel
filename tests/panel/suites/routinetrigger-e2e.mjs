@@ -181,6 +181,8 @@ for (const lang of ["de", "en"]) {
     await wait(`return !!r.querySelector("dialog.rtall-dlg [data-rta='routine-edit']")`);
     await tap('dialog.rtall-dlg [data-rta="routine-edit"]');
     await wait(`return r.querySelector("${win}")?.open`);
+    // Bearbeiten beginnt bei "Was" (seit 2.254.0): weiter zu "Wann"
+    await tap(next);
     check(`[${tag}] Bearbeiten: Umschalter auf Auslöser, beide Bedingungen, Zeitfenster an`, await wait(`return r.querySelector('${win} [data-rt="whenmode"][data-v="trigger"]')?.classList.contains("on") && r.querySelectorAll('${win} .mg-lcard').length === 2 && r.querySelector('${win} [data-rt="win-on"]').checked`));
     check(`[${tag}] Bearbeiten: Pause 20 Min. steht im Feld (keine Kapsel), die Dauer 2 Min. als Kapsel`, await wait(`const o = r.querySelector('${win} [data-rt="pause-own"]'); return o.value === "20" && r.querySelector('${win} [data-rt="pause-unit"]').value === "60" && !r.querySelector('${win} [data-rt="pause"].on') && r.querySelector('${win} [data-rt="hold"][data-s="120"]').classList.contains("on")`));
     await tap(next);

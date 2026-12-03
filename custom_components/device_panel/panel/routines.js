@@ -1275,7 +1275,7 @@ export class RoutineUi {
     this.ui.flash = "";
     this.ui.error = "";
     this.wiz = {
-      step: routine ? 2 : 1,
+      step: 1,
       cur: 0,
       editing: Boolean(routine),
       draft: routine ? this.draftFrom(routine) : this.newDraft(),
@@ -1288,6 +1288,9 @@ export class RoutineUi {
     };
     // Eine einzige schaltbare Entität ist schon gewählt: gleich zu "Wann"
     if (!routine && this.wiz.draft.entity_id) this.wiz.step = 1;
+    // Bearbeiten beginnt beim ersten Schritt (seit 2.254.0, Wunsch des Nutzers; vorher bei "Wann", und "Was" war nur über "Zurück" zu erreichen).
+    // Bei einer Szene entfällt "Was": dann die erste Seite, die es gibt
+    if (routine) this.wiz.step = this.steps()[0] ?? 1;
     this.wiz.snap = JSON.stringify(this.wiz.draft);
     this.paint();
     this.scrollTop();

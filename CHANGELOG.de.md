@@ -7,6 +7,14 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.254.0] - 2026-12-03
+
+Routinen: Bearbeiten beginnt beim ersten Schritt.
+
+### Geändert
+
+- **Eine Routine bearbeiten beginnt bei Schritt 1 ("Was"):** Bisher öffnete der Assistent bei "Wann", und der erste Schritt war nur über "Zurück" zu erreichen. Jetzt öffnet er beim ersten Schritt, mit allen Werten ausgefüllt; "Speichern" steht dort sofort neben "Weiter". Bei einer Szene, die den Schritt "Was" nicht hat, öffnet er beim ersten vorhandenen Schritt. Das Anlegen einer neuen Routine bleibt gleich.
+
 ## [2.253.0] - 2026-12-03
 
 Status-App: Durchschnitt und Spitze stimmen jetzt in jedem Zeitraum; "Zuletzt gemeldet" nennt die Entität.
@@ -6780,6 +6788,7 @@ Erste Vorabversion.
   GitHub Actions für die Prüfungen von HACS und hassfest sowie die Tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.254.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.254.0
 [2.253.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.253.0
 [2.252.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.252.0
 [2.251.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.251.0

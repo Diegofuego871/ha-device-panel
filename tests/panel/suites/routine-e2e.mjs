@@ -185,7 +185,10 @@ for (const lang of ["de", "en"]) {
     check(`[${tag}] Ausführen: routine_run, zuletzt geschaltet`, await wait(`return /(zuletzt geschaltet|last switched)/.test(r.querySelector(".rt-root .rt-clock").textContent)`) && (await calls("device_panel/routine_run")).at(-1)?.routine_id === id);
     // Bearbeiten, ändern, schliessen: Rückfrage
     await tap('.rt-root [data-rt="edit"]');
-    check(`[${tag}] Bearbeiten: Assistent bei Schritt 2 mit den Werten`, await wait(`return r.querySelector("dialog.routine-dlg")?.open && r.querySelector("dialog.routine-dlg .mg-big")?.textContent === ${JSON.stringify(T.q2)} && r.querySelectorAll('dialog.routine-dlg [data-rt="wd"].on').length === 3`));
+    // Bearbeiten beginnt beim ersten Schritt "Was" (seit 2.254.0, vorher bei "Wann"); "Speichern" steht schon dort neben "Weiter"
+    check(`[${tag}] Bearbeiten: Assistent bei Schritt 1 "${T.q1}", mit "Speichern"`, await wait(`return r.querySelector("dialog.routine-dlg")?.open && r.querySelector("dialog.routine-dlg .mg-big")?.textContent === ${JSON.stringify(T.q1)}`) && (await text(`${win} .mg-stephead span`)) === T.step1 && await ev(`return !!r.querySelector('dialog.routine-dlg [data-rt="nav-quick"]')`));
+    await tap(nextBtn);
+    check(`[${tag}] Weiter: Schritt 2 mit den Werten`, await wait(`return r.querySelector("dialog.routine-dlg .mg-big")?.textContent === ${JSON.stringify(T.q2)} && r.querySelectorAll('dialog.routine-dlg [data-rt="wd"].on').length === 3`));
     await tap(`${win} [data-rt="wd"][data-d="4"]`);
     await tap(`${win} [data-rt="close"]`);
     check(`[${tag}] Schliessen mit Änderung: Rückfrage "${T.discard}", Fenster bleibt`, (await wait(`return r.querySelector("dialog.discard-dlg").open`)) && (await ev(`return r.querySelector("dialog.routine-dlg").open`)));
@@ -203,6 +206,8 @@ for (const lang of ["de", "en"]) {
     const nSave = (await calls("device_panel/routine_save")).length;
     await tap('.rt-root [data-rt="edit"]');
     await wait(`return r.querySelector("dialog.routine-dlg").open`);
+    await tap(nextBtn);
+    await wait(`return r.querySelector("dialog.routine-dlg .mg-big")?.textContent === ${JSON.stringify(T.q2)}`);
     check(`[${tag}] Schritt 2: Knopf "Speichern" neben "Weiter", freigegeben`, await ev(`const q = r.querySelector('dialog.routine-dlg [data-rt="nav-quick"]'); return !!q && !q.disabled && !!r.querySelector('dialog.routine-dlg [data-rt="nav-next"]') && q.textContent.trim().length > 0`));
     await tap(`${win} [data-rt="wd"][data-d="4"]`);
     await tap(`${win} [data-rt="wd"][data-d="2"]`);

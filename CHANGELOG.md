@@ -7,6 +7,14 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.254.0] - 2026-12-03
+
+Routines: editing starts at the first step.
+
+### Changed
+
+- **Editing a routine starts at step 1 ("What"):** until now the wizard opened at "When" and the first step could only be reached with "Back". Now it opens at the first step, with all values filled in; "Save" is available there right away, next to "Continue". For a scene, where the step "What" does not exist, it opens at the first step there is. Creating a new routine is unchanged.
+
 ## [2.253.0] - 2026-12-03
 
 Status app: average and peak are now correct in every time range; "Last reported" names the entity.
@@ -6679,6 +6687,7 @@ First pre-release.
   GitHub Actions for HACS/hassfest validation and tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.254.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.254.0
 [2.253.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.253.0
 [2.252.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.252.0
 [2.251.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.251.0
