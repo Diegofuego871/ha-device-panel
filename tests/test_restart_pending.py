@@ -11,6 +11,8 @@ import pytest
 from homeassistant.core import HomeAssistant
 
 from custom_components.device_panel import restart_pending
+from custom_components.device_panel.const import DOMAIN
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 
 def _write(folder: Path, version: str | None, name: str = "Alarmageddon") -> None:
@@ -70,3 +72,47 @@ async def test_pending_survives_a_failing_loader(hass: HomeAssistant, monkeypatc
 
     monkeypatch.setattr(restart_pending, "async_get_custom_components", boom)
     assert await restart_pending.async_pending(hass) == []
+
+
+async def test_cached_answer_for_the_device_list_and_fresh_for_the_app(hass: HomeAssistant, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Die Geräteliste (alle paar Sekunden) liest das manifest.json höchstens alle CACHE_S neu; die App "Updates" immer frisch (seit 2.254.0)."""
+    _write(tmp_path / "alarm", "0.22.0")
+    comps = {"alarm": SimpleNamespace(domain="alarm", name="Alarmageddon", version="0.22.0", file_path=tmp_path / "alarm")}
+
+    async def fake_custom(_hass: HomeAssistant) -> dict[str, Any]:
+        return comps
+
+    monkeypatch.setattr(restart_pending, "async_get_custom_components", fake_custom)
+    hass.config.components.add("alarm")
+    assert await restart_pending.async_pending(hass, cached=True) == []
+    # Update auf der Platte: die Geräteliste sieht es erst nach der Zwischenspeicherung, die App sofort
+    _write(tmp_path / "alarm", "0.23.0")
+    assert await restart_pending.async_pending(hass, cached=True) == []
+    assert [r["domain"] for r in await restart_pending.async_pending(hass)] == ["alarm"]
+    # Die frische Antwort füllt auch den Zwischenspeicher
+    assert [r["domain"] for r in await restart_pending.async_pending(hass, cached=True)] == ["alarm"]
+    # Nach CACHE_S wird wieder gelesen
+    later = restart_pending.time.monotonic() + restart_pending.CACHE_S + 1
+    monkeypatch.setattr(restart_pending, "time", SimpleNamespace(monotonic=lambda: later))
+    _write(tmp_path / "alarm", "0.22.0")
+    assert await restart_pending.async_pending(hass, cached=True) == []
+
+
+async def test_device_list_carries_the_restart_hint(hass: HomeAssistant, hass_ws_client, monkeypatch: pytest.MonkeyPatch) -> None:
+    """list_devices liefert restart_needed (seit 2.254.0): der Punkt am Launcher hängt nicht mehr an der Update-Entität von HACS."""
+    pending = [{"domain": "alarm", "name": "Alarmageddon", "running": "0.22.0", "installed": "0.23.0"}]
+    seen: list[bool] = []
+
+    async def fake_pending(_hass: HomeAssistant, cached: bool = False) -> list[dict[str, str]]:
+        seen.append(cached)
+        return pending
+
+    monkeypatch.setattr("custom_components.device_panel.async_restart_needed", fake_pending)
+    entry = MockConfigEntry(domain=DOMAIN, title="Device Panel", options={})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    client = await hass_ws_client(hass)
+    await client.send_json({"id": 1, "type": f"{DOMAIN}/list_devices"})
+    result = (await client.receive_json())["result"]
+    assert result["restart_needed"] == pending and seen == [True]

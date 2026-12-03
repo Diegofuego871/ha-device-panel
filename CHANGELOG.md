@@ -9,11 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [2.254.0] - 2026-12-03
 
-Routines: editing starts at the first step.
+Routines: editing starts at the first step; a pending restart after an update shows on the launcher again.
 
 ### Changed
 
 - **Editing a routine starts at step 1 ("What"):** until now the wizard opened at "When" and the first step could only be reached with "Back". Now it opens at the first step, with all values filled in; "Save" is available there right away, next to "Continue". For a scene, where the step "What" does not exist, it opens at the first step there is. Creating a new routine is unchanged.
+
+### Fixed
+
+- **Pending restart after an update was not shown:** the red dot on the launcher button (or on the pinned "Settings" button) and the pill "Restart" depended only on the update entity of HACS or the Marketplace knowing the new version. If it did not (for example with the Marketplace), nothing showed, although the files of the integration on disk were already newer than the running code. The panel now also asks the server, which compares the version in the `manifest.json` on disk with the running one (the same check the app "Updates" has had since 2.212.0). Device Panel itself: dot on "Settings" or the launcher as before. Another integration: red dot on the launcher button (or on the pinned "Updates" button), tooltip "Restart needed: name", and a pill "Restart" on the tile "Updates". The check is cached for 30 seconds, so it appears at most about 40 seconds after the update.
 
 ## [2.253.0] - 2026-12-03
 

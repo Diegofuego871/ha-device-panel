@@ -15,6 +15,8 @@ Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 
 - Nutzerwunsch (Fotos): Beim Bearbeiten einer Routine öffnete der Assistent bei Schritt 2 "Wann"; er soll bei Schritt 1 beginnen. `routines.js` `startWizard`: `step` beim Bearbeiten = `this.steps()[0]` (bei einer Szene ohne "Was" die erste vorhandene Seite). "Speichern" (`nav-quick`) gab es auf Schritt 1 schon.
 - Tests: `routine-e2e`, `routineopts-e2e`, `routinetrigger-e2e` angepasst (ein "Weiter" mehr, Prüfung Schritt 1).
+- Korrektur in derselben Version (Tag v2.254.0 stand noch aus): Meldung des Nutzers "Neustart steht an, aber keine Sternschnuppe am Launcher". Ursache: `_gearRestart` (Punkt, Pille an den Einstellungen) kam nur aus der Update-Entität von HACS/Marketplace (`installed_version` neuer als der laufende Code); die Prüfung Platte gegen laufenden Code (`restart_pending.py`, 2.212.0) gab es nur in der App "Updates", und erst nach deren Öffnen. Nicht durch die letzten Schritte kaputtgegangen (Punkt-Logik seit 2.236.0 unverändert), sondern eine Lücke.
+- Jetzt: `list_devices` liefert `restart_needed` (`async_pending(cached=True)`, 30 s Zwischenspeicher `CACHE_S`); Panel `_restartNeeded`, `_gearDot` (Device Panel selbst oder Entität), `apps.js` `restartOthers()`: andere Integration = rot an "Updates" (Pille "Neustart", Tooltip `appupRestartDot`), im Launcher-Knopf vor Routinen und Debug. Tests: `test_restart_pending` (Zwischenspeicher, Feld), Suite `restartdot-e2e`; Simulator `window.__restartNeeded`.
 
 ## Stand (Tests schneller, ohne neue Version: Prüfkette parallel, GitHub in vier Teilen)
 

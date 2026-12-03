@@ -663,6 +663,8 @@ export class AppLauncher {
     if (a.id === "log" && this.host._debugOn) return `<span class="ap-badge">${escape(this.t("appsDebug"))}</span>`;
     // "Offen" (orange) an der Einrichtung, solange der Assistent nicht beendet ist (wie der orange Punkt am Launcher-Knopf, seit 2.135.1)
     if (a.id === "wizard") return `<span class="ap-badge">${escape(this.t("wzBadge"))}</span>`;
+    // "Neustart" (rot) an den Updates, solange eine andere Integration nach einem Update einen Neustart braucht (seit 2.254.0)
+    if (a.id === "updates" && this.dotLevels().pins.updates === "bad") return `<span class="ap-badge bad">${escape(this.t("appsRestartPending"))}</span>`;
     // Zahl der offenen Geräte-Updates (seit 2.164.0), in der Hauptfarbe
     if (a.id === "updates" && this.updCount()) return `<span class="ap-badge info">${this.updCount()}</span>`;
     // "Fehler" (rot) an den Routinen, solange eine fehlgeschlagene Routine im Protokoll noch nicht gesehen ist (seit 2.172.0)
@@ -678,8 +680,14 @@ export class AppLauncher {
   }
 
   // Grund des Punktes für Beschriftung und Hilfetext
+  // Integrationen (ausser Device Panel), deren Dateien neuer sind als der laufende Code: sie brauchen einen Neustart (Server: restart_pending.py)
+  restartOthers() {
+    return (this.host._restartNeeded || []).filter((x) => x.domain !== "device_panel");
+  }
+
   _dotWhy(id, level) {
     if (id === "settings") return this.t("settingsBtnRestart");
+    if (id === "updates" && level === "bad") return this.t("appupRestartDot", this.restartOthers().map((x) => x.name).join(", "));
     if (id === "wizard") return this.t("wizDot");
     if (id === "updates") return this.t("appupDot", this.updCount());
     if (id === "routine") return this.t("rtFailDot");
@@ -705,11 +713,14 @@ export class AppLauncher {
     const pinned = new Set(this.favs().slice(0, this._pinCount()).map((a) => a.id));
     const bad = (this.host._statusSum?.problems || 0) > 0 && this._admin();
     const restart = Boolean(this.host._gearRestart);
+    // Andere Integrationen mit Neustart nach einem Update (seit 2.254.0): rot an der App "Updates" bzw. am Launcher; Device Panel selbst zeigt
+    // weiter die Einstellungen (siehe restart)
+    const restartOther = this.restartOthers().length > 0 && this._admin();
     const warn = Boolean(this.host._debugOn);
     const rtf = this.rtFail();
     const setup = Boolean(this.host._wizard?.visible());
     // Grund für den Launcher-Knopf: der erste rote, sonst der orange
-    const why = bad && !pinned.has("status") ? "status" : restart && !pinned.has("settings") ? "settings" : rtf && !pinned.has("routine") ? "routine" : warn && !pinned.has("log") ? "log" : "";
+    const why = bad && !pinned.has("status") ? "status" : restart && !pinned.has("settings") ? "settings" : restartOther && !pinned.has("updates") ? "updates" : rtf && !pinned.has("routine") ? "routine" : warn && !pinned.has("log") ? "log" : "";
     // Einrichtung: orange, hinter allen Störungen; am eigenen Knopf, wenn angeheftet, sonst am Launcher-Knopf
     const wiz = !why && setup && !pinned.has("wizard") ? "wizard" : "";
     // Geräte-Updates: nur ein Hinweis, darum in der Hauptfarbe und hinter allem anderen (seit 2.164.0)
@@ -717,7 +728,7 @@ export class AppLauncher {
     const upd = !why && !wiz && updN && !pinned.has("updates") ? "updates" : "";
     const why2 = why || wiz || upd;
     return {
-      pins: { status: bad ? "bad" : "", settings: restart ? "bad" : "", routine: rtf ? "bad" : "", log: warn ? "warn" : "", wizard: setup ? "warn" : "", updates: updN ? "info" : "" },
+      pins: { status: bad ? "bad" : "", settings: restart ? "bad" : "", routine: rtf ? "bad" : "", log: warn ? "warn" : "", wizard: setup ? "warn" : "", updates: restartOther ? "bad" : updN ? "info" : "" },
       launcher: why === "log" || wiz ? "warn" : why ? "bad" : upd ? "info" : "",
       why: why2,
     };
@@ -742,7 +753,7 @@ export class AppLauncher {
   paintDots() {
     this.renderBar();
     // Der offene Launcher zeigt die Pillen: nur neu zeichnen, wenn sich etwas geändert hat (sonst störte es das Bearbeiten und Suchen)
-    const key = JSON.stringify([this.dotLevels().pins, Boolean(this.host._gearRestart), Boolean(this.host._wizard?.visible()), this.updCount(), this.rtFail()]);
+    const key = JSON.stringify([this.dotLevels().pins, Boolean(this.host._gearRestart), this.restartOthers().length, Boolean(this.host._wizard?.visible()), this.updCount(), this.rtFail()]);
     if (key !== this._dotKey) {
       this._dotKey = key;
       if (this.dlg?.open && !this.ui.edit) this.render();

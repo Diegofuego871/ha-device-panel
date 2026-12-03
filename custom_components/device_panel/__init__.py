@@ -550,6 +550,9 @@ async def _ws_list_devices(
     result = await async_list_devices(hass, hass.data.get(DATA_AVAILABILITY))
     # Zahl der offenen, startbaren Updates für den Launcher (App "Updates", seit 2.188.0: auch Apps, HACS und Home Assistant)
     result["updates"] = len(update_available(hass))
+    # Integrationen, die nach einem Update einen Neustart brauchen (seit 2.254.0): der Punkt am Launcher und die Pille "Neustart" hängen nicht mehr
+    # an der Update-Entität von HACS bzw. dem Marketplace und gelten auch für andere Integrationen (die App "Updates" zeigte es bisher allein)
+    result["restart_needed"] = await async_restart_needed(hass, cached=True)
     # Dienste mit einem Fehler (seit 2.241.0): rote Zeile unter dem Ausfall-Puls und Abschnitt "Dienste" im Fenster; nur Administratoren, leer ohne Fehler
     healthcheck = hass.data.get(DATA_HEALTHCHECK)
     result["health"] = healthcheck.overview() if healthcheck is not None else []

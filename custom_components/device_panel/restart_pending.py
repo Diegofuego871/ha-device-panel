@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +19,11 @@ from homeassistant.core import HomeAssistant
 from homeassistant.loader import async_get_custom_components, async_get_loaded_integration, IntegrationNotLoaded
 
 _LOGGER = logging.getLogger(__name__)
+
+# Die Geräteliste fragt es bei jedem Abruf (alle paar Sekunden, seit 2.254.0 für den Punkt am Launcher): das manifest.json jeder eigenen Integration
+# nicht jedes Mal von der Platte lesen. Nach einem Update dauert es so höchstens CACHE_S, bis der Hinweis erscheint.
+CACHE_S = 30
+_CACHE_KEY = "device_panel_restart_pending"
 
 
 def _disk_manifest(folder: Path) -> dict[str, Any] | None:
@@ -40,8 +46,22 @@ def scan(entries: list[tuple[str, str, str | None, str]]) -> list[dict[str, str]
     return sorted(out, key=lambda i: i["name"].casefold())
 
 
-async def async_pending(hass: HomeAssistant) -> list[dict[str, str]]:
-    """Geladene eigene Integrationen, deren Dateien eine andere Version tragen als die laufende."""
+async def async_pending(hass: HomeAssistant, cached: bool = False) -> list[dict[str, str]]:
+    """
+    Geladene eigene Integrationen, deren Dateien eine andere Version tragen als die laufende. cached (die Geräteliste) darf eine bis zu CACHE_S
+    alte Antwort nehmen; die App "Updates" liest immer frisch.
+    """
+    now = time.monotonic()
+    if cached:
+        hit = hass.data.get(_CACHE_KEY)
+        if hit is not None and now - hit[0] < CACHE_S:
+            return hit[1]
+    result = await _scan_loaded(hass)
+    hass.data[_CACHE_KEY] = (now, result)
+    return result
+
+
+async def _scan_loaded(hass: HomeAssistant) -> list[dict[str, str]]:
     try:
         custom = await async_get_custom_components(hass)
     except Exception:  # noqa: BLE001 (nie die Liste der Updates verhindern)

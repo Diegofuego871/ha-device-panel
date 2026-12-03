@@ -9,11 +9,15 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [2.254.0] - 2026-12-03
 
-Routinen: Bearbeiten beginnt beim ersten Schritt.
+Routinen: Bearbeiten beginnt beim ersten Schritt; ein ausstehender Neustart nach einem Update erscheint wieder am Launcher.
 
 ### Geändert
 
 - **Eine Routine bearbeiten beginnt bei Schritt 1 ("Was"):** Bisher öffnete der Assistent bei "Wann", und der erste Schritt war nur über "Zurück" zu erreichen. Jetzt öffnet er beim ersten Schritt, mit allen Werten ausgefüllt; "Speichern" steht dort sofort neben "Weiter". Bei einer Szene, die den Schritt "Was" nicht hat, öffnet er beim ersten vorhandenen Schritt. Das Anlegen einer neuen Routine bleibt gleich.
+
+### Behoben
+
+- **Ausstehender Neustart nach einem Update wurde nicht angezeigt:** Der rote Punkt am Launcher-Knopf (oder am angehefteten Knopf "Einstellungen") und die Pille "Neustart" hingen allein davon ab, dass die Update-Entität von HACS bzw. dem Marketplace die neue Version schon kennt. Tat sie das nicht (zum Beispiel beim Marketplace), erschien nichts, obwohl die Dateien der Integration auf der Platte schon neuer waren als der laufende Code. Das Panel fragt jetzt zusätzlich den Server, der die Version im `manifest.json` auf der Platte mit der laufenden vergleicht (dieselbe Prüfung, die die App "Updates" seit 2.212.0 hat). Device Panel selbst: Punkt an den Einstellungen bzw. am Launcher wie bisher. Eine andere Integration: roter Punkt am Launcher-Knopf (oder am angehefteten Knopf "Updates"), Tooltip "Neustart nötig: Name" und eine Pille "Neustart" an der Kachel "Updates". Die Prüfung wird 30 Sekunden zwischengespeichert, der Hinweis erscheint also spätestens rund 40 Sekunden nach dem Update.
 
 ## [2.253.0] - 2026-12-03
 

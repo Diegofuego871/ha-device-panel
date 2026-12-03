@@ -1358,9 +1358,11 @@ class DevicePanel extends HTMLElement {
     const t = Date.now();
     if (!now && this._dotAt && t - this._dotAt < 5000) return;
     this._dotAt = t;
-    if (!this._version?.data) return;
-    const s = this._versionState();
-    const on = Boolean(s.restart && !this._version.restarting);
+    // Zwei Quellen: Der Server meldet, dass Device Panel selbst auf der Platte neuer ist als im Speicher (unabhängig von HACS und vom Marketplace,
+    // seit 2.254.0), und die Update-Entität von HACS bzw. dem Marketplace kennt schon die neue Version (seit 2.25.0)
+    const own = (this._restartNeeded || []).some((x) => x.domain === "device_panel");
+    const viaStore = Boolean(this._version?.data && this._versionState().restart);
+    const on = Boolean((own || viaStore) && !this._version?.restarting);
     if (Boolean(this._gearRestart) === on) return;
     // Seit 2.88.0 steht das Zahnrad nicht mehr fest in der Kopfzeile: der Punkt sitzt am angehefteten Knopf der Einstellungen, sonst am
     // Launcher-Knopf (AppLauncher.dotLevels); die Karte "Einstellungen" im Launcher zeigt in jedem Fall die Pille "Neustart"
@@ -2018,6 +2020,9 @@ class DevicePanel extends HTMLElement {
       this._rtFail = result.routine_fail || null;
       this._statusSum = result.status || { problems: 0, down: 0 };
       this._updCount = Number.isInteger(result.updates) ? result.updates : null;
+      // Integrationen, die nach einem Update einen Neustart brauchen (seit 2.254.0): Punkt am Launcher bzw. an den Einstellungen und der Updates-App
+      this._restartNeeded = Array.isArray(result.restart_needed) ? result.restart_needed : [];
+      this._gearDot(true);
       this._wizardState = result.wizard || "done";
       this._apps.paintDots();
       this._paintRtFail();
