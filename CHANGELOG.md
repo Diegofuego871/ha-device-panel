@@ -7,6 +7,15 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.254.2] - 2026-12-04
+
+Fix: no more dark line through the last row of a window on the iPhone.
+
+### Fixed
+
+- **Dark line through the last row (iPhone, Safari):** the footer of the windows (buttons such as "Hide device" and "Close") had a blur. Safari extends the edge of a blur well beyond the element (3 × the radius, here 42 px), and this edge showed as a dark line through the last row of the window, most visibly through the tile "Last reported". The footer now has no blur, only its fade (slightly stronger than before, so the content below it stays covered). This applies to the device window, the settings and the other windows with this footer.
+- **Tests:** the suite `silent-e2e` checks that the footer of the device window has no blur.
+
 ## [2.254.1] - 2026-12-04
 
 Fix: the hint "Restart needed" no longer hides the open updates and can no longer break the device list.
@@ -6702,6 +6711,7 @@ First pre-release.
   GitHub Actions for HACS/hassfest validation and tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.254.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.254.2
 [2.254.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.254.1
 [2.254.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.254.0
 [2.253.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.253.0

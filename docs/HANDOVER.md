@@ -11,6 +11,11 @@ Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 
 - `charge.py` `known_rechargeable`: Lademeldung gilt (global + Gerät/Integration), oder am Gerät ausdrücklich "Ein", oder Live-Aktivität für das Gerät an; `rechargeable()` und `charging_of()` nutzen sie (vorher nur `enabled()` mit globalem Schalter). Test `test_rechargeable_by_device_charge_or_live`.
 
+## Stand (2.254.2, Fuss der Fenster ohne Unschärfe)
+
+- Bilder des Nutzers (iPhone, zwei Hue-Dimmer): dunkle Linie quer durch die erste Zeile der Kachel "Zuletzt gemeldet". Gemessen in beiden Bildern: die Linie liegt genau 42 px über der Oberkante des Fusses (`.dlg-actions`), also 3 × den Radius der Unschärfe (`backdrop-filter: blur(14px)`); WebKit zieht die Kante der Unschärfe so weit über das Element hinaus. Entscheid des Nutzers: Fuss ohne Unschärfe (statt mehr Abstand unten, der die Linie beim Scrollen nicht verhindert hätte).
+- `styles.js`: Fuss der Glas-Fenster nur noch mit Verlauf (92 statt 85 % am Ende), ohne `backdrop-filter`; Kopf und Reiter behalten ihre Unschärfe. Nicht in echtem Safari geprüft (hier nur Chromium); auf dem iPhone des Nutzers zu bestätigen. Prüfung in `silent-e2e`.
+
 ## Stand (2.254.1, Korrekturen aus der Prüfung des Neustart-Hinweises)
 
 - Befunde von `/code-review` zu 2.254.0 (Tag `v2.254.0` stand schon, daher neue Patch-Version): (1) die Pille "Neustart" an "Updates" verdrängte die Zahl der offenen Updates, auch im Tooltip: jetzt "Neustart · N" (`apps.js _badge`) und Tooltip mit beidem (`_dotWhy`); (2) `async_pending` schützt sich selbst mit `try/except` (die Geräteliste ruft es bei jedem Abruf); (3) Tooltip nennt höchstens drei Namen und "+N" (`restartNames`); (4) Importreihenfolge in `test_restart_pending.py`.

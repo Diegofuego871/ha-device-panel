@@ -1808,8 +1808,10 @@ dialog.device[open] > .dlg-body, dialog.settings[open] > .dlg-body, dialog.stat-
     dialog.device .dev-tabs { background: color-mix(in srgb, var(--dp-card) 60%, transparent); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
     dialog.device .dev-tabs::after { display: none; }
     dialog.device .dlg-actions, dialog.settings .dlg-actions, dialog.log-dlg .dlg-actions, dialog.rtall-dlg .dlg-actions, dialog.mgall-dlg .dlg-actions, dialog.status-dlg .dlg-actions, dialog.updapp-dlg .dlg-actions, dialog.charges-dlg .dlg-actions { border-top: none; padding-top: 24px;
-      background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--dp-card) 85%, transparent) 42%);
-      -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+      background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--dp-card) 92%, transparent) 42%); }
+    /* Der Fuss hat keine Unschärfe mehr (seit 2.254.2, Bilder des Nutzers vom iPhone): Safari zieht die Kante einer Unschärfe 3 × Radius über das
+       Element hinaus (bei 14 px also 42 px). Diese Kante lief als dunkle Linie quer durch die letzte Zeile jedes Fensters, zuletzt durch die Kachel
+       "Zuletzt gemeldet". Der Verlauf allein deckt den Inhalt darunter genug ab (darum etwas kräftiger als vorher, 92 statt 85 %). */
     dialog.device .dlg-btn, dialog.settings .dlg-btn { background: color-mix(in srgb, var(--dp-text) 8%, transparent); border-color: color-mix(in srgb, var(--dp-text) 12%, transparent); }
     dialog.device .dlg-btn.primary, dialog.settings .dlg-btn.primary { background: var(--dp-primary); border-color: transparent; }
     dialog.device .tile, dialog.device .st-tile, dialog.settings .nf-note, dialog.settings .pv { background: color-mix(in srgb, var(--dp-text) 9%, transparent); border-color: color-mix(in srgb, var(--dp-text) 14%, transparent); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--dp-text) 12%, transparent); }

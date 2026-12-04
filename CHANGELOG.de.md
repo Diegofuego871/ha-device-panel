@@ -7,6 +7,15 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.254.2] - 2026-12-04
+
+Korrektur: keine dunkle Linie mehr durch die letzte Zeile eines Fensters auf dem iPhone.
+
+### Behoben
+
+- **Dunkle Linie durch die letzte Zeile (iPhone, Safari):** Der Fuss der Fenster (Knöpfe wie "Gerät ausblenden" und "Schliessen") hatte eine Unschärfe. Safari zieht die Kante einer Unschärfe weit über das Element hinaus (3 × Radius, hier 42 px), und diese Kante lief als dunkle Linie durch die letzte Zeile des Fensters, am deutlichsten durch die Kachel "Zuletzt gemeldet". Der Fuss hat jetzt keine Unschärfe mehr, nur noch seinen Verlauf (etwas kräftiger als vorher, damit der Inhalt darunter verdeckt bleibt). Das gilt für das Geräte-Fenster, die Einstellungen und die übrigen Fenster mit diesem Fuss.
+- **Tests:** Die Suite `silent-e2e` prüft, dass der Fuss des Geräte-Fensters keine Unschärfe hat.
+
 ## [2.254.1] - 2026-12-04
 
 Korrektur: der Hinweis "Neustart nötig" verdeckt die offenen Updates nicht mehr und kann die Geräteliste nicht mehr stören.
@@ -6803,6 +6812,7 @@ Erste Vorabversion.
   GitHub Actions für die Prüfungen von HACS und hassfest sowie die Tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.254.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.254.2
 [2.254.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.254.1
 [2.254.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.254.0
 [2.253.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.253.0
