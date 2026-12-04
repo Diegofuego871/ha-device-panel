@@ -9,10 +9,10 @@ from typing import Any
 
 import pytest
 from homeassistant.core import HomeAssistant
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.device_panel import restart_pending
 from custom_components.device_panel.const import DOMAIN
-from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 
 def _write(folder: Path, version: str | None, name: str = "Alarmageddon") -> None:
@@ -116,3 +116,19 @@ async def test_device_list_carries_the_restart_hint(hass: HomeAssistant, hass_ws
     await client.send_json({"id": 1, "type": f"{DOMAIN}/list_devices"})
     result = (await client.receive_json())["result"]
     assert result["restart_needed"] == pending and seen == [True]
+
+
+async def test_any_failure_means_nothing_pending(hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Der Hinweis hängt an der Geräteliste: ein unerwarteter Fehler beim Lesen darf sie nie kosten (Befund der Prüfung, 2.254.1)."""
+
+    async def fine(_hass: HomeAssistant) -> dict[str, Any]:
+        return {"alarm": SimpleNamespace(domain="alarm", name="A", version="1", file_path=Path("/nirgends"))}
+
+    def boom(_entries: list) -> list:
+        raise RuntimeError("unerwartet")
+
+    monkeypatch.setattr(restart_pending, "async_get_custom_components", fine)
+    monkeypatch.setattr(restart_pending, "scan", boom)
+    hass.config.components.add("alarm")
+    assert await restart_pending.async_pending(hass) == []
+    assert await restart_pending.async_pending(hass, cached=True) == []

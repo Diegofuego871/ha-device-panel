@@ -45,9 +45,26 @@ for (const lang of ["de", "en"]) {
     await tap(".apps-btn");
     await wait(`return r.querySelector("dialog.apps-dlg")?.open || r.querySelector("dialog[open] .ap-tile")`);
     const badge = await ev(`const t = [...r.querySelectorAll(".ap-tile")].find((x) => x.querySelector('[data-id="updates"]')); return t?.querySelector(".ap-badge.bad")?.textContent.trim() || ""`);
-    check(`[${tag}] Launcher: Pille "${L.badge}" an der Kachel "Updates"`, badge === L.badge, badge);
+    check(`[${tag}] Launcher: Pille "${L.badge}" an der Kachel "Updates"`, badge.startsWith(L.badge), badge);
     await tap('dialog[open] [data-ap="close"], dialog.apps-dlg .dlg-close');
     await wait(`return !r.querySelector("dialog.apps-dlg")?.open`);
+
+    // --- offene Updates gehen nicht verloren (Befund der Prüfung, 2.254.1): die Zahl steht in der Pille und im Tooltip; bei vielen Integrationen nur drei Namen und "+N"
+    await p.evaluate(() => { window.__restartNeeded = ["a", "b", "c", "d", "e"].map((n) => ({ domain: n, name: n.toUpperCase(), running: "1", installed: "2" })); });
+    await poll();
+    await wait(`return r.host._restartNeeded.length === 5`);
+    const cnt = await ev(`return r.host._apps.updCount()`);
+    const why = await ev(`return r.querySelector(".apps-btn").title`);
+    check(`[${tag}] viele Integrationen: nur "A, B, C +2" im Tooltip, nicht alle fünf`, why.includes("A, B, C +2") && !why.includes("D"), why);
+    check(`[${tag}] die Zahl der offenen Updates (${cnt}) bleibt im Tooltip`, cnt > 0 && why.includes(String(cnt)), why);
+    await tap(".apps-btn");
+    await wait(`return r.querySelector("dialog[open] .ap-tile")`);
+    const pill = await ev(`const t = [...r.querySelectorAll(".ap-tile")].find((x) => x.querySelector('[data-id="updates"]')); return t?.querySelector(".ap-badge.bad")?.textContent.trim() || ""`);
+    check(`[${tag}] Pille an "Updates": "${L.badge} · ${cnt}"`, pill === `${L.badge} · ${cnt}`, pill);
+    await tap('dialog[open] [data-ap="close"], dialog.apps-dlg .dlg-close');
+    await wait(`return !r.querySelector("dialog.apps-dlg")?.open`);
+    await p.evaluate((o) => { window.__restartNeeded = o; }, OTHER);
+    await poll();
 
     // --- erledigt (Neustart gemacht): Punkt weg
     await p.evaluate(() => { window.__restartNeeded = []; });

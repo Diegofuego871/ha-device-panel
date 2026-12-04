@@ -7,6 +7,16 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.254.1] - 2026-12-04
+
+Fix: the hint "Restart needed" no longer hides the open updates and can no longer break the device list.
+
+### Fixed
+
+- **Open updates stay visible next to "Restart":** while another integration needs a restart, the red pill on the tile "Updates" replaced the number of open updates, and the tooltip dropped it too. The pill now reads "Restart · 3" and the tooltip names both ("Restart needed: name · 3 updates available").
+- **Tooltip with many integrations:** after an update of many integrations at once the tooltip listed all names; now it shows the first three and "+N".
+- **The restart hint can no longer break the device list:** the check (files on disk against running code) now treats any unexpected error as "nothing pending" instead of failing the whole list of devices, which the panel polls every few seconds.
+
 ## [2.254.0] - 2026-12-03
 
 Routines: editing starts at the first step; a pending restart after an update shows on the launcher again.
@@ -6691,6 +6701,7 @@ First pre-release.
   GitHub Actions for HACS/hassfest validation and tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.254.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.254.1
 [2.254.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.254.0
 [2.253.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.253.0
 [2.252.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.252.0

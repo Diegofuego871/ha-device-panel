@@ -7,6 +7,16 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.254.1] - 2026-12-04
+
+Korrektur: der Hinweis "Neustart nötig" verdeckt die offenen Updates nicht mehr und kann die Geräteliste nicht mehr stören.
+
+### Behoben
+
+- **Offene Updates bleiben neben "Neustart" sichtbar:** Braucht eine andere Integration einen Neustart, ersetzte die rote Pille an der Kachel "Updates" die Zahl der offenen Updates, und der Tooltip liess sie ebenfalls weg. Die Pille heisst jetzt "Neustart · 3", und der Tooltip nennt beides ("Neustart nötig: Name · 3 Updates verfügbar").
+- **Tooltip bei vielen Integrationen:** Nach dem Update vieler Integrationen auf einmal nannte der Tooltip alle Namen; jetzt stehen die ersten drei und "+N" da.
+- **Der Neustart-Hinweis kann die Geräteliste nicht mehr stören:** Die Prüfung (Dateien auf der Platte gegen laufenden Code) wertet jeden unerwarteten Fehler jetzt als "nichts offen", statt die ganze Geräteliste scheitern zu lassen, die das Panel alle paar Sekunden abfragt.
+
 ## [2.254.0] - 2026-12-03
 
 Routinen: Bearbeiten beginnt beim ersten Schritt; ein ausstehender Neustart nach einem Update erscheint wieder am Launcher.
@@ -6792,6 +6802,7 @@ Erste Vorabversion.
   GitHub Actions für die Prüfungen von HACS und hassfest sowie die Tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.254.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.254.1
 [2.254.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.254.0
 [2.253.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.253.0
 [2.252.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.252.0

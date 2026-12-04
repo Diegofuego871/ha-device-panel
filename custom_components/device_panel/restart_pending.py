@@ -56,7 +56,12 @@ async def async_pending(hass: HomeAssistant, cached: bool = False) -> list[dict[
         hit = hass.data.get(_CACHE_KEY)
         if hit is not None and now - hit[0] < CACHE_S:
             return hit[1]
-    result = await _scan_loaded(hass)
+    # Ein Hinweis darf nie die Geräteliste kosten (sie ruft das bei jedem Abruf): was auch schiefgeht, gilt als "nichts offen"
+    try:
+        result = await _scan_loaded(hass)
+    except Exception:  # noqa: BLE001
+        _LOGGER.debug("Neustart-Hinweis nicht lesbar", exc_info=True)
+        result = []
     hass.data[_CACHE_KEY] = (now, result)
     return result
 

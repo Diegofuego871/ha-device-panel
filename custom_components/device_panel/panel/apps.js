@@ -664,7 +664,8 @@ export class AppLauncher {
     // "Offen" (orange) an der Einrichtung, solange der Assistent nicht beendet ist (wie der orange Punkt am Launcher-Knopf, seit 2.135.1)
     if (a.id === "wizard") return `<span class="ap-badge">${escape(this.t("wzBadge"))}</span>`;
     // "Neustart" (rot) an den Updates, solange eine andere Integration nach einem Update einen Neustart braucht (seit 2.254.0)
-    if (a.id === "updates" && this.dotLevels().pins.updates === "bad") return `<span class="ap-badge bad">${escape(this.t("appsRestartPending"))}</span>`;
+    // Die Zahl der offenen Updates bleibt in der Pille stehen ("Neustart · 3"), sie ginge sonst bis zum Neustart verloren
+    if (a.id === "updates" && this.dotLevels().pins.updates === "bad") return `<span class="ap-badge bad" title="${escape(this._dotWhy("updates", "bad"))}">${escape(this.t("appsRestartPending"))}${this.updCount() ? ` · ${this.updCount()}` : ""}</span>`;
     // Zahl der offenen Geräte-Updates (seit 2.164.0), in der Hauptfarbe
     if (a.id === "updates" && this.updCount()) return `<span class="ap-badge info">${this.updCount()}</span>`;
     // "Fehler" (rot) an den Routinen, solange eine fehlgeschlagene Routine im Protokoll noch nicht gesehen ist (seit 2.172.0)
@@ -685,9 +686,16 @@ export class AppLauncher {
     return (this.host._restartNeeded || []).filter((x) => x.domain !== "device_panel");
   }
 
+  // Namen der Integrationen für den Tooltip: höchstens drei, der Rest als "+N" (nach einem Sammel-Update wären es sonst Dutzende)
+  restartNames() {
+    const names = this.restartOthers().map((x) => x.name);
+    return names.length > 3 ? `${names.slice(0, 3).join(", ")} +${names.length - 3}` : names.join(", ");
+  }
+
   _dotWhy(id, level) {
     if (id === "settings") return this.t("settingsBtnRestart");
-    if (id === "updates" && level === "bad") return this.t("appupRestartDot", this.restartOthers().map((x) => x.name).join(", "));
+    // Der Neustart geht vor, die Zahl der offenen Updates bleibt im Tooltip (sonst wäre sie bis zum Neustart nirgends zu sehen)
+    if (id === "updates" && level === "bad") return [this.t("appupRestartDot", this.restartNames()), this.updCount() ? this.t("appupDot", this.updCount()) : ""].filter(Boolean).join(" · ");
     if (id === "wizard") return this.t("wizDot");
     if (id === "updates") return this.t("appupDot", this.updCount());
     if (id === "routine") return this.t("rtFailDot");

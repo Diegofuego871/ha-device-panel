@@ -11,6 +11,11 @@ Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 
 - `charge.py` `known_rechargeable`: Lademeldung gilt (global + Gerät/Integration), oder am Gerät ausdrücklich "Ein", oder Live-Aktivität für das Gerät an; `rechargeable()` und `charging_of()` nutzen sie (vorher nur `enabled()` mit globalem Schalter). Test `test_rechargeable_by_device_charge_or_live`.
 
+## Stand (2.254.1, Korrekturen aus der Prüfung des Neustart-Hinweises)
+
+- Befunde von `/code-review` zu 2.254.0 (Tag `v2.254.0` stand schon, daher neue Patch-Version): (1) die Pille "Neustart" an "Updates" verdrängte die Zahl der offenen Updates, auch im Tooltip: jetzt "Neustart · N" (`apps.js _badge`) und Tooltip mit beidem (`_dotWhy`); (2) `async_pending` schützt sich selbst mit `try/except` (die Geräteliste ruft es bei jedem Abruf); (3) Tooltip nennt höchstens drei Namen und "+N" (`restartNames`); (4) Importreihenfolge in `test_restart_pending.py`.
+- Tests: `test_any_failure_means_nothing_pending`, `restartdot-e2e` (Tooltip "A, B, C +2", Zahl in Pille und Tooltip).
+
 ## Stand (2.254.0, Routine bearbeiten beginnt bei Schritt 1)
 
 - Nutzerwunsch (Fotos): Beim Bearbeiten einer Routine öffnete der Assistent bei Schritt 2 "Wann"; er soll bei Schritt 1 beginnen. `routines.js` `startWizard`: `step` beim Bearbeiten = `this.steps()[0]` (bei einer Szene ohne "Was" die erste vorhandene Seite). "Speichern" (`nav-quick`) gab es auf Schritt 1 schon.
