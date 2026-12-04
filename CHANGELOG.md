@@ -16,6 +16,7 @@ Fix: the hint "Restart needed" no longer hides the open updates and can no longe
 - **Open updates stay visible next to "Restart":** while another integration needs a restart, the red pill on the tile "Updates" replaced the number of open updates, and the tooltip dropped it too. The pill now reads "Restart · 3" and the tooltip names both ("Restart needed: name · 3 updates available").
 - **Tooltip with many integrations:** after an update of many integrations at once the tooltip listed all names; now it shows the first three and "+N".
 - **The restart hint can no longer break the device list:** the check (files on disk against running code) now treats any unexpected error as "nothing pending" instead of failing the whole list of devices, which the panel polls every few seconds.
+- **Tests:** a new Python test for the failure case (`test_any_failure_means_nothing_pending`), the suite `restartdot-e2e` now also covers the tooltip with many integrations and the count in the pill, and the imports in `test_restart_pending.py` are sorted into the usual groups.
 
 ## [2.254.0] - 2026-12-03
 

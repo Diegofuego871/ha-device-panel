@@ -16,6 +16,7 @@ Korrektur: der Hinweis "Neustart nötig" verdeckt die offenen Updates nicht mehr
 - **Offene Updates bleiben neben "Neustart" sichtbar:** Braucht eine andere Integration einen Neustart, ersetzte die rote Pille an der Kachel "Updates" die Zahl der offenen Updates, und der Tooltip liess sie ebenfalls weg. Die Pille heisst jetzt "Neustart · 3", und der Tooltip nennt beides ("Neustart nötig: Name · 3 Updates verfügbar").
 - **Tooltip bei vielen Integrationen:** Nach dem Update vieler Integrationen auf einmal nannte der Tooltip alle Namen; jetzt stehen die ersten drei und "+N" da.
 - **Der Neustart-Hinweis kann die Geräteliste nicht mehr stören:** Die Prüfung (Dateien auf der Platte gegen laufenden Code) wertet jeden unerwarteten Fehler jetzt als "nichts offen", statt die ganze Geräteliste scheitern zu lassen, die das Panel alle paar Sekunden abfragt.
+- **Tests:** ein neuer Python-Test für den Fehlerfall (`test_any_failure_means_nothing_pending`), die Suite `restartdot-e2e` prüft jetzt auch den Tooltip bei vielen Integrationen und die Zahl in der Pille, und die Importe in `test_restart_pending.py` sind in die üblichen Gruppen geordnet.
 
 ## [2.254.0] - 2026-12-03
 
