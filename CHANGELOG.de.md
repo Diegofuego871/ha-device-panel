@@ -9,12 +9,16 @@ die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [2.254.3] - 2026-12-05
 
-Korrektur: kein "Neustart nötig", solange ein Update noch eingespielt wird.
+Korrektur: kein "Neustart nötig", solange ein Update noch eingespielt wird; der Neustart fragt nach, wenn ein Update läuft.
+
+### Geändert
+
+- **Home Assistant neu starten bei laufendem Update fragt zuerst nach:** Wird gerade ein Update eingespielt (Warteschlange der App "Updates" oder eine Update-Entität mit Fortschritt), sagt die Rückfrage vor jedem Neustart (Knopf in der App "Updates", Knopf in ihrem Hinweis und Knopf im Launcher) jetzt "Es läuft noch ein Update", nennt es und bietet "Warten" als sichere Antwort an; "Trotzdem neu starten" startet neu. Ohne laufendes Update bleibt die gewohnte Rückfrage.
 
 ### Behoben
 
 - **"Neustart nötig" erschien mitten im Update:** Der Marketplace (oder HACS) schreibt die neuen Dateien einer Integration früh, darum erschien der Hinweis "Neustart nötig" (Dateien auf der Platte neuer als der laufende Code), während die Zeile in der App "Updates" noch "Update läuft: 50 %" zeigte. Der Knopf "Neu starten" lud dazu ein, mitten im Herunterladen neu zu starten, wodurch das Update unvollständig bleiben kann. Solange ein Update des Marketplace oder von HACS läuft, erscheint der Hinweis (und damit der rote Punkt am Launcher) nicht mehr; er kommt, sobald das Update fertig ist. Updates anderer Quellen (Geräte-Firmware und andere) halten ihn nicht zurück.
-- **Tests:** ein neuer Python-Test mit genau diesem Ablauf (Dateien schon neu, Update bei 50 %).
+- **Tests:** ein neuer Python-Test mit genau diesem Ablauf (Dateien schon neu, Update bei 50 %) und die neue Suite `restartbusy-e2e` für die Rückfrage.
 
 ## [2.254.2] - 2026-12-04
 

@@ -15,7 +15,7 @@ Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 
 - Bild des Nutzers (23:02): oben "Neustart nötig: Alarmageddon (1.154.0 → 1.156.0)", darunter dieselbe Zeile noch "Update läuft: 50 %". Ursache: `restart_pending` vergleicht das manifest.json auf der Platte mit dem laufenden Code, der Marketplace schreibt es aber früh; der Hinweis stand also mitten im Herunterladen, und der Knopf "Neu starten" lud zum Abbruch ein. Mögliche Verbindung zur Meldung "Update fertig, nach Neustart wieder offen": ein Neustart während des Herunterladens lässt das Update unvollständig (nicht an einer echten Installation bestätigt).
 - `restart_pending._installing`: hält der Marketplace (oder HACS) gerade eine Update-Entität mit `in_progress`, gibt `async_pending` nichts zurück und speichert auch nichts zwischen (nach dem Ende ist der Hinweis sofort da). Firmware-Updates anderer Quellen halten ihn nicht zurück. Test `test_no_hint_while_the_marketplace_is_still_installing`.
-- Offen: Der Knopf "Home Assistant neu starten" (Kopf der App "Updates") warnt nicht, wenn ein Update läuft.
+- Rückfrage bei laufendem Update (Wunsch des Nutzers, gleiche Version, Tag stand noch aus): `device-panel.js` `_updatesRunning()` (Update-Entitäten mit `in_progress` und die Warteschlange der App) und `_askRestart(onYes)` ersetzen die direkten `_askConfirm`-Aufrufe in `updapp.js` und `apps.js`; Texte `restartBusyTitle/Note/No/Yes`, "Warten" hat den Fokus. Suite `restartbusy-e2e`. PANEL_VERSION 576.
 
 ## Stand (2.254.2, Fuss der Fenster ohne Unschärfe)
 

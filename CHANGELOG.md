@@ -9,12 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [2.254.3] - 2026-12-05
 
-Fix: no "Restart needed" while an update is still being installed.
+Fix: no "Restart needed" while an update is still being installed; the restart asks first if an update is running.
+
+### Changed
+
+- **Restarting Home Assistant while an update is running asks first:** if an update is being installed (the queue of the app "Updates" or any update entity that reports progress), the question before every restart (the button in the app "Updates", the button in its hint and the one in the launcher) now says "An update is still running", names it and offers "Wait" as the safe answer; "Restart anyway" restarts. Without a running update the usual question stays.
 
 ### Fixed
 
 - **"Restart needed" appeared in the middle of an update:** the Marketplace (or HACS) writes the new files of an integration early, so the hint "Restart needed" (files on disk newer than the running code) showed while the row in the app "Updates" still read "Update running: 50 %". The button "Restart" invited to restart in the middle of the download, which can leave the update unfinished. While an update of the Marketplace or HACS is running, the hint (and with it the red dot on the launcher) no longer shows; it appears as soon as the update has finished. Updates from other sources (device firmware and others) do not hold it back.
-- **Tests:** a new Python test with exactly this course (files already new, update at 50 %).
+- **Tests:** a new Python test with exactly this course (files already new, update at 50 %), and the new suite `restartbusy-e2e` for the question.
 
 ## [2.254.2] - 2026-12-04
 

@@ -77,7 +77,7 @@ export class UpdApp {
       if (act === "close") this.close();
       else if (act === "check") this.check();
       // Wie in der Kopfzeile des Launchers: immer erst die Rückfrage, die sichere Antwort hat den Fokus (seit 2.211.0)
-      else if (act === "restart") this.host._askConfirm({ title: "restartTitle", note: "restartNote", no: "restartNo", yes: "restartYes", noIcon: "close", yesIcon: "power" }, () => this.restartNow());
+      else if (act === "restart") this.host._askRestart(() => this.restartNow());
       else if (act === "filter") this.setFilter(el.dataset.key);
       else if (act === "next") {
         this.ui.step = "confirm";

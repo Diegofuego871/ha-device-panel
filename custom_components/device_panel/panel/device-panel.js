@@ -4345,6 +4345,27 @@ class DevicePanel extends HTMLElement {
     dlg.querySelector('[data-dd="no"]')?.focus({ preventScroll: true });
   }
 
+  // Namen der Updates, die gerade eingespielt werden (seit 2.254.3): Update-Entitäten mit "in_progress" und was die Warteschlange der App "Updates" abarbeitet
+  _updatesRunning() {
+    const names = new Set();
+    for (const [id, st] of Object.entries(this._hass?.states || {})) {
+      if (id.startsWith("update.") && st.attributes?.in_progress) names.add(String(st.attributes.title || st.attributes.friendly_name || id));
+    }
+    for (const q of this._updApp?.data?.queue || []) if (q.status === "running" || q.status === "waiting") names.add(q.title);
+    return [...names];
+  }
+
+  // Rückfrage vor jedem Neustart von Home Assistant (Launcher, App "Updates"): läuft ein Update, sagt sie es und bietet "Warten" an (seit 2.254.3; ein
+  // Neustart mitten im Herunterladen kann das Update unvollständig lassen). Die sichere Antwort hat in beiden Fällen den Fokus.
+  _askRestart(onYes) {
+    const running = this._updatesRunning();
+    if (running.length) {
+      this._askConfirm({ title: "restartBusyTitle", note: "restartBusyNote", no: "restartBusyNo", yes: "restartBusyYes", noIcon: "close", yesIcon: "power", args: [running.slice(0, 3).join(", ") + (running.length > 3 ? ` +${running.length - 3}` : "")] }, onYes);
+    } else {
+      this._askConfirm({ title: "restartTitle", note: "restartNote", no: "restartNo", yes: "restartYes", noIcon: "close", yesIcon: "power" }, onYes);
+    }
+  }
+
   // Home Assistant neu starten (Knopf im Launcher, seit 2.81.0): erst nach der Rückfrage. Den Dienst prüft HA selbst (nur Administratoren)
   // und lehnt bei ungültiger Konfiguration ab; beim Neustart bricht die Verbindung ab, das ist kein Fehler.
   async _restartHa() {

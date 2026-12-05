@@ -1215,7 +1215,7 @@ export class AppLauncher {
         return this.open(id);
       case "restart":
         // Immer mit Rückfrage; die sichere Antwort hat den Fokus
-        return this.host._askConfirm({ title: "restartTitle", note: "restartNote", no: "restartNo", yes: "restartYes", yesIcon: "power" }, () => this.host._restartHa());
+        return this.host._askRestart(() => this.host._restartHa());
       case "ext":
         // Verweis öffnet von selbst in einem neuen Tab; Fenster danach zu
         window.setTimeout(() => this.close(), 0);
