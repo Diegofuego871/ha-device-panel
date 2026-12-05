@@ -16,7 +16,10 @@ from pathlib import Path
 from typing import Any
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.loader import async_get_custom_components, async_get_loaded_integration, IntegrationNotLoaded
+
+from .const import MARKET_PLATFORMS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -46,11 +49,29 @@ def scan(entries: list[tuple[str, str, str | None, str]]) -> list[dict[str, str]
     return sorted(out, key=lambda i: i["name"].casefold())
 
 
+def _installing(hass: HomeAssistant) -> bool:
+    """
+    Schreibt der Marketplace (oder HACS) gerade Dateien? Dann steht das neue manifest.json schon auf der Platte, die Integration aber noch nicht
+    fertig da: ein Neustart jetzt bräche das Update ab (Meldung des Nutzers, 2.254.3: der Hinweis "Neustart nötig" stand bei "Update läuft: 50 %").
+    """
+    registry = er.async_get(hass)
+    for state in hass.states.async_all("update"):
+        if not state.attributes.get("in_progress"):
+            continue
+        entry = registry.async_get(state.entity_id)
+        if entry is not None and entry.platform in MARKET_PLATFORMS:
+            return True
+    return False
+
+
 async def async_pending(hass: HomeAssistant, cached: bool = False) -> list[dict[str, str]]:
     """
     Geladene eigene Integrationen, deren Dateien eine andere Version tragen als die laufende. cached (die Geräteliste) darf eine bis zu CACHE_S
     alte Antwort nehmen; die App "Updates" liest immer frisch.
     """
+    # Solange ein Update läuft, gibt es noch keinen Neustart-Hinweis (und er wird auch nicht zwischengespeichert: nach dem Ende steht er sofort da)
+    if _installing(hass):
+        return []
     now = time.monotonic()
     if cached:
         hit = hass.data.get(_CACHE_KEY)

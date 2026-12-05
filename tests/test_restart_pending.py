@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.device_panel import restart_pending
@@ -132,3 +133,30 @@ async def test_any_failure_means_nothing_pending(hass: HomeAssistant, monkeypatc
     hass.config.components.add("alarm")
     assert await restart_pending.async_pending(hass) == []
     assert await restart_pending.async_pending(hass, cached=True) == []
+
+
+async def test_no_hint_while_the_marketplace_is_still_installing(hass: HomeAssistant, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    Der Marketplace schreibt das neue manifest.json früh, die Zeile in der App steht noch bei "Update läuft: 50 %" (Bild des Nutzers, 2.254.3):
+    ein Neustart in diesem Augenblick bräche das Update ab. Der Hinweis erscheint erst, wenn die Update-Entität nicht mehr läuft.
+    """
+    _write(tmp_path / "alarm", "1.156.0")
+    comps = {"alarm": SimpleNamespace(domain="alarm", name="Alarmageddon", version="1.154.0", file_path=tmp_path / "alarm")}
+
+    async def fake_custom(_hass: HomeAssistant) -> dict[str, Any]:
+        return comps
+
+    monkeypatch.setattr(restart_pending, "async_get_custom_components", fake_custom)
+    hass.config.components.add("alarm")
+    entity = er.async_get(hass).async_get_or_create("update", "marketplace", "alarm_update", suggested_object_id="alarm_update").entity_id
+    hass.states.async_set(entity, "on", {"installed_version": "1.154.0", "latest_version": "1.156.0", "in_progress": 50})
+    # Läuft: nichts, auch nicht aus dem Zwischenspeicher
+    assert await restart_pending.async_pending(hass) == []
+    assert await restart_pending.async_pending(hass, cached=True) == []
+    # Fertig: der Hinweis ist sofort da (kein Warten auf den Zwischenspeicher)
+    hass.states.async_set(entity, "off", {"installed_version": "1.156.0", "latest_version": "1.156.0", "in_progress": False})
+    assert [r["domain"] for r in await restart_pending.async_pending(hass, cached=True)] == ["alarm"]
+    # Das Update einer anderen Quelle (Gerät, Firmware) hält den Hinweis nicht zurück
+    other = er.async_get(hass).async_get_or_create("update", "hue", "fw", suggested_object_id="fw").entity_id
+    hass.states.async_set(other, "on", {"in_progress": 30})
+    assert [r["domain"] for r in await restart_pending.async_pending(hass)] == ["alarm"]

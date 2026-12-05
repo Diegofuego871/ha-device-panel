@@ -7,6 +7,15 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.254.3] - 2026-12-05
+
+Fix: no "Restart needed" while an update is still being installed.
+
+### Fixed
+
+- **"Restart needed" appeared in the middle of an update:** the Marketplace (or HACS) writes the new files of an integration early, so the hint "Restart needed" (files on disk newer than the running code) showed while the row in the app "Updates" still read "Update running: 50 %". The button "Restart" invited to restart in the middle of the download, which can leave the update unfinished. While an update of the Marketplace or HACS is running, the hint (and with it the red dot on the launcher) no longer shows; it appears as soon as the update has finished. Updates from other sources (device firmware and others) do not hold it back.
+- **Tests:** a new Python test with exactly this course (files already new, update at 50 %).
+
 ## [2.254.2] - 2026-12-04
 
 Fix: no more dark line through the last row of a window on the iPhone.
@@ -6711,6 +6720,7 @@ First pre-release.
   GitHub Actions for HACS/hassfest validation and tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.254.3]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.254.3
 [2.254.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.254.2
 [2.254.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.254.1
 [2.254.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.254.0

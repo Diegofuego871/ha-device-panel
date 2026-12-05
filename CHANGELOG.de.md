@@ -7,6 +7,15 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.254.3] - 2026-12-05
+
+Korrektur: kein "Neustart nötig", solange ein Update noch eingespielt wird.
+
+### Behoben
+
+- **"Neustart nötig" erschien mitten im Update:** Der Marketplace (oder HACS) schreibt die neuen Dateien einer Integration früh, darum erschien der Hinweis "Neustart nötig" (Dateien auf der Platte neuer als der laufende Code), während die Zeile in der App "Updates" noch "Update läuft: 50 %" zeigte. Der Knopf "Neu starten" lud dazu ein, mitten im Herunterladen neu zu starten, wodurch das Update unvollständig bleiben kann. Solange ein Update des Marketplace oder von HACS läuft, erscheint der Hinweis (und damit der rote Punkt am Launcher) nicht mehr; er kommt, sobald das Update fertig ist. Updates anderer Quellen (Geräte-Firmware und andere) halten ihn nicht zurück.
+- **Tests:** ein neuer Python-Test mit genau diesem Ablauf (Dateien schon neu, Update bei 50 %).
+
 ## [2.254.2] - 2026-12-04
 
 Korrektur: keine dunkle Linie mehr durch die letzte Zeile eines Fensters auf dem iPhone.
@@ -6812,6 +6821,7 @@ Erste Vorabversion.
   GitHub Actions für die Prüfungen von HACS und hassfest sowie die Tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.254.3]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.254.3
 [2.254.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.254.2
 [2.254.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.254.1
 [2.254.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.254.0

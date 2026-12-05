@@ -11,6 +11,12 @@ Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 
 - `charge.py` `known_rechargeable`: Lademeldung gilt (global + Gerät/Integration), oder am Gerät ausdrücklich "Ein", oder Live-Aktivität für das Gerät an; `rechargeable()` und `charging_of()` nutzen sie (vorher nur `enabled()` mit globalem Schalter). Test `test_rechargeable_by_device_charge_or_live`.
 
+## Stand (2.254.3, kein Neustart-Hinweis während eines Marketplace-Updates)
+
+- Bild des Nutzers (23:02): oben "Neustart nötig: Alarmageddon (1.154.0 → 1.156.0)", darunter dieselbe Zeile noch "Update läuft: 50 %". Ursache: `restart_pending` vergleicht das manifest.json auf der Platte mit dem laufenden Code, der Marketplace schreibt es aber früh; der Hinweis stand also mitten im Herunterladen, und der Knopf "Neu starten" lud zum Abbruch ein. Mögliche Verbindung zur Meldung "Update fertig, nach Neustart wieder offen": ein Neustart während des Herunterladens lässt das Update unvollständig (nicht an einer echten Installation bestätigt).
+- `restart_pending._installing`: hält der Marketplace (oder HACS) gerade eine Update-Entität mit `in_progress`, gibt `async_pending` nichts zurück und speichert auch nichts zwischen (nach dem Ende ist der Hinweis sofort da). Firmware-Updates anderer Quellen halten ihn nicht zurück. Test `test_no_hint_while_the_marketplace_is_still_installing`.
+- Offen: Der Knopf "Home Assistant neu starten" (Kopf der App "Updates") warnt nicht, wenn ein Update läuft.
+
 ## Stand (2.254.2, Fuss der Fenster ohne Unschärfe)
 
 - Bilder des Nutzers (iPhone, zwei Hue-Dimmer): dunkle Linie quer durch die erste Zeile der Kachel "Zuletzt gemeldet". Gemessen in beiden Bildern: die Linie liegt genau 42 px über der Oberkante des Fusses (`.dlg-actions`), also 3 × den Radius der Unschärfe (`backdrop-filter: blur(14px)`); WebKit zieht die Kante der Unschärfe so weit über das Element hinaus. Entscheid des Nutzers: Fuss ohne Unschärfe (statt mehr Abstand unten, der die Linie beim Scrollen nicht verhindert hätte).
