@@ -99,32 +99,47 @@ button { font: inherit; color: inherit; }
 .apps-btn.dot-warn::after, .app-pin.dot-warn::after { background: var(--dp-warning); }
 /* Geräte-Updates (seit 2.164.0): Hinweis, kein Fehler; Punkt und Sternschnuppe in der Hauptfarbe des Panels */
 .apps-btn.dot-info::after, .app-pin.dot-info::after { background: var(--dp-primary); }
-/* Sternschnuppe (seit 2.147.0, docs/mockups/shootingstar-v1, A; seit 2.149.0 ist der Punkt selbst die Sternschnuppe): alle 10 Sekunden löst sich der Punkt vom Knopf mit Punkt
-   (Launcher, angeheftete Apps, Zahnrad), huscht mit Schweif und wechselndem Tempo einmal um die Linie und setzt sich kurz vergrössert wieder hin. Farbe wie der Punkt (rot, bei Orange orange).
-   Läuft auch bei "Bewegung reduzieren" (seit 2.156.1), abschaltbar im Panel (Einstellungen › Panel › Allgemein, "Animationen"). Alle Knöpfe laufen im Gleichschritt (seit 2.150.0, syncBeats in device-panel.js (Start an der nächsten vollen 10 Sekunden); der Messpunkt des Ausfall-Pulses startet im selben Takt). */
-.gear-btn.has-dot, .apps-btn.has-dot, .app-pin.has-dot, .dlg-act.has-dot { --cm: var(--dp-error); --cd: 0s; }
+/* Sternschnuppe (seit 2.147.0, docs/mockups/shootingstar-v1, A): alle 10 Sekunden fährt der Punkt einmal um den Knopf (Launcher, angeheftete Apps, Zahnrad, Protokoll-Knöpfe).
+   Farbe wie der Punkt (rot, bei Orange orange, blau bei Hinweisen). Läuft auch bei "Bewegung reduzieren" (seit 2.156.1), abschaltbar im Panel (Einstellungen › Panel › Allgemein,
+   "Animationen"). Alle Knöpfe laufen im Gleichschritt (seit 2.150.0, syncBeats in device-panel.js; der Messpunkt des Ausfall-Pulses startet im selben Takt).
+   Seit 2.255.0 wie der Komet in Alarmageddon (Wunsch des Nutzers 2026-12-06): der Punkt bleibt während der Fahrt sichtbar und ist der Kopf des Kometen, der Schweif zieht hinter
+   ihm her. Er schwillt kurz an, rast mit Anlauf los und bremst vor dem Ziel (eine einzige Kurve), blitzt beim Ankommen gross und hell auf, und ein Ring breitet sich aus.
+   Punkt und Schweif drehen um die Knopfmitte mit derselben Kurve und denselben Schlüsselbildern, so bleibt der Kopf des Schweifs genau auf dem Punkt.
+   --cs ist die Knopfgrösse (42 px, am Handy 38 px), --cr der Abstand des Punktes von der Mitte je Achse (der Punkt liegt bei 45 Grad). */
+.gear-btn.has-dot, .apps-btn.has-dot, .app-pin.has-dot, .dlg-act.has-dot { --cm: var(--dp-error); --cd: 0s; --cs: 42px; --cr: calc(var(--cs) / 2 - 9px); }
 .apps-btn.has-dot.dot-warn, .app-pin.has-dot.dot-warn { --cm: var(--dp-warning); }
 .apps-btn.has-dot.dot-info, .app-pin.has-dot.dot-info { --cm: var(--dp-primary); }
-.gear-btn.has-dot::before, .apps-btn.has-dot::before, .app-pin.has-dot::before, .dlg-act.has-dot::before { content: ""; position: absolute; inset: -1px; border-radius: 50%; pointer-events: none; opacity: 0;
-  background: conic-gradient(from 0deg, transparent 0deg, transparent 240deg, color-mix(in srgb, var(--cm) 14%, transparent) 240deg, color-mix(in srgb, var(--cm) 92%, #fff) 354deg, #fff3e0 358deg, transparent 360deg);
+/* Schweif: Ring um die Knopfmitte, dessen 3-px-Band genau auf der Bahn des Punktes liegt (Radius 1,414 × --cr). Der Kopf liegt bei 358 Grad des Verlaufs; mit 47 Grad Drehung
+   steht er auf dem Punkt. Eigene Zeitleiste für die Deckkraft (dp-comet-vis, gleichmässig), weil die Drehung der Kurve folgt. */
+.gear-btn.has-dot::before, .apps-btn.has-dot::before, .app-pin.has-dot::before, .dlg-act.has-dot::before { content: ""; position: absolute; inset: calc(var(--cs) / 2 - 2.5px - 1.4142 * var(--cr));
+  border-radius: 50%; pointer-events: none; opacity: 0; transform: rotate(47deg);
+  background: conic-gradient(from 0deg, transparent 0deg, transparent 250deg, color-mix(in srgb, var(--cm) 12%, transparent) 250deg, color-mix(in srgb, var(--cm) 90%, #fff) 354deg, #fff3e0 358deg, transparent 360deg);
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px)); mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px));
-  animation: dp-comet 10s linear 0s infinite; }
-.gear-btn.has-dot::after, .apps-btn.has-dot::after, .app-pin.has-dot::after, .dlg-act.has-dot::after { animation: dp-land 10s linear 0s infinite; }
+  animation: dp-comet 10s linear 0s infinite, dp-comet-vis 10s linear 0s infinite; }
+/* Der Punkt dreht um die Knopfmitte (Ursprung von seiner linken oberen Ecke aus gemessen) und wird dabei um seine eigene Mitte vergrössert; der Ring der Explosion ist sein Umriss */
+.gear-btn.has-dot::after, .apps-btn.has-dot::after, .app-pin.has-dot::after, .dlg-act.has-dot::after { transform-origin: calc(14px - var(--cs) / 2) calc(var(--cs) / 2 - 4px);
+  outline: 1.5px solid transparent; outline-offset: 0; animation: dp-land 10s linear 0s infinite; }
 @keyframes dp-comet {
-  0% { transform: rotate(15deg); opacity: 0; }
-  0.8% { transform: rotate(45deg); opacity: 1; }
-  10.2% { transform: rotate(405deg); opacity: 1; }
-  10.8%, 100% { transform: rotate(428deg); opacity: 0; }
+  0%, 2% { transform: rotate(47deg); animation-timing-function: cubic-bezier(.5, 0, .3, 1); }
+  15%, 100% { transform: rotate(407deg); }
 }
-/* Der Punkt selbst ist die Sternschnuppe: er verschwindet, wenn sie losfliegt (kein zweites Leuchten am alten Platz),
-   erscheint beim Ankommen kurz vergrössert mit Ring und setzt sich dann wieder auf seine Grösse. Der Flug ist eine einzige
-   gleichmässige Bewegung (linear, ohne Halt zwischen Schlüsselbildern). */
+@keyframes dp-comet-vis {
+  0%, 2% { opacity: 0; }
+  4.3%, 13.4% { opacity: 1; }
+  15%, 100% { opacity: 0; }
+}
 @keyframes dp-land {
-  0% { transform: scale(1); opacity: 1; box-shadow: 0 0 0 0 transparent; }
-  0.8%, 10% { transform: scale(0.3); opacity: 0; box-shadow: 0 0 0 0 transparent; }
-  10.2% { transform: scale(1.6); opacity: 1; box-shadow: 0 0 0 0 color-mix(in srgb, var(--cm) 70%, transparent); }
-  13% { transform: scale(1.3); opacity: 1; }
-  18%, 100% { transform: scale(1); opacity: 1; box-shadow: 0 0 0 8px transparent; }
+  0% { transform: rotate(0deg) translate(var(--cr), calc(-1 * var(--cr))) scale(1) translate(calc(-1 * var(--cr)), var(--cr)); box-shadow: 0 0 0 0 transparent; filter: none; }
+  2% { transform: rotate(0deg) translate(var(--cr), calc(-1 * var(--cr))) scale(1.2) translate(calc(-1 * var(--cr)), var(--cr));
+    box-shadow: 0 0 4px 0.6px color-mix(in srgb, var(--cm) 60%, #fff); filter: brightness(1.3); animation-timing-function: cubic-bezier(.5, 0, .3, 1); }
+  14.99% { transform: rotate(360deg) translate(var(--cr), calc(-1 * var(--cr))) scale(1.2) translate(calc(-1 * var(--cr)), var(--cr));
+    box-shadow: 0 0 4px 0.6px color-mix(in srgb, var(--cm) 60%, #fff); filter: brightness(1.3); outline-color: transparent; outline-offset: 0; }
+  15% { transform: rotate(360deg) translate(var(--cr), calc(-1 * var(--cr))) scale(2.2) translate(calc(-1 * var(--cr)), var(--cr));
+    box-shadow: 0 0 10px 4px color-mix(in srgb, var(--cm) 70%, #fff); filter: brightness(1.8); outline-color: color-mix(in srgb, var(--cm) 85%, #fff); outline-offset: 0; }
+  17.5% { transform: rotate(360deg) translate(var(--cr), calc(-1 * var(--cr))) scale(1.3) translate(calc(-1 * var(--cr)), var(--cr));
+    box-shadow: 0 0 8px 3px transparent; filter: brightness(1.3); outline-color: color-mix(in srgb, var(--cm) 30%, transparent); outline-offset: 7px; }
+  21.5%, 100% { transform: rotate(360deg) translate(var(--cr), calc(-1 * var(--cr))) scale(1) translate(calc(-1 * var(--cr)), var(--cr));
+    box-shadow: 0 0 0 0 transparent; filter: none; outline-color: transparent; outline-offset: 15px; }
 }
 :host([data-anim="off"]) .gear-btn.has-dot::before, :host([data-anim="off"]) .apps-btn.has-dot::before, :host([data-anim="off"]) .app-pin.has-dot::before, :host([data-anim="off"]) .dlg-act.has-dot::before { animation: none; opacity: 0; }
 :host([data-anim="off"]) .gear-btn.has-dot::after, :host([data-anim="off"]) .apps-btn.has-dot::after, :host([data-anim="off"]) .app-pin.has-dot::after, :host([data-anim="off"]) .dlg-act.has-dot::after { animation: none; }
@@ -1669,6 +1684,7 @@ button.pill.live.off:hover { background: var(--dp-hover); }
   dialog.settings[open] > * { flex-shrink: 0; }
   dialog.settings[open] > .dlg-body { flex-grow: 1; }
   .toolbar .gear-btn, .toolbar .rtall-btn, .toolbar .apps-btn, .dlg-close, .dlg-act, .dlg-fav { width: 38px; height: 38px; }
+  .toolbar .gear-btn.has-dot, .toolbar .apps-btn.has-dot, .toolbar .app-pin.has-dot, .dlg-act.has-dot { --cs: 38px; } /* Bahn des Kometen (siehe Sternschnuppe) */
   /* Handy: Protokoll und Herz 14 px auseinander wie die angehefteten Apps der Kopfzeile; Strich mittig zu 38-px-Knöpfen */
   .dlg-head-log { margin-right: 0; }
   /* Das Popup ist am Handy Vollbild: die Knöpfe sitzen 6 px höher, auf gleicher Höhe wie die Knöpfe der Kopfzeile des Panels (12 px vom oberen Rand, wie in den anderen Vollbild-Fenstern); der Strich bleibt mittig dazu */

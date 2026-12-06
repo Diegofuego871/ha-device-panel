@@ -7,6 +7,15 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.255.0] - 2026-12-06
+
+The shooting star at a dot now behaves like a comet: the dot flies along, the tail follows it, and it flashes brightly on arrival.
+
+### Changed
+
+- **Comet at the dot:** every 10 seconds the dot at the launcher button, at pinned apps, at the gear (red: restart needed) and at the history buttons of the windows circles its button once, now like the comet in Alarmageddon. The dot itself is the head of the comet and stays visible the whole way (before, it disappeared while the tail flew), slightly enlarged and glowing; the tail is drawn behind it and always ends exactly on the dot. It swells briefly, starts with a run-up and brakes before the end (one smooth curve instead of a steady speed), then flashes large and bright on arrival while a ring spreads out from it and fades. Colours as before (red, orange, blue like the dot); all buttons stay in step, and the animations can still be switched off (Settings › Panel › General).
+- **Tests:** the suite `comet-e2e` checks the dot during the flight (visible, enlarged, on its way), that the head of the tail lies on the dot, the flash and the ring on arrival and the rest state afterwards.
+
 ## [2.254.3] - 2026-12-05
 
 Fix: no "Restart needed" while an update is still being installed; the restart asks first if an update is running.
@@ -6724,6 +6733,7 @@ First pre-release.
   GitHub Actions for HACS/hassfest validation and tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.255.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.255.0
 [2.254.3]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.254.3
 [2.254.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.254.2
 [2.254.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.254.1

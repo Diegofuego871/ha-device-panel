@@ -7,6 +7,15 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.255.0] - 2026-12-06
+
+Die Sternschnuppe am Punkt verhält sich jetzt wie ein Komet: der Punkt fliegt mit, der Schweif folgt ihm, und er blitzt beim Ankommen hell auf.
+
+### Geändert
+
+- **Komet am Punkt:** Alle 10 Sekunden fährt der Punkt am Launcher-Knopf, an angehefteten Apps, am Zahnrad (rot: Neustart nötig) und an den Protokoll-Knöpfen der Fenster einmal um seinen Knopf, jetzt wie der Komet in Alarmageddon. Der Punkt selbst ist der Kopf des Kometen und bleibt die ganze Fahrt sichtbar (vorher verschwand er, während der Schweif flog), leicht vergrössert und leuchtend; der Schweif zieht hinter ihm her und endet immer genau auf dem Punkt. Er schwillt kurz an, startet mit Anlauf und bremst vor dem Ziel (eine einzige weiche Kurve statt gleichmässigem Tempo), blitzt beim Ankommen gross und hell auf, und ein Ring breitet sich von ihm aus und verglimmt. Farben wie bisher (rot, orange, blau wie der Punkt); alle Knöpfe laufen weiter im Gleichschritt, und die Animationen lassen sich weiterhin abschalten (Einstellungen › Panel › Allgemein).
+- **Tests:** Die Suite `comet-e2e` prüft den Punkt im Flug (sichtbar, vergrössert, unterwegs), dass der Kopf des Schweifs auf dem Punkt liegt, das Aufblitzen und den Ring beim Ankommen und die Ruhe danach.
+
 ## [2.254.3] - 2026-12-05
 
 Korrektur: kein "Neustart nötig", solange ein Update noch eingespielt wird; der Neustart fragt nach, wenn ein Update läuft.
@@ -6825,6 +6834,7 @@ Erste Vorabversion.
   GitHub Actions für die Prüfungen von HACS und hassfest sowie die Tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.255.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.255.0
 [2.254.3]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.254.3
 [2.254.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.254.2
 [2.254.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.254.1

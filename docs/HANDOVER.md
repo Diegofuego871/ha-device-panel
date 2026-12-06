@@ -11,6 +11,15 @@ Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 
 - `charge.py` `known_rechargeable`: Lademeldung gilt (global + Gerät/Integration), oder am Gerät ausdrücklich "Ein", oder Live-Aktivität für das Gerät an; `rechargeable()` und `charging_of()` nutzen sie (vorher nur `enabled()` mit globalem Schalter). Test `test_rechargeable_by_device_charge_or_live`.
 
+## Stand (2.255.0, Komet wie in Alarmageddon)
+
+- Wunsch des Nutzers: die Sternschnuppe am Punkt wie der Komet in Alarmageddon (`panel/styles.js` dort: `ag-wz-orbit`, `ag-wz-land`, Schweif `::before`, `ag-wz-burst`), ohne Zauberstab, an allen Knöpfen mit Punkt.
+- `styles.js` Abschnitt "Sternschnuppe": der Punkt (`::after`) dreht um die Knopfmitte (`transform-origin` aus `--cs` = Knopfgrösse 42/38 px, `--cr` = Abstand je Achse) und wird um seine eigene Mitte skaliert
+  (`rotate translate scale translate`, gleiche Funktionsliste in allen Schlüsselbildern). Der Schweif (`::before`) ist ein Ring, dessen Band auf der Bahn des Punktes liegt, mit `rotate(47deg)` steht sein Kopf auf dem Punkt;
+  Drehung (`dp-comet`) und Punkt (`dp-land`) haben dieselben Schlüsselbilder (2 % → 15 %, `cubic-bezier(.5, 0, .3, 1)`), die Deckkraft des Schweifs eine eigene, gleichmässige Zeitleiste (`dp-comet-vis`, in `BEAT_RE`).
+  Aufblitzen bei 15 % (scale 2.2, Leuchten, `brightness(1.8)`), Ring der Explosion = `outline` des Punktes mit wachsendem `outline-offset`. Takt weiter 10 s.
+- Geprüft in Chromium (Desktop, Handy, hell/dunkel, rot am Zahnrad); `outline` folgt der Rundung in Safari erst ab 16.4.
+
 ## Stand (2.254.3, kein Neustart-Hinweis während eines Marketplace-Updates)
 
 - Bild des Nutzers (23:02): oben "Neustart nötig: Alarmageddon (1.154.0 → 1.156.0)", darunter dieselbe Zeile noch "Update läuft: 50 %". Ursache: `restart_pending` vergleicht das manifest.json auf der Platte mit dem laufenden Code, der Marketplace schreibt es aber früh; der Hinweis stand also mitten im Herunterladen, und der Knopf "Neu starten" lud zum Abbruch ein. Mögliche Verbindung zur Meldung "Update fertig, nach Neustart wieder offen": ein Neustart während des Herunterladens lässt das Update unvollständig (nicht an einer echten Installation bestätigt).

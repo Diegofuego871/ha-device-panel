@@ -57,7 +57,7 @@ for (const lang of ["de", "en"]) {
     // Routinen-Fenster: Sternschnuppe am Protokoll-Knopf, Protokoll mit Filter "Fehlgeschlagen", Öffnen quittiert
     await ev(`r.host._openRtAll()`);
     await wait(`return !!r.querySelector('dialog.rtall-dlg .dlg-act[data-proto="routine"]')`);
-    check(`[${tag}] Routinen-Fenster: Protokoll-Knopf mit Punkt`, await ev(`const x = r.querySelector('dialog.rtall-dlg .dlg-act[data-proto="routine"]'); return x.classList.contains("has-dot") && getComputedStyle(x, "::before").animationName === "dp-comet"`));
+    check(`[${tag}] Routinen-Fenster: Protokoll-Knopf mit Punkt`, await ev(`const x = r.querySelector('dialog.rtall-dlg .dlg-act[data-proto="routine"]'); return x.classList.contains("has-dot") && getComputedStyle(x, "::before").animationName === "dp-comet, dp-comet-vis"`));
     await p.evaluate(() => { window.__wsCalls = []; });
     await tap('dialog.rtall-dlg .dlg-act[data-proto="routine"]');
     check(`[${tag}] Protokoll öffnet auf "Routinen" mit gewähltem Filter "Fehlgeschlagen"`, await wait(`const d = r.querySelector("dialog.proto-dlg"); const c = d?.querySelector('[data-pr="filter"][data-v="failed"]'); return !!d?.open && !!c && c.classList.contains("on")`));
@@ -76,7 +76,7 @@ for (const lang of ["de", "en"]) {
     await ev(`r.host._closeDevice?.()`);
     await ev(`r.host._openDevice("d")`);
     await wait(`return !!r.querySelector("dialog.device .dlg-head-log")`);
-    check(`[${tag}] betroffenes Gerät: Protokoll-Knopf mit Punkt`, await ev(`const x = r.querySelector("dialog.device .dlg-head-log"); return x.classList.contains("has-dot") && getComputedStyle(x, "::before").animationName === "dp-comet"`));
+    check(`[${tag}] betroffenes Gerät: Protokoll-Knopf mit Punkt`, await ev(`const x = r.querySelector("dialog.device .dlg-head-log"); return x.classList.contains("has-dot") && getComputedStyle(x, "::before").animationName === "dp-comet, dp-comet-vis"`));
     await p.evaluate(() => { window.__wsCalls = []; });
     await tap("dialog.device .dlg-head-log");
     check(`[${tag}] Geräte-Protokoll öffnet auf "Routinen" mit Filter "Fehlgeschlagen"`, await wait(`const d = r.querySelector("dialog.proto-dlg"); const c = d?.querySelector('[data-pr="filter"][data-v="failed"]'); return !!d?.open && !!c && c.classList.contains("on")`));

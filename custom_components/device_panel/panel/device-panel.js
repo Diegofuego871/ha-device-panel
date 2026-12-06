@@ -158,12 +158,12 @@ function setHtml(el, html) {
   return true;
 }
 
-// Sternschnuppen am Punkt (dp-comet, dp-land) und Messpunkt des Ausfall-Pulses (pd…) laufen im selben 10-Sekunden-Takt und starten zugleich
+// Sternschnuppen am Punkt (dp-comet, dp-comet-vis, dp-land) und Messpunkt des Ausfall-Pulses (pd…) laufen im selben 10-Sekunden-Takt und starten zugleich
 // (seit 2.150.0, Start-Ausrichtung seit 2.150.1, Weiterlauf beim Neuaufbau seit 2.151.1): jede CSS-Animation beginnt beim Aufbau ihres Elements, also zu verschiedenen Zeiten. Jede neue wartet über ihre Verzögerung
 // bis zur nächsten vollen 10 Sekunden der Zeitleiste und beginnt dann am Anfang ihres Laufs; so sind alle phasengleich, und nichts springt mitten
 // in den Lauf (das Aufblitzen des Messpunkts am Linienende beim Aufbau). Pausierte (Tests) bleiben unberührt.
 const BEAT_MS = 10000;
-const BEAT_RE = /^(dp-comet|dp-land|pd[0-9a-z]+)$/;
+const BEAT_RE = /^(dp-comet|dp-comet-vis|dp-land|pd[0-9a-z]+)$/;
 const beatMod = (x) => ((x % BEAT_MS) + BEAT_MS) % BEAT_MS;
 // Ausgerichtet = Start plus Verzögerung liegt auf einem vollen Takt (eine eben angelegte, noch nicht ausgerichtete Animation zählt nicht als laufend)
 function beatAligned(a) {

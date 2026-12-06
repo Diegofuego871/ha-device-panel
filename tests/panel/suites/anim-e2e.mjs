@@ -45,14 +45,14 @@ for (const lang of ["de", "en"]) {
     await ev(`r.host._debugOn = true; r.host._apps.paintDots()`);
     await wait(`return r.querySelector(".apps-btn").classList.contains("has-dot")`);
     let s = await state();
-    check(`[${tag}] Standard: Animationen an (Messpunkt da, Sternschnuppe läuft)`, s.attr === null && s.dot !== "none" && s.comet === "dp-comet", JSON.stringify(s));
+    check(`[${tag}] Standard: Animationen an (Messpunkt da, Sternschnuppe läuft)`, s.attr === null && s.dot !== "none" && /^dp-comet,/.test(s.comet), JSON.stringify(s));
     await openSettings();
     check(`[${tag}] Kapitel "${L.ttl}" mit Schalter "${L.opt}", Standard an`, (await ev(`return r.querySelector("[data-anim-set]").checked && r.querySelector("dialog.settings").textContent.includes(${JSON.stringify(L.ttl)}) && r.querySelector("dialog.settings").textContent.includes(${JSON.stringify(L.opt)})`)));
 
     // Entwurf: nichts ändert sich bis "Speichern"
     await tap("[data-anim-set]");
     s = await state();
-    check(`[${tag}] ausgeschaltet, noch nicht gespeichert: Animationen laufen weiter, Zeile markiert`, s.attr === null && s.comet === "dp-comet" && (await ev(`return !!r.querySelector("[data-anim-set]").closest(".opt.changed")`)), JSON.stringify(s));
+    check(`[${tag}] ausgeschaltet, noch nicht gespeichert: Animationen laufen weiter, Zeile markiert`, s.attr === null && /^dp-comet,/.test(s.comet) && (await ev(`return !!r.querySelector("[data-anim-set]").closest(".opt.changed")`)), JSON.stringify(s));
     await save();
     s = await state();
     check(`[${tag}] nach "Speichern": Messpunkt weg, Sternschnuppe steht`, s.attr === "off" && s.dot === "none" && s.comet === "none", JSON.stringify(s));
@@ -75,7 +75,7 @@ for (const lang of ["de", "en"]) {
     await wait(`return r.host.getAttribute("data-anim") === null`);
     await ev(`r.host._debugOn = true; r.host._apps.paintDots()`);
     s = await state();
-    check(`[${tag}] wieder an: Messpunkt und Sternschnuppe laufen`, s.attr === null && s.dot !== "none" && s.comet === "dp-comet", JSON.stringify(s));
+    check(`[${tag}] wieder an: Messpunkt und Sternschnuppe laufen`, s.attr === null && s.dot !== "none" && /^dp-comet,/.test(s.comet), JSON.stringify(s));
     check(`[${tag}] keine Skriptfehler`, errors.length === 0, errors.join("|"));
     await ctx.close();
   }
