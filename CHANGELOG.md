@@ -7,6 +7,15 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.256.1] - 2026-12-07
+
+Fix: the device window no longer rebuilds itself every minute because of the tile "Last reported".
+
+### Fixed
+
+- **Device window rebuilt itself every minute:** the text of the tile "Last reported" changes every minute ("4 min ago" → "5 min ago") and with every report of the device. Because it was part of the window, the whole window was built anew each time; on the iPhone a dark line then ran through the last row of tiles, always at this tile. Now only the tile itself is updated, and the window stays as it is. Not yet confirmed on an iPhone.
+- **Tests:** the suite `silent-e2e` checks that a new time only updates the tile and leaves the window standing.
+
 ## [2.256.0] - 2026-12-07
 
 The tile "Last reported" is shorter and leads to the entity that reported last.
@@ -6742,6 +6751,7 @@ First pre-release.
   GitHub Actions for HACS/hassfest validation and tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.256.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.256.1
 [2.256.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.256.0
 [2.255.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.255.0
 [2.254.3]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.254.3

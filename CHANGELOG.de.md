@@ -7,6 +7,15 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.256.1] - 2026-12-07
+
+Korrektur: Das Geräte-Fenster baut sich wegen der Kachel "Zuletzt gemeldet" nicht mehr jede Minute neu auf.
+
+### Behoben
+
+- **Geräte-Fenster baute sich jede Minute neu auf:** Der Text der Kachel "Zuletzt gemeldet" ändert sich jede Minute ("vor 4 Min." → "vor 5 Min.") und bei jeder Meldung des Geräts. Weil er Teil des Fensters war, wurde jedes Mal das ganze Fenster neu aufgebaut; auf dem iPhone lief dann eine dunkle Linie durch die letzte Kachelreihe, immer bei dieser Kachel. Jetzt wird nur noch die Kachel selbst nachgeführt, das Fenster bleibt stehen. Auf dem iPhone noch nicht bestätigt.
+- **Tests:** Die Suite `silent-e2e` prüft, dass eine neue Zeit nur die Kachel nachführt und das Fenster stehen lässt.
+
 ## [2.256.0] - 2026-12-07
 
 Die Kachel "Zuletzt gemeldet" ist kürzer und führt zur Entität, die zuletzt gemeldet hat.
@@ -6843,6 +6852,7 @@ Erste Vorabversion.
   GitHub Actions für die Prüfungen von HACS und hassfest sowie die Tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.256.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.256.1
 [2.256.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.256.0
 [2.255.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.255.0
 [2.254.3]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.254.3

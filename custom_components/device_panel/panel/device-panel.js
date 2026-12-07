@@ -5266,15 +5266,15 @@ class DevicePanel extends HTMLElement {
     tiles.push(this._tile(this._t("area"), text(d.area)));
     if (d.created_at) tiles.push(this._tile(this._t("added"), `${escape(this._fmtTime(Date.parse(d.created_at) / 1000, true, true))}${d.new ? `<small>${escape(this._t("newTag"))}</small>` : ""}`));
     // Zuletzt gemeldet (seit 2.252.0): immer sichtbar, weil die Angabe bei der Wahl der Zeit für "Ausfall bei Stille" hilft. Seit 2.256.0 nennt die Kachel
-    // die Entität nicht mehr (drei Zeilen waren am Handy zu viel; Wunsch des Nutzers 2026-12-07): ein Tipp führt zum Reiter "Entitäten", wo sie kurz aufleuchtet
-    const seenBody = d.last_seen
-      ? `${escape(this._seenText(d))}<small>${escape(this._fmtTime(Date.parse(d.last_seen) / 1000, true, true))}</small>${d.silent ? `<small class="seen-silent">${escape(this._t("seenSilent"))}</small>` : ""}`
-      : `<span class="t3">${escape(this._t("seenNone"))}</span>`;
-    const seenEnt = d.last_seen ? d.last_seen_entity : null;
+    // die Entität nicht mehr (drei Zeilen waren am Handy zu viel; Wunsch des Nutzers 2026-12-07): ein Tipp führt zum Reiter "Entitäten", wo sie kurz aufleuchtet.
+    // Seit 2.256.1 steht hier nur das Gerüst: Zeit, Entität und Hinweis setzt _paintSeen nach jedem Aufbau in die Kachel. Sonst änderte sich das HTML des
+    // ganzen Fensters jede Minute ("vor 4 Min." → "vor 5 Min.") und bei jeder Meldung des Geräts, und das Fenster baute sich jedes Mal komplett neu auf.
+    // Safari zog dabei eine dunkle Linie durch die letzte Kachelreihe (Bilder des Nutzers vom iPhone, nur bei dieser Kachel).
+    const hasEnt = Boolean(d.last_seen && d.last_seen_entity?.entity_id);
     tiles.push(
-      seenEnt?.entity_id
-        ? `<button type="button" class="tile tile-link seen-tile" data-dlg="seen-ent" data-entity="${escape(seenEnt.entity_id)}" title="${escape(this._t("seenOpen", seenEnt.name || seenEnt.entity_id))}" aria-label="${escape(this._t("seenOpen", seenEnt.name || seenEnt.entity_id))}"><div class="tile-k">${escape(this._t("lastSeen"))}</div><div class="tile-v">${seenBody}</div><span class="cbtn" aria-hidden="true">${mdi("chevronRight", 16)}</span></button>`
-        : this._tile(this._t("lastSeen"), seenBody, "seen-tile")
+      hasEnt
+        ? `<button type="button" class="tile tile-link seen-tile" data-dlg="seen-ent"><div class="tile-k">${escape(this._t("lastSeen"))}</div><div class="tile-v" data-seen-v></div><span class="cbtn" aria-hidden="true">${mdi("chevronRight", 16)}</span></button>`
+        : `<div class="tile seen-tile"><div class="tile-k">${escape(this._t("lastSeen"))}</div><div class="tile-v" data-seen-v></div></div>`
     );
     return `<div class="tiles">${tiles.join("")}</div>`;
   }
@@ -5477,6 +5477,27 @@ class DevicePanel extends HTMLElement {
   }
 
   // "vor 5 Std." bzw. "vor über 5 Std.", wenn die Merkliste den Zeitpunkt nur schätzt (erste Beobachtung nach der Einrichtung)
+  // Inhalt der Kachel "Zuletzt gemeldet" (seit 2.256.1 ausserhalb des HTML des Fensters, siehe _deviceSectionHtml): nur die Kachel wird nachgeführt
+  _paintSeen(dlg, d) {
+    const tile = d ? dlg.querySelector(".seen-tile") : null;
+    const v = tile?.querySelector("[data-seen-v]");
+    if (!v) return;
+    setHtml(
+      v,
+      d.last_seen
+        ? `${escape(this._seenText(d))}<small>${escape(this._fmtTime(Date.parse(d.last_seen) / 1000, true, true))}</small>${d.silent ? `<small class="seen-silent">${escape(this._t("seenSilent"))}</small>` : ""}`
+        : `<span class="t3">${escape(this._t("seenNone"))}</span>`
+    );
+    const ent = d.last_seen_entity;
+    if (tile.tagName !== "BUTTON" || !ent?.entity_id) return;
+    const label = this._t("seenOpen", ent.name || ent.entity_id);
+    if (tile.dataset.entity !== ent.entity_id) tile.dataset.entity = ent.entity_id;
+    if (tile.title !== label) {
+      tile.title = label;
+      tile.setAttribute("aria-label", label);
+    }
+  }
+
   _seenText(d) {
     const sec = (Date.now() + this._offset - Date.parse(d.last_seen)) / 1000;
     if (sec < 60) return this._t("seenNow");
@@ -5842,7 +5863,11 @@ class DevicePanel extends HTMLElement {
           }`
         : null;
     const scroll = dlg.scrollTop;
-    if (!setHtml(dlg, html)) return;
+    if (!setHtml(dlg, html)) {
+      this._paintSeen(dlg, d);
+      return;
+    }
+    this._paintSeen(dlg, d);
     this._stickDevTabs(dlg);
     // Magic Push füllt seinen Behälter nach jedem Neuaufbau aus dem eigenen Stand.
     const mgRoot = d && this._devTab === "magic" ? dlg.querySelector(".mg-root") : null;

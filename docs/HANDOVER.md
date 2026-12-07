@@ -11,6 +11,12 @@ Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 
 - `charge.py` `known_rechargeable`: Lademeldung gilt (global + Gerät/Integration), oder am Gerät ausdrücklich "Ein", oder Live-Aktivität für das Gerät an; `rechargeable()` und `charging_of()` nutzen sie (vorher nur `enabled()` mit globalem Schalter). Test `test_rechargeable_by_device_charge_or_live`.
 
+## Stand (2.256.1, Kachel "Zuletzt gemeldet" ohne Neuaufbau des Fensters)
+
+- Nutzer (7.12., 21:47): die dunkle Linie tritt "immer nur bei dieser neuen Karte" auf, auch mit 2.256.0 (zwei Zeilen). Befund: `_renderDevice` vergleicht das HTML des ganzen Fensters (`setHtml`); seit 2.252.0 ändert die Kachel es jede Minute ("vor 4 Min.") und bei jeder Meldung, also baute sich das Fenster laufend komplett neu auf (innerHTML, Scrollstand zurückgesetzt).
+- `_deviceSectionHtml` gibt nur noch das Gerüst der Kachel (`[data-seen-v]`, Knopf ohne `data-entity`); `_paintSeen(dlg, d)` füllt Zeit, Hinweis "Ausfall wegen Stille", `data-entity`, `title` nach jedem `_renderDevice` (auch wenn sich das Fenster nicht ändert).
+- Unsicher: das zweite Bild (Eve Türe, "vor 1 T.") ändert sich nicht jede Minute und zeigt die Linie trotzdem. Falls 2.256.1 sie nicht beseitigt: Test "Transparenz reduzieren" (iOS) schaltet die Glas-Unschärfe ab (`@media not (prefers-reduced-transparency: reduce)`), dann wäre `backdrop-filter` des Fensters die Ursache.
+
 ## Stand (2.256.0, Kachel "Zuletzt gemeldet" führt zur Entität)
 
 - Bild des Nutzers (iPhone, 7.12., 19:43): die dunkle Linie läuft weiterhin durch die Kachel "Zuletzt gemeldet" (trotz 2.254.2, Fuss ohne Unschärfe). Ursache nicht gefunden (nur Chromium hier; möglich: verschachtelte `backdrop-filter` von Fenster, Kopf und Reitern in Safari).

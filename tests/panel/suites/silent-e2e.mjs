@@ -61,6 +61,13 @@ for (const lang of ["de", "en"]) {
     // 2.254.2 (Bilder des Nutzers vom iPhone): der Fuss des Fensters hat keine Unschärfe mehr (Safari zog ihre Kante als Linie durch die letzte Kachel)
     // (Helles Design am Desktop: deckend weiss ohne Verlauf; am Handy der Verlauf)
     check(`[${tag}] Fuss des Fensters ohne Unschärfe`, await ev(`const cs = getComputedStyle(r.querySelector("dialog.device .dlg-actions")); return (cs.backdropFilter === "none" || !cs.backdropFilter) && (cs.webkitBackdropFilter === "none" || !cs.webkitBackdropFilter) && (${!mobile} || cs.backgroundImage.includes("gradient"))`));
+    // 2.256.1: ändert sich nur die Zeit der letzten Meldung, baut sich das Fenster nicht neu auf; nur die Kachel wird nachgeführt
+    await ev(`r.querySelector("dialog.device .dlg-head").__keep = 1`);
+    await p.evaluate(() => { window.__seen = { e: 2 * 3600 + 60 }; });
+    await refetch();
+    await wait(`return /2/.test(r.querySelector("dialog.device .seen-tile .tile-v")?.textContent || "") && !/5/.test(r.querySelector("dialog.device .seen-tile .tile-v").firstChild?.textContent || "")`);
+    const kept = await ev(`return { head: r.querySelector("dialog.device .dlg-head").__keep === 1, text: r.querySelector("dialog.device .seen-tile .tile-v").textContent }`);
+    check(`[${tag}] neue Zeit: nur die Kachel wird nachgeführt, das Fenster bleibt stehen`, kept.head && kept.text.includes(lang === "de" ? "2 Std." : "2 h"), JSON.stringify(kept));
     // 2.256.0: die Kachel nennt die Entität nicht mehr (zwei Zeilen statt drei); ein Tipp führt zum Reiter "Entitäten", wo sie ruhig aufleuchtet
     const seenBtn = await ev(`const t = r.querySelector("dialog.device .seen-tile"); return { tag: t.tagName, by: !!t.querySelector(".seen-by"), smalls: t.querySelectorAll("small").length, arrow: !!t.querySelector(".cbtn"), entity: t.dataset.entity, text: t.querySelector(".tile-v").textContent }`);
     check(`[${tag}] Kachel ohne Namen der Entität, als Knopf mit Pfeil`, seenBtn.tag === "BUTTON" && !seenBtn.by && seenBtn.smalls === 1 && seenBtn.arrow && !/Batter/.test(seenBtn.text), JSON.stringify(seenBtn));
