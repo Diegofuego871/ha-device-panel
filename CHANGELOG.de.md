@@ -7,6 +7,15 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.256.0] - 2026-12-07
+
+Die Kachel "Zuletzt gemeldet" ist kürzer und führt zur Entität, die zuletzt gemeldet hat.
+
+### Geändert
+
+- **Kachel "Zuletzt gemeldet" ohne Namen der Entität:** Die Kachel im Geräte-Fenster zeigte drei Zeilen (wie lange her, die genaue Zeit, die Entität); das war am Handy zu viel für ihre Grösse, und die dunkle Linie, die Safari quer durch die letzte Zeile des Fensters zieht, lief mitten hindurch. Die Kachel zeigt jetzt zwei Zeilen und trägt einen Pfeil: Ein Tipp öffnet den Reiter "Entitäten" (Suche und Filter geleert), rückt die Entität, die zuletzt gemeldet hat, ins Bild und lässt sie zweimal ruhig aufleuchten. Mit "Animationen aus" ist die Zeile einfach kurz hervorgehoben. Geräte ohne Meldung behalten die einfache Kachel.
+- **Tests:** Die Suite `silent-e2e` prüft die Kachel (zwei Zeilen, Pfeil, kein Name der Entität), den Sprung zum Reiter, die hervorgehobene Zeile und dass das Aufleuchten von selbst endet.
+
 ## [2.255.0] - 2026-12-06
 
 Die Sternschnuppe am Punkt verhält sich jetzt wie ein Komet: der Punkt fliegt mit, der Schweif folgt ihm, und er blitzt beim Ankommen hell auf.
@@ -6834,6 +6843,7 @@ Erste Vorabversion.
   GitHub Actions für die Prüfungen von HACS und hassfest sowie die Tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.256.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.256.0
 [2.255.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.255.0
 [2.254.3]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.254.3
 [2.254.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.254.2

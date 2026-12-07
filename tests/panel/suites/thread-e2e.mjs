@@ -67,7 +67,7 @@ for (const lang of ["de", "en"]) {
     await shot("popup");
     await tap('dialog.device button.tile-link[data-dlg="open-via"]');
     check(`[${tag}] Tipp öffnet das Gerät des Routers`, await wait(`return r.querySelector("dialog.device")?.open && r.host._detailId === "k" && r.querySelector("dialog.device .dlg-title h2, dialog.device h2")?.textContent.includes("Steckdose Kaffeemaschine")`));
-    check(`[${tag}] das neue Popup hat keine Link-Kachel (kein Thread-Gerät)`, await ev(`return !r.querySelector("dialog.device button.tile-link")`));
+    check(`[${tag}] das neue Popup hat keine Link-Kachel (kein Thread-Gerät)`, await ev(`return !r.querySelector('dialog.device button.tile-link[data-dlg="open-via"]')`));
     await openDevice("i");
 
     // --- Fenster "Empfang": Karte "Verbunden über"

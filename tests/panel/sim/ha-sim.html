@@ -271,7 +271,7 @@
     const threshold = own === "off" || (own == null && integ === "off") ? null : Number.isInteger(own) ? own : integ ?? window.__opts.battery_low;
     const source = window.__batSource || (days >= 30 ? "statistics" : "history");
     const forecast = window.__batForecast || batForecast(value, end, changeAt, threshold);
-    return { entity_id: `sensor.${d.id}_batterie`, start, end, source, points, first: points[0][0], changes, threshold, period: daily ? "day" : "hour", forecast };
+    return { entity_id: d.battery ? `sensor.${d.name.toLowerCase().replace(/[^a-z]+/g, "_")}_batterie` : `sensor.${d.id}_batterie`, start, end, source, points, first: points[0][0], changes, threshold, period: daily ? "day" : "hour", forecast };
   }
   // Empfangsverlauf wie signal_history.py (erfunden, gleichbleibend):
   // Zigbee (wie ZHA) und Bluetooth aus der eigenen Aufzeichnung (Blöcke mit
@@ -2257,7 +2257,7 @@
                 // Fester Bezugspunkt (Seitenstart): ein echter Zeitstempel ändert sich zwischen zwei Abfragen auch nicht
                 last_seen: ago === null ? null : new Date((window.__seenBase ||= Date.now()) - ago * 1000).toISOString(),
                 last_seen_at_least: ago !== null && idx % 9 === 3,
-                last_seen_entity: ago === null ? null : { entity_id: `sensor.${d.id}_batterie`, name: new URLSearchParams(location.search).get("lang") === "en" ? "Battery" : "Batterie" },
+                last_seen_entity: ago === null ? null : { entity_id: d.battery ? `sensor.${d.name.toLowerCase().replace(/[^a-z]+/g, "_")}_batterie` : `sensor.${d.id}_batterie`, name: new URLSearchParams(location.search).get("lang") === "en" ? "Battery" : "Batterie" },
               };
             })(),
             has_connectivity: Boolean((window.__detailExtra?.[d.id] || []).some((e) => e.connectivity)),

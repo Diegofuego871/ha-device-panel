@@ -61,7 +61,15 @@ for (const lang of ["de", "en"]) {
     // 2.254.2 (Bilder des Nutzers vom iPhone): der Fuss des Fensters hat keine Unschärfe mehr (Safari zog ihre Kante als Linie durch die letzte Kachel)
     // (Helles Design am Desktop: deckend weiss ohne Verlauf; am Handy der Verlauf)
     check(`[${tag}] Fuss des Fensters ohne Unschärfe`, await ev(`const cs = getComputedStyle(r.querySelector("dialog.device .dlg-actions")); return (cs.backdropFilter === "none" || !cs.backdropFilter) && (cs.webkitBackdropFilter === "none" || !cs.webkitBackdropFilter) && (${!mobile} || cs.backgroundImage.includes("gradient"))`));
-    check(`[${tag}] Kachel nennt die Entität, die zuletzt gemeldet hat`, (await ev(`return r.querySelector("dialog.device .seen-tile .seen-by")?.textContent.trim() || ""`)) === (lang === "de" ? "Batterie" : "Battery") && await ev(`return r.querySelector("dialog.device .seen-tile .seen-by").title === "sensor.e_batterie"`));
+    // 2.256.0: die Kachel nennt die Entität nicht mehr (zwei Zeilen statt drei); ein Tipp führt zum Reiter "Entitäten", wo sie ruhig aufleuchtet
+    const seenBtn = await ev(`const t = r.querySelector("dialog.device .seen-tile"); return { tag: t.tagName, by: !!t.querySelector(".seen-by"), smalls: t.querySelectorAll("small").length, arrow: !!t.querySelector(".cbtn"), entity: t.dataset.entity, text: t.querySelector(".tile-v").textContent }`);
+    check(`[${tag}] Kachel ohne Namen der Entität, als Knopf mit Pfeil`, seenBtn.tag === "BUTTON" && !seenBtn.by && seenBtn.smalls === 1 && seenBtn.arrow && !/Batter/.test(seenBtn.text), JSON.stringify(seenBtn));
+    await tap("dialog.device .seen-tile");
+    await wait(`return !!r.querySelector("dialog.device li.entity.flash")`);
+    const flash = await ev(`const rows = [...r.querySelectorAll("dialog.device li.entity.flash")]; const x = rows[0]; if (!x) return null; const b = x.getBoundingClientRect(), d = r.querySelector("dialog.device").getBoundingClientRect(); return { n: rows.length, entity: x.dataset.entity, anim: getComputedStyle(x).animationName, tab: r.host._devTab, visible: b.top >= d.top && b.bottom <= d.bottom }`);
+    check(`[${tag}] Tipp: Reiter "Entitäten", die Entität leuchtet auf und ist im Bild`, flash && flash.n === 1 && flash.entity === seenBtn.entity && flash.anim === "ent-flash" && flash.tab === "ent" && flash.visible, JSON.stringify(flash));
+    await p.waitForTimeout(3000);
+    check(`[${tag}] das Aufleuchten endet von selbst`, await ev(`return !r.querySelector("dialog.device li.entity.flash")`));
     await closeDev();
 
     // --- Gerät: Standard global (aus), An beginnt bei einem Tag, Einheit als Reiterleiste mit Kapsel

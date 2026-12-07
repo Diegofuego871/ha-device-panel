@@ -7,6 +7,15 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.256.0] - 2026-12-07
+
+The tile "Last reported" is shorter and leads to the entity that reported last.
+
+### Changed
+
+- **Tile "Last reported" without the entity name:** the tile in the device window showed three lines (how long ago, the exact time, the entity), which was too much for its size on the phone; the dark line that Safari draws across the last row of the window ran right through it. The tile now shows two lines and carries an arrow: a tap opens the tab "Entities" (search and filter cleared), moves the entity that reported last into view and lets it light up calmly twice. With "Animations" switched off the row is simply highlighted for a moment. Devices without a report keep the plain tile.
+- **Tests:** the suite `silent-e2e` checks the tile (two lines, arrow, no entity name), the jump to the tab, the highlighted row and that the highlight ends by itself.
+
 ## [2.255.0] - 2026-12-06
 
 The shooting star at a dot now behaves like a comet: the dot flies along, the tail follows it, and it flashes brightly on arrival.
@@ -6733,6 +6742,7 @@ First pre-release.
   GitHub Actions for HACS/hassfest validation and tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.256.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.256.0
 [2.255.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.255.0
 [2.254.3]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.254.3
 [2.254.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.254.2

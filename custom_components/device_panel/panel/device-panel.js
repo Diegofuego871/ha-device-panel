@@ -162,6 +162,8 @@ function setHtml(el, html) {
 // (seit 2.150.0, Start-Ausrichtung seit 2.150.1, Weiterlauf beim Neuaufbau seit 2.151.1): jede CSS-Animation beginnt beim Aufbau ihres Elements, also zu verschiedenen Zeiten. Jede neue wartet über ihre Verzögerung
 // bis zur nächsten vollen 10 Sekunden der Zeitleiste und beginnt dann am Anfang ihres Laufs; so sind alle phasengleich, und nichts springt mitten
 // in den Lauf (das Aufblitzen des Messpunkts am Linienende beim Aufbau). Pausierte (Tests) bleiben unberührt.
+// Dauer des Aufleuchtens einer Entität nach dem Sprung von der Kachel "Zuletzt gemeldet" (zwei ruhige Pulse, ent-flash in styles.js)
+const ENT_FLASH_MS = 2800;
 const BEAT_MS = 10000;
 const BEAT_RE = /^(dp-comet|dp-comet-vis|dp-land|pd[0-9a-z]+)$/;
 const beatMod = (x) => ((x % BEAT_MS) + BEAT_MS) % BEAT_MS;
@@ -5263,13 +5265,16 @@ class DevicePanel extends HTMLElement {
     if (d.charge_wh_setting != null) tiles.push(this._tile(this._t("tileCapacity"), `${escape(this._fmtPct(d.charge_wh_setting))} Wh`));
     tiles.push(this._tile(this._t("area"), text(d.area)));
     if (d.created_at) tiles.push(this._tile(this._t("added"), `${escape(this._fmtTime(Date.parse(d.created_at) / 1000, true, true))}${d.new ? `<small>${escape(this._t("newTag"))}</small>` : ""}`));
-    // Zuletzt gemeldet (seit 2.252.0): immer sichtbar, weil die Angabe bei der Wahl der Zeit für "Ausfall bei Stille" hilft
+    // Zuletzt gemeldet (seit 2.252.0): immer sichtbar, weil die Angabe bei der Wahl der Zeit für "Ausfall bei Stille" hilft. Seit 2.256.0 nennt die Kachel
+    // die Entität nicht mehr (drei Zeilen waren am Handy zu viel; Wunsch des Nutzers 2026-12-07): ein Tipp führt zum Reiter "Entitäten", wo sie kurz aufleuchtet
+    const seenBody = d.last_seen
+      ? `${escape(this._seenText(d))}<small>${escape(this._fmtTime(Date.parse(d.last_seen) / 1000, true, true))}</small>${d.silent ? `<small class="seen-silent">${escape(this._t("seenSilent"))}</small>` : ""}`
+      : `<span class="t3">${escape(this._t("seenNone"))}</span>`;
+    const seenEnt = d.last_seen ? d.last_seen_entity : null;
     tiles.push(
-      this._tile(
-        this._t("lastSeen"),
-        d.last_seen ? `${escape(this._seenText(d))}<small>${escape(this._fmtTime(Date.parse(d.last_seen) / 1000, true, true))}</small>${d.last_seen_entity?.name ? `<small class="seen-by" title="${escape(d.last_seen_entity.entity_id || "")}">${mdi("pulse", 12)}${escape(d.last_seen_entity.name)}</small>` : ""}${d.silent ? `<small class="seen-silent">${escape(this._t("seenSilent"))}</small>` : ""}` : `<span class="t3">${escape(this._t("seenNone"))}</span>`,
-        "seen-tile"
-      )
+      seenEnt?.entity_id
+        ? `<button type="button" class="tile tile-link seen-tile" data-dlg="seen-ent" data-entity="${escape(seenEnt.entity_id)}" title="${escape(this._t("seenOpen", seenEnt.name || seenEnt.entity_id))}" aria-label="${escape(this._t("seenOpen", seenEnt.name || seenEnt.entity_id))}"><div class="tile-k">${escape(this._t("lastSeen"))}</div><div class="tile-v">${seenBody}</div><span class="cbtn" aria-hidden="true">${mdi("chevronRight", 16)}</span></button>`
+        : this._tile(this._t("lastSeen"), seenBody, "seen-tile")
     );
     return `<div class="tiles">${tiles.join("")}</div>`;
   }
@@ -5608,7 +5613,7 @@ class DevicePanel extends HTMLElement {
           : lc.counts(e)
             ? `<button type="button" class="pill live" data-dlg="live-toggle" data-entity="${escape(e.entity_id)}" aria-pressed="true" title="${escape(this._t("livenessOffTip"))}">${escape(this._t("liveness"))}</button>`
             : "";
-        return `<li class="entity" role="button" tabindex="0" data-dlg="more-info" data-entity="${escape(e.entity_id)}">
+        return `<li class="entity${this._entFlash?.id === e.entity_id && Date.now() < this._entFlash.until ? " flash" : ""}" role="button" tabindex="0" data-dlg="more-info" data-entity="${escape(e.entity_id)}">
           <span class="ent-name">${escape(e.name)}<small>${escape(e.entity_id)}</small></span>
           ${mark}
           <span class="ent-state ${bad ? "bad" : ""}">${escape(text)}</span>
@@ -5901,6 +5906,22 @@ class DevicePanel extends HTMLElement {
       // HA-Seite der Integration dieses Geräts (seit 2.84.0); der Domainname kommt aus dem Registry-Eintrag, nicht aus freier Eingabe
       const domain = btn.dataset.domain;
       if (/^[a-z0-9_]+$/.test(domain || "")) this._requestCloseDevice(() => this._navigate(`/config/integrations/integration/${domain}`));
+    } else if (action === "seen-ent") {
+      // Von der Kachel "Zuletzt gemeldet" zur Entität, die zuletzt gemeldet hat (seit 2.256.0): Reiter "Entitäten" ohne Suche und Filter, die Zeile
+      // rückt in die Mitte und leuchtet zweimal ruhig auf
+      const entity = btn.dataset.entity;
+      this._devTab = "ent";
+      this._devQ = { ...this._devQ, ent: "" };
+      this._entLive = "all";
+      this._entFlash = { id: entity, until: Date.now() + ENT_FLASH_MS };
+      this._devForce = true;
+      this._renderDevice();
+      const row = [...this.shadowRoot.querySelectorAll("dialog.device li.entity")].find((x) => x.dataset.entity === entity);
+      if (row) row.scrollIntoView({ block: "center" });
+      else this.shadowRoot.querySelector("dialog.device").scrollTop = 0;
+      setTimeout(() => {
+        this.shadowRoot.querySelectorAll("dialog.device li.entity.flash").forEach((x) => x.classList.remove("flash"));
+      }, ENT_FLASH_MS);
     } else if (action === "open-via") {
       // Zum Gerät, über das dieses verbunden ist (Thread-Router): das Popup wechselt, nach der Frage zu ungespeicherten Änderungen
       const id = btn.dataset.id;

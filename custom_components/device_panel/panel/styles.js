@@ -816,8 +816,6 @@ button.ai-head:focus-visible { outline: 2px solid #7c4dff; outline-offset: -2px;
 .sl-unit .sub-tab { flex: none; padding: 6px 10px; font-size: 13px; }
 .tile-v small.seen-silent { color: var(--dp-error); }
 /* Welche Entität zuletzt gemeldet hat (seit 2.253.0): eine Zeile mit kleinem Puls, lange Namen kürzen */
-.tile-v small.seen-by { display: flex; align-items: center; gap: 4px; margin-top: 2px; color: var(--dp-text2); }
-.tile-v small.seen-by svg { flex: none; }
 /* Auswahl plus Uhrzeit nebeneinander (Batterie täglich um …). */
 .opt-pair { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
 .opt-pair .opt-select { flex: 0 1 190px; }
@@ -1394,6 +1392,10 @@ button.tile.tile-link .cbtn { position: absolute; right: 10px; bottom: 10px; }
 .entities li + li { border-top: 1px solid var(--dp-divider); }
 .entities li.entity { display: flex; align-items: center; gap: 10px; padding: 10px 14px; font-size: 14px; cursor: pointer; }
 .entities li.entity:hover { background: var(--dp-hover); }
+/* Entität, die zuletzt gemeldet hat (seit 2.256.0, Sprung von der Kachel "Zuletzt gemeldet"): zwei ruhige Pulse in der Akzentfarbe; mit "Animationen aus" steht die Fläche ruhig */
+.entities li.entity.flash { animation: ent-flash 2.8s ease-in-out 1; }
+@keyframes ent-flash { 0%, 50%, 100% { background: transparent; } 25%, 75% { background: var(--dp-primary-soft); } }
+:host([data-anim="off"]) .entities li.entity.flash { animation: none; background: var(--dp-primary-soft); }
 .entities li.entity:focus-visible { outline: 2px solid var(--dp-primary); outline-offset: -2px; }
 .ent-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .ent-name small { display: block; color: var(--dp-text3); font-size: 12px; }

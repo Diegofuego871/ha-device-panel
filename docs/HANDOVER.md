@@ -11,6 +11,13 @@ Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 
 - `charge.py` `known_rechargeable`: Lademeldung gilt (global + Gerät/Integration), oder am Gerät ausdrücklich "Ein", oder Live-Aktivität für das Gerät an; `rechargeable()` und `charging_of()` nutzen sie (vorher nur `enabled()` mit globalem Schalter). Test `test_rechargeable_by_device_charge_or_live`.
 
+## Stand (2.256.0, Kachel "Zuletzt gemeldet" führt zur Entität)
+
+- Bild des Nutzers (iPhone, 7.12., 19:43): die dunkle Linie läuft weiterhin durch die Kachel "Zuletzt gemeldet" (trotz 2.254.2, Fuss ohne Unschärfe). Ursache nicht gefunden (nur Chromium hier; möglich: verschachtelte `backdrop-filter` von Fenster, Kopf und Reitern in Safari).
+- Ausweg auf Wunsch des Nutzers: die Kachel nennt die Entität nicht mehr (zwei statt drei Zeilen), ist ein Knopf `.tile.tile-link.seen-tile` (`data-dlg="seen-ent"`, Pfeil `.cbtn`); der Tipp setzt `_devTab = "ent"`, leert Suche und Filter, merkt `_entFlash` (`ENT_FLASH_MS` 2800) und rückt die Zeile in die Mitte; `li.entity.flash` mit `ent-flash` (zwei Pulse), bei `data-anim="off"` ruhige Fläche.
+- Simulator: `last_seen_entity.entity_id` passt jetzt zur Batterie-Entität aus `detail()`. Offen: ob die Linie auf dem iPhone damit aus der Kachel ist.
+- README neu (Mockup `docs/mockups/readme-v1`, Simulator `?scene=ok`): Wünsche des Nutzers vom 7.12.: Abzeichen (Tests, Installationen), Marketplace-Knopf und Buy Me a Coffee bleiben oben; Handbuch separat, gross verlinkt, dort die Ebenen (global, Integration, Label, Gerät) bildlich; Bilder so, dass sie in der Companion-App (Marketplace, schmal, nicht zentriert, keine breiten Tabellen) nicht gequetscht wirken; sonst freie Hand. Noch nicht umgesetzt.
+
 ## Stand (2.255.0, Komet wie in Alarmageddon)
 
 - Wunsch des Nutzers: die Sternschnuppe am Punkt wie der Komet in Alarmageddon (`panel/styles.js` dort: `ag-wz-orbit`, `ag-wz-land`, Schweif `::before`, `ag-wz-burst`), ohne Zauberstab, an allen Knöpfen mit Punkt.
