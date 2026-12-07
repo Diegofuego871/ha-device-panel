@@ -89,6 +89,16 @@
     // Erst seit 40 Min.: Prozent noch "–" (ab 1 Std. Daten).
     k: { since: 40 * 60, outages: [] },
   };
+  // Ruhige Anlage für die Bilder der README (?scene=ok): alles online, nur ein kurzer Ausfall vor 9 Stunden und ältere im Verlauf
+  const SCENE_OK = new URLSearchParams(location.search).get("scene") === "ok";
+  if (SCENE_OK) {
+    for (const k of Object.keys(HIST)) if (!["o", "k"].includes(k)) delete HIST[k];
+    Object.assign(HIST, {
+      b: { since: 40 * D, outages: [[3 * D, 20 * 60], [9 * D, 45 * 60]] },
+      d: { since: 40 * D, outages: [[9 * H, 6 * 60]] },
+      e: { since: 40 * D, outages: [[4 * D, 10 * 60]] },
+    });
+  }
   const OFFLINE = 0;
   const ONLINE = 1;
 
@@ -447,6 +457,16 @@
     dev("r", "Geist", null, "zha", "zigbee", "other", { entities: 0 }),
     dev("s", "Alte Lampe", "Estrich", "hue", "zigbee", "light", { disabled: true, online: null, avail24: null }),
   ];
+  if (SCENE_OK) {
+    // Ohne das Gerät "ohne Daten": es stünde sonst als erste Gruppe über der Liste
+    devices.splice(devices.findIndex((d) => d.id === "p"), 1);
+    for (const d of devices) {
+      if (d.online !== false) continue;
+      Object.assign(d, { online: true, offline_since: null, since_at_least: false, avail24: avail24(d.id) });
+      if (d.battery) d.battery = { level: { a: 74, b: 58, c: 88 }[d.id] ?? d.battery.level, low: false };
+      if (d.signal) d.signal = { ...d.signal, value: d.signal.kind === "dbm" ? -68 : 142 };
+    }
+  }
   for (const d of devices) {
     d.flaky = Boolean(d.online && d.avail24 && d.avail24.outages >= 3);
     d.type_auto = d.type;
@@ -625,7 +645,7 @@
     return counts;
   }
   // Sammelausfall: b, e, m (alle Zigbee) vor 11 Std.
-  const incidents = [{ at: nowS - 11 * H, count: 3, names: ["Bewegungsmelder Flur", "Fensterkontakt Küche", "Rauchmelder Flur"], integration: "zha", devices: ["b", "e", "m"] }];
+  const incidents = SCENE_OK ? [] : [{ at: nowS - 11 * H, count: 3, names: ["Bewegungsmelder Flur", "Fensterkontakt Küche", "Rauchmelder Flur"], integration: "zha", devices: ["b", "e", "m"] }];
 
   // Popup: Entitäten mit Lebenszeichen, Integrationseinträge, Kurzstatistik.
   function detail(id) {

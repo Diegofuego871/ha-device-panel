@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>README neu (Mockup v1)</title>
+<style>
+  /* Nachbau der README-Ansicht von GitHub (helles Design); nur Elemente, die GitHub in Markdown zulässt: Bilder, Tabellen, zentrierte Absätze */
+  body { margin: 0; background: #f6f8fa; font: 16px/1.5 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; color: #1f2328; }
+  .lab { max-width: 1012px; margin: 28px auto 8px; padding: 0 16px; font-weight: 700; font-size: 20px; }
+  .lab small { font-weight: 400; color: #59636e; font-size: 14px; display: block; }
+  .gh { max-width: 948px; margin: 0 auto 40px; background: #fff; border: 1px solid #d1d9e0; border-radius: 6px; padding: 32px; }
+  .gh h1 { font-size: 2em; margin: 8px 0 4px; border: 0; }
+  .gh h2 { font-size: 1.5em; border-bottom: 1px solid #d1d9e0b3; padding-bottom: .3em; margin: 28px 0 16px; }
+  .gh p { margin: 0 0 14px; }
+  .c { text-align: center; }
+  .gh img { max-width: 100%; }
+  .lead { font-size: 18px; max-width: 700px; margin: 0 auto 16px !important; }
+  .btn { display: inline-block; padding: 9px 18px; border-radius: 8px; font-weight: 600; font-size: 15px; color: #fff; background: #1a9e5a; margin: 0 4px; }
+  .btn.b { background: #18bcf2; }
+  .badge { display: inline-block; font-size: 11px; color: #fff; background: #41bdf5; border-radius: 3px; padding: 2px 7px; margin: 0 2px; }
+  .badge.g { background: #2da44e; } .badge.k { background: #57606a; }
+  table { border-collapse: collapse; width: 100%; }
+  td { border: 1px solid #d1d9e0; padding: 14px; vertical-align: top; width: 33.3%; }
+  .tiles td b { display: block; margin: 8px 0 2px; }
+  .tiles td span { color: #59636e; font-size: 14px; }
+  .tiles td img { border-radius: 6px; height: 150px; width: 100%; object-fit: cover; object-position: top; }
+  .two td { width: 50%; border: 0; padding: 0 12px; vertical-align: middle; }
+  .why li { margin: 4px 0; }
+  .note { color: #59636e; font-size: 14px; }
+  @media (max-width: 600px) { .gh { padding: 16px; } td { display: block; width: auto !important; } }
+</style></head><body>
+
+<div class="lab">Variante A: Bild zuerst (Empfehlung)<small>Nutzen-Satz, zwei Knöpfe, sofort die grüne Übersicht. Ausfälle als zweites Bild. Handbuch separat.</small></div>
+<div class="gh">
+  <p class="c"><img src="../../../custom_components/device_panel/brand/icon@2x.png" width="88" alt=""></p>
+  <h1 class="c">Device Panel</h1>
+  <p class="c lead"><b>Weisst du, ob gerade alle deine Geräte laufen?</b><br>Device Panel zeigt es dir auf einen Blick und meldet sich, bevor du es selbst merkst.</p>
+  <p class="c"><span class="btn">▶ Interaktive Tour</span><span class="btn b">Im Marketplace öffnen</span></p>
+  <p class="c"><span class="badge">Marketplace Default</span><span class="badge k">Release v2.255.0</span><span class="badge">1 234 aktive Installationen</span><span class="badge g">Tests bestanden</span></p>
+  <p class="c"><img src="hero.png" alt="Übersicht: alle Geräte online"></p>
+
+  <h2>Was du bekommst</h2>
+  <table class="tiles">
+    <tr>
+      <td><img src="../../screenshots/de/pulse.png" alt=""><b>Ausfälle erkennen</b><span>Wer weg ist, seit wann, wie oft. Mit Verlauf über 12 Monate und vermuteter Ursache.</span></td>
+      <td><img src="../../screenshots/de/settings-outage.png" alt=""><b>Meldungen ohne Automation</b><span>Eine Vorgabe für alles, Ausnahmen pro Integration, Label oder Gerät. Mit Ruhezeit.</span></td>
+      <td><img src="../../screenshots/de/battery.png" alt=""><b>Batterie und Empfang</b><span>Verlauf mit Prognose, Warnschwellen, Funkweg bei Bluetooth und Thread.</span></td>
+    </tr>
+    <tr>
+      <td><img src="../../screenshots/de/routine-tab.png" alt=""><b>Routinen und Magic Push</b><span>Eigene Schaltzeiten und eigene Meldungen, direkt am Gerät eingerichtet.</span></td>
+      <td><img src="../../screenshots/de/updates.png" alt=""><b>Alle Updates an einem Ort</b><span>Geräte, Apps, Integrationen und Home Assistant in einem Fenster starten.</span></td>
+      <td><img src="../../screenshots/de/launcher.png" alt=""><b>Dein Startpunkt</b><span>Launcher mit eigenen Apps, Status der Anlage, Sicherung, Deutsch und Englisch.</span></td>
+    </tr>
+  </table>
+
+  <h2>Und wenn etwas ausfällt</h2>
+  <table class="two"><tr>
+    <td><img src="../../screenshots/de/overview.png" alt="Übersicht mit Ausfällen" style="border:1px solid #d1d9e0;border-radius:6px"></td>
+    <td><p>Dann siehst du sofort, <b>wer</b> weg ist, <b>seit wann</b> und <b>warum vermutlich</b>: fallen mehrere Geräte zusammen aus, nennt das Panel die gemeinsame Ursache (zum Beispiel den Zigbee-Stick).</p><p>Die Push-Meldung kommt einmal, gesammelt, und nicht mitten in der Nacht.</p></td>
+  </tr></table>
+
+  <h2>Auf dem Handy</h2>
+  <p class="c"><img src="hero-mobile.png" width="240" alt=""> &nbsp; <img src="../../screenshots/de/popup-mobile.png" width="240" alt=""></p>
+
+  <h2>Installation</h2>
+  <p>1. Marketplace → "Device Panel" suchen &nbsp; 2. Herunterladen, Home Assistant neu starten &nbsp; 3. Integration hinzufügen</p>
+
+  <h2>Mehr erfahren</h2>
+  <p>📖 <b>Handbuch</b> (alle Funktionen im Detail) &nbsp;·&nbsp; ▶ <b>Interaktive Tour</b> &nbsp;·&nbsp; 📝 <b>Änderungsprotokoll</b> &nbsp;·&nbsp; ☕ Buy Me a Coffee</p>
+  <p class="note">Das README endet hier: rund 350 statt 11 400 Wörter. Alles Übrige steht im Handbuch (docs/MANUAL.de.md und docs/MANUAL.md).</p>
+</div>
+
+<div class="lab">Variante B: Desktop und Handy nebeneinander<small>Kompakter Kopf, Funktionen als kurze Liste statt Kacheln. Schneller zu pflegen, weniger Bilder.</small></div>
+<div class="gh">
+  <table class="two"><tr>
+    <td style="width:62%"><p><img src="../../../custom_components/device_panel/brand/icon@2x.png" width="56" alt=""></p>
+      <h1 style="margin-top:0">Device Panel</h1>
+      <p class="lead" style="margin:0 0 14px !important"><b>Alle Geräte in Home Assistant im Griff:</b> sehen, was läuft, und rechtzeitig erfahren, was nicht.</p>
+      <p><span class="btn">▶ Interaktive Tour</span><span class="btn b">Im Marketplace öffnen</span></p>
+      <p><span class="badge">Marketplace Default</span><span class="badge k">v2.255.0</span><span class="badge g">Tests</span></p></td>
+    <td style="width:38%" class="c"><img src="hero-mobile.png" width="230" alt=""></td>
+  </tr></table>
+  <p class="c" style="margin-top:20px"><img src="hero.png" alt=""></p>
+  <h2>Das Wichtigste</h2>
+  <ul class="why">
+    <li>✅ <b>Auf einen Blick:</b> wer online ist, wer ausgefallen ist, wer instabil läuft</li>
+    <li>🔔 <b>Meldungen ohne Automation:</b> eine Vorgabe, Ausnahmen pro Integration, Label oder Gerät</li>
+    <li>🔋 <b>Batterie und Empfang:</b> Verlauf, Prognose, Warnschwellen</li>
+    <li>⏱ <b>Routinen und Magic Push:</b> eigene Schaltzeiten und Meldungen</li>
+    <li>⬆️ <b>Updates:</b> alles in einem Fenster</li>
+  </ul>
+  <h2>Und wenn etwas ausfällt</h2>
+  <p class="c"><img src="../../screenshots/de/overview.png" width="640" alt="" style="border:1px solid #d1d9e0;border-radius:6px"></p>
+  <h2>Installation · Handbuch · Tour</h2>
+  <p class="note">Wie in Variante A.</p>
+</div>
+</body></html>
