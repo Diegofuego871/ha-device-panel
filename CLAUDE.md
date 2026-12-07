@@ -24,12 +24,17 @@ Bereich. Vorbild in Aufbau, Arbeitsweise und Design ist die Integration
 - README in zwei Sprachen: `README.md` (Englisch) und `README.de.md`
   (Deutsch), gleicher Aufbau, gegenseitig verlinkt, immer beide im selben
   Commit.
+- Handbuch in zwei Sprachen: `docs/MANUAL.md` (Englisch) und `docs/MANUAL.de.md` (Deutsch), gleicher Aufbau, gegenseitig verlinkt, immer beide im
+  selben Commit. Das README ist die Visitenkarte (Nutzen, Bilder, Installation, Links; Abzeichen, Marketplace-Knopf und Buy Me a Coffee bleiben oben; zuerst das
+  grüne Bild `overview-ok`, Ausfälle erst danach). Alle Einzelheiten einer Funktion gehören ins Handbuch, ins README nur, was ein neuer Besucher wissen muss.
+  Viele lesen das README im Marketplace der Companion-App (schmal, nichts zentriert): keine mehrspaltigen Tabellen, Handy-Bilder mit `width="250"` nebeneinander
+  (sie brechen von selbst um), Bilder nie mit fester Höhe.
 - CHANGELOG in zwei Sprachen: `CHANGELOG.md` (Englisch) und
   `CHANGELOG.de.md` (Deutsch), gleicher Aufbau nach Keep a Changelog
   (Added/Hinzugefügt, Changed/Geändert, Deprecated/Veraltet,
   Removed/Entfernt, Fixed/Behoben, Security/Sicherheit), immer beide im
   selben Commit. `tests/test_translations.py` prüft den gleichen Aufbau von
-  README und CHANGELOG.
+  README, Handbuch und CHANGELOG.
 - Release Notes auf Englisch.
 - Panel-Texte in `panel/strings.js`, Deutsch und Englisch mit denselben
   Schlüsseln; HA-Texte in `strings.json` = `translations/en.json` und
@@ -137,7 +142,7 @@ Bereich. Vorbild in Aufbau, Arbeitsweise und Design ist die Integration
    `panel/` ändern (Cache-Buster).
 3. CHANGELOG-Eintrag in `CHANGELOG.md` und `CHANGELOG.de.md` inkl.
    Link-Fussnote.
-4. README DE und EN nachführen.
+4. Handbuch DE und EN nachführen (`docs/MANUAL*.md`); README DE und EN nur, wenn sich das Wichtigste für neue Besucher ändert.
 5. Backup und Wiederherstellung prüfen (Einstellungen › Panel › Sichern, `backup.py`): Ist die neue Einstellung oder Funktion etwas, das
    der Nutzer eingestellt hat (Optionen, Einstellung pro Gerät, eigene Daten wie Routinen), gehört sie in die Sicherung und die
    Wiederherstellung, mit Prüfung des Werts und einem Test (Sichern, zurücksetzen, wiederherstellen). Neue Optionen erfasst

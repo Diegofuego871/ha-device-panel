@@ -41,7 +41,7 @@ def test_german_and_english_have_same_keys() -> None:
 
 def test_no_sharp_s() -> None:
     files = [*INTEGRATION.glob("*.py"), *INTEGRATION.glob("translations/*.json"), *INTEGRATION.glob("panel/*.js")]
-    files += [ROOT / name for name in ("README.md", "README.de.md", "CHANGELOG.md", "CHANGELOG.de.md")]
+    files += [ROOT / name for name in ("README.md", "README.de.md", "CHANGELOG.md", "CHANGELOG.de.md", "docs/MANUAL.md", "docs/MANUAL.de.md")]
     offenders = [str(f.relative_to(ROOT)) for f in files if "\u00df" in f.read_text(encoding="utf-8")]
     assert not offenders, f"Eszett statt ss in: {offenders}"
 
@@ -130,9 +130,9 @@ def _structure(path: Path) -> list[str]:
     return out
 
 
-@pytest.mark.parametrize(("en", "de"), [("README.md", "README.de.md"), ("CHANGELOG.md", "CHANGELOG.de.md")])
+@pytest.mark.parametrize(("en", "de"), [("README.md", "README.de.md"), ("CHANGELOG.md", "CHANGELOG.de.md"), ("docs/MANUAL.md", "docs/MANUAL.de.md")])
 def test_docs_bilingual(en: str, de: str) -> None:
-    """README und CHANGELOG gibt es in beiden Sprachen, gleich aufgebaut und gegenseitig verlinkt."""
+    """README, CHANGELOG und Handbuch gibt es in beiden Sprachen, gleich aufgebaut und gegenseitig verlinkt."""
     assert _structure(ROOT / en) == _structure(ROOT / de)
     # Absolute Adressen: HACS zeigt die README in Home Assistant, relative Pfade liefen dort ins Leere
     assert re.search(rf"\]\((\S*/)?{re.escape(de)}\)", (ROOT / en).read_text(encoding="utf-8"))

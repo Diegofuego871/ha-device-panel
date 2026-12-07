@@ -1,4 +1,4 @@
-// Printscreens für die README (docs/screenshots/{de,en}/): aus dem HA-Nachbau
+// Printscreens für README und Handbuch (docs/MANUAL*.md) (docs/screenshots/{de,en}/): aus dem HA-Nachbau
 // mit erfundenen Daten, Desktop hell, Handy dunkel. Aufruf: node readme-shots.mjs
 // Zum Ausprobieren: SHOTS_OUT=/pfad SHOTS_LANGS=de SHOTS_MOBILE=0 SHOTS_ONLY=settings-,routine- node readme-shots.mjs.
 // Das Skript erzeugt mehr Bilder, als die README zeigt: nach dem Lauf nur die dort verwendeten Dateien nach docs/screenshots/{de,en}/
@@ -483,6 +483,16 @@ for (const lang of langs) {
       await shotDlg("software-update", "dialog.device");
       await p.evaluate(() => { window.__updates = {}; });
     });
+    // Ruhige Anlage (README neu, 2.256.0): alles online, als erstes Bild des README ("overview-ok"); die Ausfälle zeigt "overview"
+    if (!only || [...only].some((n) => "overview-ok".startsWith(n))) {
+      const q = await ctx.newPage();
+      await q.goto(`http://127.0.0.1:8950/ha-sim.html?lang=${lang}&theme=${mobile ? "dark" : "light"}&nobrands=1&scene=ok${lang === "en" ? "&demo=en" : ""}`);
+      const qf = await q.waitForSelector("#panel-frame");
+      await (await qf.contentFrame()).waitForFunction(new Function(`return ${R}?.querySelectorAll(".dev").length > 1`), null, { timeout: 15000 });
+      await q.waitForTimeout(900);
+      await qf.screenshot({ path: `${root}${lang}/overview-ok${m}.png` });
+      await q.close();
+    }
     await ctx.close();
   }
 }
