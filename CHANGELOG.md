@@ -7,6 +7,15 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.257.0] - 2026-12-09
+
+The extra information on the launcher tiles is larger and always in the same place: the number at the top right, a text at the top left.
+
+### Changed
+
+- **Number at the top right, text at the top left:** on the tiles of the launcher the number of open updates was a tiny figure inside a pill. It is now a round mark at the top right of the tile (blue, like the tile symbol); a text such as "Open" (setup wizard) or "Restart" (Updates) sits at the top left. With both, they stand side by side and the text is not cut off. The link and lightning marks of own apps are round marks at the top right as well. In the list view the text sits right behind the name and the number at the far right.
+- **Tests:** the suites `restartdot-e2e` and `updapp-e2e` check the positions (text left, number right, side by side, not cut off).
+
 ## [2.256.1] - 2026-12-07
 
 Fix: the device window no longer rebuilds itself every minute because of the tile "Last reported".
@@ -6751,6 +6760,7 @@ First pre-release.
   GitHub Actions for HACS/hassfest validation and tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.257.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.257.0
 [2.256.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.256.1
 [2.256.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.256.0
 [2.255.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.255.0

@@ -11,6 +11,11 @@ Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 
 - `charge.py` `known_rechargeable`: Lademeldung gilt (global + Gerät/Integration), oder am Gerät ausdrücklich "Ein", oder Live-Aktivität für das Gerät an; `rechargeable()` und `charging_of()` nutzen sie (vorher nur `enabled()` mit globalem Schalter). Test `test_rechargeable_by_device_charge_or_live`.
 
+## Stand (2.257.0, Zusatzangaben an Launcher-Kacheln: Zahl oben rechts, Text oben links)
+
+- Nutzer: Zahl bei "Updates" war winzig; Mockup `docs/mockups/app-zahl-v3`, gewählt "B-Raster". `_badge(a)` in `apps.js`: Text `.ap-badge` (oben links, Neustart/Offen/Fehler), Zahl `.ap-count` (runde Marke oben rechts); `.ap-ext` (Link/Blitz) ebenfalls rund oben rechts. Kachel min-height 88 px, Oberpolster 26 px; Liste: Text hinter dem Namen, Zahl rechts.
+- Tests `restartdot-e2e`, `updapp-e2e` angepasst (Lage). Offen: Vorschau `.ap-prev` (88 px breit) nur per Auge geprüft.
+
 ## Stand (2.256.1, Kachel "Zuletzt gemeldet" ohne Neuaufbau des Fensters)
 
 - Nutzer (7.12., 21:47): die dunkle Linie tritt "immer nur bei dieser neuen Karte" auf, auch mit 2.256.0 (zwei Zeilen). Befund: `_renderDevice` vergleicht das HTML des ganzen Fensters (`setHtml`); seit 2.252.0 ändert die Kachel es jede Minute ("vor 4 Min.") und bei jeder Meldung, also baute sich das Fenster laufend komplett neu auf (innerHTML, Scrollstand zurückgesetzt).

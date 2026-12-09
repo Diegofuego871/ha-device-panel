@@ -2360,9 +2360,9 @@ dialog.app-dlg::backdrop { background: rgba(0,0,0,0.5); }
 .ap-note.first { margin-top: 0; }
 .ap-note svg { vertical-align: -2px; }
 .ap-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.ap-tile { position: relative; box-sizing: border-box; display: flex; min-height: 84px; border-radius: 14px; background: var(--dp-subtle); color: var(--dp-text); font: inherit; }
+.ap-tile { position: relative; box-sizing: border-box; display: flex; min-height: 88px; border-radius: 14px; background: var(--dp-subtle); color: var(--dp-text); font: inherit; }
 .ap-main { display: flex; flex: 1; min-width: 0; align-items: center; border: 0; background: none; color: inherit; font: inherit; text-decoration: none; cursor: pointer; border-radius: inherit; }
-.ap-tile > .ap-main { flex-direction: column; justify-content: center; gap: 6px; padding: 18px 4px 8px; font-size: 12px; line-height: 1.2; text-align: center; }
+.ap-tile > .ap-main { flex-direction: column; justify-content: center; gap: 6px; padding: 26px 4px 8px; font-size: 12px; line-height: 1.2; text-align: center; }
 .ap-tile > .ap-main:hover, .ap-row > .ap-main:hover { background: var(--dp-hover); }
 .ap-main:focus-visible, .ap-a:focus-visible, .ap-drag:focus-visible, .ap-ic:focus-visible { outline: 2px solid var(--dp-primary); outline-offset: -2px; }
 .ap-nm { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-width: 100%; overflow: hidden; overflow-wrap: break-word; }
@@ -2381,8 +2381,14 @@ dialog.app-dlg::backdrop { background: rgba(0,0,0,0.5); }
 .ap-tile.run-ok, .ap-tile.run-err, .ap-row.run-ok, .ap-row.run-err { border-radius: 14px; }
 @media (prefers-reduced-motion: reduce) { .ap-spin { animation-duration: 3s; } }
 .ap-a.dis { opacity: .35; cursor: default; }
-/* Pille "Debug" / "Störung" an der Kachel: oben in der Mitte, über dem Symbol (das Polster oben ist dafür 18 px; bei 7 px links überlappte sie das Symbol) */
-.ap-badge { position: absolute; top: 3px; left: 50%; transform: translateX(-50%); padding: 0 6px; border-radius: 99px; background: var(--dp-warning-soft); color: var(--dp-warning); font-size: 9.5px; line-height: 14px; font-weight: 600; white-space: nowrap; }
+/* Zusatzangaben an der Kachel (seit 2.257.0, Mockup docs/mockups/app-zahl-v3, Variante B, Entscheid des Nutzers 2026-12-09: "die Anzahl soll immer oben rechts in der
+   Kachel stehen, und falls es einen Text gibt, ist der oben links"): Text ("Debug", "Offen", "Fehler", "Störung", "Neustart") als Pille in der linken oberen Ecke, 11 px fett,
+   20 px hoch; die Zahl der Updates (.ap-count) als runde Marke und das Link- und Blitz-Zeichen (.ap-ext) in der rechten oberen Ecke, 22 px. Hat die Kachel Text und Zahl,
+   lässt der Text der Zahl Platz (:has). Vorher (bis 2.256.x): eine 14 px hohe Pille mit 9,5 px Schrift oben in der Mitte, die Zahl darin. In der Liste stehen sie hinter dem Namen
+   (Text) und am rechten Rand (Zahl). */
+.ap-badge { position: absolute; top: 5px; left: 5px; max-width: calc(100% - 10px); overflow: hidden; text-overflow: ellipsis; padding: 0 7px; border-radius: 99px; background: var(--dp-warning-soft); color: var(--dp-warning); font-size: 11px; line-height: 20px; font-weight: 700; white-space: nowrap; }
+.ap-badge:has(+ .ap-count) { max-width: calc(100% - 36px); }
+.ap-count { position: absolute; top: 5px; right: 5px; box-sizing: border-box; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; display: grid; place-items: center; background: var(--dp-primary); color: var(--dp-on-primary, #fff); font-size: 12.5px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
 /* Status-App (seit 2.62.0, docs/mockups/status-v1) */
 .st-wrap .opt { margin-top: 0; }
 .st-banner { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 18px; margin: 0 0 8px; }
@@ -2469,10 +2475,14 @@ dialog.app-dlg::backdrop { background: rgba(0,0,0,0.5); }
 .st-flash { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 10px 14px; border-radius: 14px; background: var(--dp-success-soft); color: var(--dp-success); font-size: 13px; }
 .st-start { margin: 12px 2px 0; color: var(--dp-text2); font-size: 12.5px; line-height: 1.4; }
 .ap-badge.bad { background: var(--dp-error-soft); color: var(--dp-error); }
-.ap-badge.info { background: var(--dp-primary-soft); color: var(--dp-primary); }
-.ap-t b .ap-badge { position: static; margin-left: 6px; }
-.ap-ext { position: absolute; right: 8px; top: 6px; display: inline-flex; color: var(--dp-text2); }
-.ap-ext.in { position: static; margin-right: 4px; }
+.ap-row .ap-t b { display: flex; align-items: center; }
+.ap-row .ap-bn { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ap-row .ap-t b .ap-badge { position: static; flex: none; margin-left: 8px; padding: 0 8px; font-size: 11.5px; }
+.ap-row .ap-t b .ap-count { position: static; flex: none; margin-left: auto; }
+.ap-ext { position: absolute; right: 5px; top: 5px; width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; display: grid; place-items: center; background: var(--dp-card); color: var(--dp-text); }
+.ap-ext svg { width: 14px; height: 14px; }
+.ap-ext.in { position: static; width: auto; height: auto; border-radius: 0; background: none; color: var(--dp-text2); display: inline-flex; margin-right: 4px; }
+.ap-ext.in svg { width: 16px; height: 16px; }
 
 .ap-rows { display: block; }
 .ap-row { position: relative; display: flex; align-items: center; min-height: 52px; border-radius: 0; }

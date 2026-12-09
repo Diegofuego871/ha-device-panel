@@ -7,6 +7,15 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.257.0] - 2026-12-09
+
+Die Zusatzangaben an den Launcher-Kacheln sind grösser und immer am gleichen Ort: die Zahl oben rechts, ein Text oben links.
+
+### Geändert
+
+- **Zahl oben rechts, Text oben links:** An den Kacheln des Launchers war die Zahl der offenen Updates eine winzige Ziffer in einer Pille. Jetzt ist sie eine runde Marke oben rechts an der Kachel (blau, wie das Kachel-Symbol); ein Text wie "Offen" (Einrichtungsassistent) oder "Neustart" (Updates) steht oben links. Gibt es beides, stehen sie nebeneinander und der Text wird nicht gekürzt. Die Link- und Blitz-Zeichen eigener Apps sind ebenfalls runde Marken oben rechts. In der Listenansicht steht der Text direkt hinter dem Namen und die Zahl ganz rechts.
+- **Tests:** Die Suiten `restartdot-e2e` und `updapp-e2e` prüfen die Lage (Text links, Zahl rechts, nebeneinander, nicht gekürzt).
+
 ## [2.256.1] - 2026-12-07
 
 Korrektur: Das Geräte-Fenster baut sich wegen der Kachel "Zuletzt gemeldet" nicht mehr jede Minute neu auf.
@@ -6852,6 +6861,7 @@ Erste Vorabversion.
   GitHub Actions für die Prüfungen von HACS und hassfest sowie die Tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.257.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.257.0
 [2.256.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.256.1
 [2.256.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.256.0
 [2.255.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.255.0

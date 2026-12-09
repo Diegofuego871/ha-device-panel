@@ -60,7 +60,9 @@ for (const lang of ["de", "en"]) {
     await tap(".apps-btn");
     await wait(`return r.querySelector("dialog[open] .ap-tile")`);
     const pill = await ev(`const t = [...r.querySelectorAll(".ap-tile")].find((x) => x.querySelector('[data-id="updates"]')); return t?.querySelector(".ap-badge.bad")?.textContent.trim() || ""`);
-    check(`[${tag}] Pille an "Updates": "${L.badge} · ${cnt}"`, pill === `${L.badge} · ${cnt}`, pill);
+    // Seit 2.257.0 (Mockup app-zahl-v3): der Text oben links, die Zahl als runde Marke oben rechts (vorher "Neustart · N" in einer Pille)
+    const cntTxt = await ev(`const t = [...r.querySelectorAll(".ap-tile")].find((x) => x.querySelector('[data-id="updates"]')); const c = t?.querySelector(".ap-count"); const b = t?.querySelector(".ap-badge.bad"); if (!c || !b) return null; const tb = t.getBoundingClientRect(), cb = c.getBoundingClientRect(), bb = b.getBoundingClientRect(); return { n: c.textContent.trim(), right: cb.right <= tb.right && cb.left > tb.left + tb.width / 2, left: bb.left < tb.left + tb.width / 2, apart: bb.right <= cb.left + 0.5, ellipsis: b.scrollWidth <= b.clientWidth + 1 }`);
+    check(`[${tag}] Text "${L.badge}" oben links, Zahl ${cnt} als Marke oben rechts, nebeneinander, Text nicht gekürzt`, pill === L.badge && cntTxt && cntTxt.n === String(cnt) && cntTxt.right && cntTxt.left && cntTxt.apart && cntTxt.ellipsis, JSON.stringify({ pill, cntTxt }));
     await tap('dialog[open] [data-ap="close"], dialog.apps-dlg .dlg-close');
     await wait(`return !r.querySelector("dialog.apps-dlg")?.open`);
     await p.evaluate((o) => { window.__restartNeeded = o; }, OTHER);

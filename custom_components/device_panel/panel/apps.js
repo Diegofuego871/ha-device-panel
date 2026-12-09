@@ -663,11 +663,15 @@ export class AppLauncher {
     if (a.id === "log" && this.host._debugOn) return `<span class="ap-badge">${escape(this.t("appsDebug"))}</span>`;
     // "Offen" (orange) an der Einrichtung, solange der Assistent nicht beendet ist (wie der orange Punkt am Launcher-Knopf, seit 2.135.1)
     if (a.id === "wizard") return `<span class="ap-badge">${escape(this.t("wzBadge"))}</span>`;
-    // "Neustart" (rot) an den Updates, solange eine andere Integration nach einem Update einen Neustart braucht (seit 2.254.0)
-    // Die Zahl der offenen Updates bleibt in der Pille stehen ("Neustart · 3"), sie ginge sonst bis zum Neustart verloren
-    if (a.id === "updates" && this.dotLevels().pins.updates === "bad") return `<span class="ap-badge bad" title="${escape(this._dotWhy("updates", "bad"))}">${escape(this.t("appsRestartPending"))}${this.updCount() ? ` · ${this.updCount()}` : ""}</span>`;
-    // Zahl der offenen Geräte-Updates (seit 2.164.0), in der Hauptfarbe
-    if (a.id === "updates" && this.updCount()) return `<span class="ap-badge info">${this.updCount()}</span>`;
+    // Text oben links, Zahl oben rechts (seit 2.257.0, Mockup docs/mockups/app-zahl-v3, Variante B, Entscheid des Nutzers 2026-12-09: "die Anzahl soll immer oben
+    // rechts in der Kachel stehen, und falls es einen Text gibt, ist der oben links"): "Neustart" (rot) an den Updates, solange eine andere Integration nach einem
+    // Update einen Neustart braucht (seit 2.254.0), und die Zahl der offenen Updates (seit 2.164.0) als runde Marke in der Hauptfarbe; beides zugleich ist möglich
+    // (bis 2.256.x stand die Zahl hinter dem Text in der Pille, "Neustart · 3")
+    if (a.id === "updates") {
+      const n = this.updCount();
+      const restart = this.dotLevels().pins.updates === "bad" ? `<span class="ap-badge bad" title="${escape(this._dotWhy("updates", "bad"))}">${escape(this.t("appsRestartPending"))}</span>` : "";
+      return `${restart}${n ? `<span class="ap-count" title="${escape(this.t("appupDot", n))}">${n}</span>` : ""}`;
+    }
     // "Fehler" (rot) an den Routinen, solange eine fehlgeschlagene Routine im Protokoll noch nicht gesehen ist (seit 2.172.0)
     if (a.id === "routine" && this.rtFail()) return `<span class="ap-badge bad">${escape(this.t("appsRtFail"))}</span>`;
     if (a.id === "status" && this.dotLevels().pins.status) return `<span class="ap-badge bad">${escape(this.t("appsDown"))}</span>`;
@@ -778,7 +782,7 @@ export class AppLauncher {
 
   _row(a) {
     const { escape, mdi } = this.h;
-    const inner = `${this._ico(a, 20, true)}<span class="ap-t"><b>${escape(a.name)}${this._badge(a)}</b></span>${a.ext ? `<span class="ap-ext in" title="${escape(this.t("appsExtMark"))}">${mdi("link", 14)}</span>` : a.svc ? `<span class="ap-ext in" title="${escape(this.t("appsActMark"))}">${mdi("bolt", 14)}</span>` : ""}`;
+    const inner = `${this._ico(a, 20, true)}<span class="ap-t"><b><span class="ap-bn">${escape(a.name)}</span>${this._badge(a)}</b></span>${a.ext ? `<span class="ap-ext in" title="${escape(this.t("appsExtMark"))}">${mdi("link", 14)}</span>` : a.svc ? `<span class="ap-ext in" title="${escape(this.t("appsActMark"))}">${mdi("bolt", 14)}</span>` : ""}`;
     const rs = this.runState?.[a.id];
     return `<div class="ap-row${rs ? ` run-${rs}` : ""}">${this._main(a, "ap-main row", inner)}</div>`;
   }
