@@ -160,3 +160,29 @@ async def test_no_hint_while_the_marketplace_is_still_installing(hass: HomeAssis
     other = er.async_get(hass).async_get_or_create("update", "hue", "fw", suggested_object_id="fw").entity_id
     hass.states.async_set(other, "on", {"in_progress": 30})
     assert [r["domain"] for r in await restart_pending.async_pending(hass)] == ["alarm"]
+
+
+async def test_ws_quick_state_reads_fresh(hass: HomeAssistant, hass_ws_client, monkeypatch) -> None:
+    """2.258.0: `quick_state` (Zahl der Updates, Neustart-Hinweis) liest frisch und ignoriert den Zwischenspeicher der Geräteliste."""
+    from custom_components.device_panel.const import DOMAIN  # noqa: PLC0415
+
+    answers = iter([[], [{"domain": "a", "name": "A", "running": "1", "installed": "2"}]])
+
+    async def fake_scan(_hass):
+        return next(answers)
+
+    monkeypatch.setattr(restart_pending, "_scan_loaded", fake_scan)
+    hass.data.pop(restart_pending._CACHE_KEY, None)
+    # Vorher gelesen und zwischengespeichert: die Geräteliste (cached) bekäme jetzt noch bis zu CACHE_S lang die leere Antwort
+    assert await restart_pending.async_pending(hass, cached=True) == []
+    entry = MockConfigEntry(domain=DOMAIN, title="Device Panel", options={})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    client = await hass_ws_client(hass)
+    await client.send_json({"id": 1, "type": f"{DOMAIN}/quick_state"})
+    result = (await client.receive_json())["result"]
+    assert result["restart_needed"] == [{"domain": "a", "name": "A", "running": "1", "installed": "2"}]
+    assert isinstance(result["updates"], int)
+    # Die frische Antwort steht danach auch im Zwischenspeicher: die Geräteliste springt nicht zurück
+    assert (await restart_pending.async_pending(hass, cached=True))[0]["domain"] == "a"

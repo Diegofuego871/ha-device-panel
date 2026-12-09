@@ -39,6 +39,8 @@ const HIST_CACHE_MS = 60000;
 const LIVE_MS = 5000;
 // Dauer-Anzeigen laufen weiter, ohne dafür neu abzufragen.
 const TICK_MS = 30000;
+// Schneller Takt für Launcher und laufende Updates (seit 2.258.0)
+const QUICK_MS = 3000;
 // Logos der Integrationen (Brand-Dienst): Token alle 10 Min. erneuern, beim Aufwachen schon nach 5 Min.; ein gescheitertes Bild
 // wird nach 5 Min. neu versucht (2.35.0)
 const BRAND_TOKEN_MS = 10 * 60 * 1000;
@@ -1355,6 +1357,36 @@ class DevicePanel extends HTMLElement {
     this._gearDot(true);
   }
 
+  // Wann der schnelle Takt läuft: nur, wo der Nutzer den Stand gerade sieht oder ein Update abwartet (sonst genügt der Abruf der Liste alle 10 s)
+  _quickWanted() {
+    return Boolean(this._apps?.dlg?.open || this._upd?.started);
+  }
+
+  async _quickState(force = false) {
+    if (!this._hass || this._quickBusy || (!force && (document.visibilityState === "hidden" || !this._quickWanted()))) return;
+    if (!this._apps?._admin?.()) return;
+    this._quickBusy = true;
+    const seen = this._changes || 0;
+    try {
+      const r = await this._callWithTimeout({ type: "device_panel/quick_state" });
+      // Eine Änderung durch den Nutzer während der Antwort: die Liste holt den Stand ohnehin neu
+      if ((this._changes || 0) !== seen) return;
+      this._applyQuick(r);
+    } catch (_err) {
+      /* Verbindung weg: der nächste Takt versucht es wieder */
+    } finally {
+      this._quickBusy = false;
+    }
+  }
+
+  _applyQuick(r) {
+    if (!r) return;
+    if (Number.isInteger(r.updates)) this._updCount = r.updates;
+    if (Array.isArray(r.restart_needed)) this._restartNeeded = r.restart_needed;
+    this._gearDot(true);
+    this._apps?.paintDots?.();
+  }
+
   _gearDot(now = false) {
     // set hass kommt bei jeder Zustandsänderung: höchstens alle 5 Sekunden rechnen
     const t = Date.now();
@@ -1377,6 +1409,8 @@ class DevicePanel extends HTMLElement {
       if (document.visibilityState !== "hidden") this._fetch();
     }, POLL_INTERVAL_MS);
     this._tick = window.setInterval(() => this._hass && this._render(true), TICK_MS);
+    // Launcher oder Update offen (seit 2.258.0): Zahl der Updates und Neustart-Hinweis alle 3 Sekunden frisch, nicht erst mit dem nächsten Abruf der Liste
+    this._quick = window.setInterval(() => this._quickState(), QUICK_MS);
     this._onVisible = () => document.visibilityState === "visible" && this._wake();
     document.addEventListener("visibilitychange", this._onVisible);
     // Handy wacht auf oder bekommt wieder Netz: sofort neu abfragen.
@@ -7397,7 +7431,10 @@ class DevicePanel extends HTMLElement {
   _closeUpdate() {
     const dlg = this.shadowRoot.querySelector("dialog.upd-dlg");
     window.clearInterval(this._upd?.poll);
+    const hadStarted = Boolean(this._upd?.started);
     this._upd = null;
+    // Ein Update ist durch: gleich nachsehen, ob jetzt ein Neustart ansteht (sonst erst mit dem nächsten Abruf)
+    if (hadStarted) this._quickState(true);
     if (dlg?.open) {
       if (typeof dlg.close === "function") dlg.close();
       else dlg.removeAttribute("open");

@@ -83,6 +83,19 @@ for (const lang of ["de", "en"]) {
     await wait(`return r.querySelector("dialog[open] .ap-tile")`);
     const tiles = await ev(`const q = (id) => [...r.querySelectorAll(".ap-tile")].find((x) => x.querySelector('[data-id="' + id + '"]'))?.querySelector(".ap-badge.bad")?.textContent.trim() || ""; return JSON.stringify({ settings: q("settings"), updates: q("updates") })`);
     check(`[${tag}] Pille "${L.badge}" an den Einstellungen, nicht an "Updates"`, JSON.parse(tiles).settings === L.badge && JSON.parse(tiles).updates === "", tiles);
+    // --- Launcher bleibt offen (2.258.0): ein neuer Neustart-Hinweis erscheint nach höchstens einem schnellen Takt (3 s), ohne dass die Liste neu geholt wird
+    //     (deren Abruf kommt nur alle 10 s und läge ausserhalb der Wartezeit von 8 s)
+    await p.evaluate((o) => { window.__restartNeeded = o; }, OTHER);
+    check(`[${tag}] offener Launcher: "${L.badge}" erscheint von selbst (schneller Takt)`, await wait(`const t = [...r.querySelectorAll(".ap-tile")].find((x) => x.querySelector('[data-id="updates"]')); return t?.querySelector(".ap-badge.bad")?.textContent.trim() === ${JSON.stringify(L.badge)}`));
+    await p.evaluate(() => { window.__restartNeeded = []; });
+    check(`[${tag}] offener Launcher: nach dem Neustart verschwindet "${L.badge}" von selbst`, await wait(`const t = [...r.querySelectorAll(".ap-tile")].find((x) => x.querySelector('[data-id="updates"]')); return !t?.querySelector(".ap-badge.bad")`));
+    // Zu: kein schneller Takt (kein Dauerabruf ohne Grund)
+    await tap('dialog[open] [data-ap="close"], dialog.apps-dlg .dlg-close');
+    await wait(`return !r.querySelector("dialog.apps-dlg")?.open`);
+    await p.waitForTimeout(500);
+    const calls = await p.evaluate(() => window.__quickCalls || 0);
+    await p.waitForTimeout(7000);
+    check(`[${tag}] Launcher zu: kein schneller Takt`, (await p.evaluate(() => window.__quickCalls || 0)) === calls, String(calls));
     check(`[${tag}] keine Seitenfehler`, errors.length === 0, errors.join("; "));
     await ctx.close();
   }

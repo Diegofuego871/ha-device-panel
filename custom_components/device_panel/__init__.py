@@ -540,6 +540,22 @@ async def _async_register_panel(hass: HomeAssistant) -> None:
 # ---------------------------------------------------------------------------
 
 
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/quick_state"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def _ws_quick_state(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """
+    Nur das, was der Launcher schnell braucht (seit 2.258.0): die Zahl der offenen Updates und die Integrationen mit ausstehendem Neustart, frisch
+    gelesen (ohne den Zwischenspeicher der Geräteliste). Das Panel fragt es alle 3 Sekunden, solange der Launcher oder ein Update offen ist; die
+    ganze Geräteliste dafür so oft zu holen wäre unnötig schwer.
+    """
+    connection.send_result(
+        msg["id"], {"updates": len(update_available(hass)), "restart_needed": await async_restart_needed(hass)}
+    )
+
+
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/list_devices"})
 @websocket_api.require_admin
 @websocket_api.async_response
@@ -1532,6 +1548,7 @@ def _async_register_websocket_commands(hass: HomeAssistant) -> None:
         return
     hass.data[DATA_WS_REGISTERED] = True
     websocket_api.async_register_command(hass, _ws_list_devices)
+    websocket_api.async_register_command(hass, _ws_quick_state)
     websocket_api.async_register_command(hass, _ws_ai_assess)
     websocket_api.async_register_command(hass, _ws_ai_ask)
     websocket_api.async_register_command(hass, _ws_ai_last)

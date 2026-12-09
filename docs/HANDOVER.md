@@ -11,6 +11,11 @@ Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 
 - `charge.py` `known_rechargeable`: Lademeldung gilt (global + Gerät/Integration), oder am Gerät ausdrücklich "Ein", oder Live-Aktivität für das Gerät an; `rechargeable()` und `charging_of()` nutzen sie (vorher nur `enabled()` mit globalem Schalter). Test `test_rechargeable_by_device_charge_or_live`.
 
+## Stand (2.258.0, schneller Takt für Launcher und Neustart-Hinweis)
+
+- Nutzer: Der Launcher soll bei offenem Panel (zum Beispiel während eines Updates) gleich zeigen, dass ein Neustart fällig ist. Befund: `list_devices` alle 10 s plus 30 s Zwischenspeicher (`restart_pending.CACHE_S`); `updapp.load` fragte alle 3 s frisch, gab den Stand aber nicht an den Launcher weiter.
+- Neu: WS-Befehl `device_panel/quick_state` (`__init__.py`, Administratoren): `updates` + `restart_needed` frisch (`async_pending(cached=False)` füllt auch den Zwischenspeicher). Panel: `_quickState`/`_applyQuick`/`_quickWanted` in `device-panel.js`, Takt `QUICK_MS` 3 s nur bei offenem Launcher oder laufendem Update (`_upd.started`); `_closeUpdate` prüft gleich nach; `updapp.load` setzt `host._restartNeeded`. Simulator: `quick_state`, Zähler `window.__quickCalls`.
+
 ## Stand (2.257.0, Zusatzangaben an Launcher-Kacheln: Zahl oben rechts, Text oben links)
 
 - Nutzer: Zahl bei "Updates" war winzig; Mockup `docs/mockups/app-zahl-v3`, gewählt "B-Raster". `_badge(a)` in `apps.js`: Text `.ap-badge` (oben links, Neustart/Offen/Fehler), Zahl `.ap-count` (runde Marke oben rechts); `.ap-ext` (Link/Blitz) ebenfalls rund oben rechts. Kachel min-height 88 px, Oberpolster 26 px; Liste: Text hinter dem Namen, Zahl rechts.

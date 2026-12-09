@@ -118,6 +118,9 @@ export class UpdApp {
       const res = await this.host._hass.callWS({ type: "device_panel/updates_list" });
       this.data = res;
       this.host._updCount = res.available.length;
+      // Der Neustart-Hinweis gilt auch für den Launcher und die Punkte in der Kopfzeile (seit 2.258.0): nicht erst mit dem nächsten Abruf der Liste
+      if (Array.isArray(res.restart_needed)) this.host._restartNeeded = res.restart_needed;
+      this.host._gearDot?.(true);
       this.host._apps?.paintDots?.();
       this.error = "";
       const active = res.queue.some((q) => q.status === "waiting" || q.status === "running");

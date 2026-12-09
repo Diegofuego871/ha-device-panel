@@ -2479,6 +2479,12 @@
       if (msg.type === "update/release_notes") return window.__updNotes ?? null;
       if (msg.type === "device_panel/charges") return { charges: window.__charges?.[msg.device_id] || [], wh: window.__devSettings.chargeWh[msg.device_id] ?? null };
       // App "Geräte-Updates" (2.164.0): window.__appUpdates überschreibt die Liste; window.__uq ist die Warteschlange des Servers
+      // Schneller Stand für den Launcher (2.258.0): Zahl der offenen Updates und Neustart-Hinweis
+      if (msg.type === "device_panel/quick_state") {
+        window.__quickCalls = (window.__quickCalls || 0) + 1;
+        const list = window.__appUpdates || window.__devices.filter((d) => d.update_install && !d.disabled);
+        return { updates: list.filter((u) => !(window.__uq || []).some((q) => q.entity_id === (u.entity_id || `update.${u.id}_fw`) && q.status === "done")).length, restart_needed: window.__restartNeeded || [] };
+      }
       if (msg.type === "device_panel/updates_list") {
         const list = window.__appUpdates || window.__devices.filter((d) => d.update_install && !d.disabled).map((d) => ({ entity_id: `update.${d.id}_fw`, device_id: d.id, platform: d.integration.domain, features: 13, installed: d.sw_version, latest: d.update, title: d.name }));
         return { available: list.filter((u) => !(window.__uq || []).some((q) => q.entity_id === u.entity_id && q.status === "done")), queue: (window.__uq || []).map((q) => ({ ...q })), restart_needed: window.__restartNeeded || [] };

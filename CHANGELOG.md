@@ -7,6 +7,17 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.258.0] - 2026-12-09
+
+The launcher and the number of open updates now follow along on their own, and "Restart" shows up right after an update.
+
+### Changed
+
+- **"Restart" appears at once:** until now the panel only learned about a pending restart with the next fetch of the device list (every 10 seconds), and the server kept its answer for up to 30 seconds on top. While the launcher is open or an update is running, the panel now asks every 3 seconds for the number of open updates and the restart notice, read fresh (new command `device_panel/quick_state`, administrators only). The check is light: it does not fetch the device list. With the launcher closed and no update running, nothing changes (still every 10 seconds).
+- **App "Updates" hands its state on:** it already asked every 3 seconds, but kept the restart notice to itself. The red dot and the text "Restart" on the launcher now follow as soon as the app knows.
+- **After an update from the device window:** when the window closes, the panel checks right away whether a restart is due.
+- **Tests:** the suite `restartdot-e2e` checks that an open launcher shows and removes "Restart" on its own and that a closed launcher does not poll; `test_restart_pending.py` checks that `quick_state` reads fresh and also refreshes the cache of the device list.
+
 ## [2.257.0] - 2026-12-09
 
 The extra information on the launcher tiles is larger and always in the same place: the number at the top right, a text at the top left.
@@ -6760,6 +6771,7 @@ First pre-release.
   GitHub Actions for HACS/hassfest validation and tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.258.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.258.0
 [2.257.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.257.0
 [2.256.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.256.1
 [2.256.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.256.0
