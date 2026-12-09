@@ -13,8 +13,12 @@ PANEL_HTML_FILE = "panel.html"
 STATIC_URL_PATH = f"/{DOMAIN}"
 PANEL_STATIC_URL_PATH = f"{STATIC_URL_PATH}/panel"
 # Cache-Buster: bei jeder Änderung unter panel/ von Hand erhöhen.
-PANEL_VERSION = "581"
+PANEL_VERSION = "582"
 PANEL_PAGE_URL = f"{PANEL_STATIC_URL_PATH}/{PANEL_HTML_FILE}?v={PANEL_VERSION}"
+# Einstieg des eigenen Panels (seit 2.259.0, Home Assistant ab 2026.9)
+PANEL_ENTRY_FILE = "entry.js"
+PANEL_MODULE_URL = f"{PANEL_STATIC_URL_PATH}/{PANEL_ENTRY_FILE}?v={PANEL_VERSION}"
+PANEL_ELEMENT = "device-panel"
 # Dashboard-Karten (seit 2.216.0): ES-Modul im Ordner des Panels; ?v= ist der Cache-Buster
 CARD_URL = f"{PANEL_STATIC_URL_PATH}/card.js?v={PANEL_VERSION}"
 DATA_CARDS = f"{DOMAIN}_cards"

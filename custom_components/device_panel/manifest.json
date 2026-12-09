@@ -17,6 +17,7 @@
   "dependencies": [
     "frontend",
     "http",
+    "panel_custom",
     "persistent_notification",
     "websocket_api"
   ],
@@ -26,5 +27,5 @@
   "issue_tracker": "https://github.com/Diegofuego871/ha-device-panel/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "2.258.0"
+  "version": "2.259.0"
 }

@@ -52,6 +52,8 @@ Was auf welcher Ebene steht und wie aus einem Ausfall eine Meldung wird, erklär
 
 Oben steht, wie viele Geräte online sind, wer gerade ausgefallen ist, und der Ausfall-Puls. Darunter ist die Liste in ausgefallene, instabile und online Geräte gegliedert. Jede Zeile zeigt Status, Verbindung, Verfügbarkeit der letzten 24 Stunden, Gerätetyp, Integration, Batterie, Hersteller und Software. Typ und Verbindungsart (Zigbee, Thread, Z-Wave, Matter, Bluetooth, WLAN, Ethernet, Netzwerk, Cloud, USB) werden automatisch erkannt und lassen sich pro Integration oder pro Gerät korrigieren.
 
+**Ganzer Bildschirm und Menüknopf:** Mit Home Assistant 2026.9 oder neuer ist das Panel ein eigenes Panel, das bis ganz an den unteren Rand des Bildschirms reicht (kein dunkler Streifen darunter). Home Assistant zeichnet dann keinen eigenen Kopf; am Handy oder bei ausgeblendeter Seitenleiste steht oben eine schmale Leiste mit dem Menüknopf von Home Assistant (mit dem Punkt für offene Mitteilungen). Mit sichtbarer Seitenleiste, im Kioskmodus oder wenn die App die Seitenleiste selbst zeigt, gibt es keine Leiste. Ältere Versionen von Home Assistant behalten das eingebaute iframe-Panel mit seinem Kopf und dem Streifen unten.
+
 ### Ausfälle auf einen Blick
 
 Ausgefallene Geräte mit der Zeit, seit der sie weg sind, instabile Geräte (drei oder mehr Ausfälle in 24 Stunden) und der Ausfall-Puls. Ein Tipp auf den Puls listet die Geräte mit Ausfällen, ein Punkt im Puls zeigt, wer damals weg war. Alle 10 Sekunden fährt ein kleiner Messpunkt der Linie entlang. Fallen drei oder mehr Geräte gleichzeitig aus, nennt das Panel die vermutete gemeinsame Ursache, zum Beispiel die Integration oder ihren Hub.

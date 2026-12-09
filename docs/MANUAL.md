@@ -52,6 +52,8 @@ What sits on which level and how an outage becomes a notification is explained i
 
 The top shows how many devices are online, who is offline right now and the outage pulse. Below, the list is grouped into offline, unstable and online devices. Every row shows status, connection, availability of the last 24 hours, device type, integration, battery, manufacturer and software. Type and connection type (Zigbee, Thread, Z-Wave, Matter, Bluetooth, Wi-Fi, Ethernet, network, cloud, USB) are detected automatically and can be corrected per integration or per device.
 
+**Whole screen and menu button:** with Home Assistant 2026.9 or newer the panel is an own panel that reaches all the way to the bottom edge of the screen (no dark strip below it). Home Assistant then draws no header of its own; on the phone, or when the sidebar is hidden, a slim bar at the top holds the menu button of Home Assistant (with the dot for open notifications). With a visible sidebar, in kiosk mode, or when the app shows the sidebar itself, there is no bar. Older versions of Home Assistant keep the built-in iframe panel with its header and the strip at the bottom.
+
 ### Outages at a glance
 
 Offline devices with the time they have been gone, unstable devices (three or more outages in 24 hours) and the outage pulse. Tapping the pulse lists the devices with outages, a point in the pulse shows who was gone then. Every 10 seconds a small measuring dot travels along the line. When three or more devices fail at once, the panel names the likely common cause, for example the integration or its hub.

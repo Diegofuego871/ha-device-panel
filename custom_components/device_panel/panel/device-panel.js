@@ -825,6 +825,10 @@ class DevicePanel extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
+    // Eigenes Panel (seit 2.259.0, entry.js setzt das Merkmal): Home Assistant zeichnet keinen Kopf; das Panel zeichnet den Menüknopf selbst
+    // und hält die Abstände oben und unten selbst frei (:host([own-head]) in styles.js)
+    this._ownHead = Boolean(globalThis.__dpOwnHead);
+    this._haNarrow = false;
     this._devices = [];
     // Einheit und ungültige Eingabe der Zeit von "Ausfall bei Stille" je Ebene (siehe _silentSubHtml)
     this._silentUi = {};
@@ -1290,6 +1294,8 @@ class DevicePanel extends HTMLElement {
     // Hell oder dunkel für die Stile: im hellen Design sind die Fenster deckend (sonst wirken sie über dem
     // abgedunkelten Hintergrund grau)
     this.toggleAttribute("light", !(hass?.themes?.darkMode ?? window.matchMedia?.("(prefers-color-scheme: dark)").matches));
+    // Kioskmodus und Seitenleiste können wechseln (der Menüknopf folgt); vor dem ersten Aufbau gibt es noch nichts zu zeigen
+    if (!first) this._syncMenu();
     if (first) {
       this._build();
       this._loadLocalFavs();
@@ -1404,7 +1410,91 @@ class DevicePanel extends HTMLElement {
     this._apps?.paintDots?.();
   }
 
+  // Home Assistant setzt narrow, panel und route (seit 2.259.0, eigenes Panel) als Eigenschaften. Geschah das, bevor das Element aufgewertet war, liegen die
+  // Werte als eigene Eigenschaften da und verdecken die Setter der Klasse: sie wieder herausnehmen und durch die Setter setzen
+  _upgradeProps() {
+    for (const key of ["hass", "narrow", "panel", "route"]) {
+      if (Object.prototype.hasOwnProperty.call(this, key)) {
+        const value = this[key];
+        delete this[key];
+        this[key] = value;
+      }
+    }
+  }
+
+  set narrow(value) {
+    const narrow = Boolean(value);
+    if (narrow === this._haNarrow) return;
+    this._haNarrow = narrow;
+    this._syncMenu();
+  }
+
+  get narrow() {
+    return this._haNarrow;
+  }
+
+  // panel und route braucht das Panel nicht (die Adresse liest es aus dem Elternfenster); Home Assistant setzt sie trotzdem
+  set panel(value) {
+    this._haPanel = value;
+  }
+
+  get panel() {
+    return this._haPanel;
+  }
+
+  set route(value) {
+    this._haRoute = value;
+  }
+
+  get route() {
+    return this._haRoute;
+  }
+
+  // Menüknopf (seit 2.259.0, wie Alarmageddon): so klein wie möglich, in der Hintergrundfarbe, nur wo Home Assistant selbst einen zeigen würde: in der
+  // schmalen Ansicht oder bei ausgeblendeter Seitenleiste, nie im Kioskmodus und nie, wenn die App die Seitenleiste selbst zeigt (hasSidebar).
+  // Der Punkt zeigt offene Mitteilungen von Home Assistant.
+  _syncMenu() {
+    const root = this.shadowRoot;
+    if (!root) return;
+    const h = this._hass;
+    const show = Boolean(this._ownHead && h && !h.kioskMode && h.auth?.external?.config?.hasSidebar !== true && (this._haNarrow || h.dockedSidebar === "always_hidden"));
+    if (show !== this.hasAttribute("menu")) this.toggleAttribute("menu", show);
+    if (show) this._watchNotes();
+    else this._unwatchNotes();
+  }
+
+  _watchNotes() {
+    const conn = this._hass?.connection;
+    if (this._notesSub || !conn?.subscribeMessage) return;
+    const notes = {};
+    const paint = () => this.shadowRoot.querySelector(".menubtn")?.classList.toggle("has", Object.keys(notes).length > 0);
+    try {
+      this._notesSub = Promise.resolve(
+        conn.subscribeMessage((msg) => {
+          if (msg?.type === "removed") for (const id of Object.keys(msg.notifications || {})) delete notes[id];
+          else Object.assign(notes, msg?.notifications || {});
+          paint();
+        }, { type: "persistent_notification/subscribe" }),
+      ).catch(() => null);
+    } catch {
+      this._notesSub = null;
+    }
+  }
+
+  _unwatchNotes() {
+    const sub = this._notesSub;
+    this._notesSub = null;
+    if (sub) sub.then((unsub) => (typeof unsub === "function" ? unsub() : null)).catch(() => null);
+    this.shadowRoot?.querySelector(".menubtn")?.classList.remove("has");
+  }
+
+  // Der Menüknopf öffnet die Seitenleiste von Home Assistant: das Ereignis geht an das Element, Home Assistant leitet es aus dem iframe weiter
+  _toggleMenu() {
+    this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true }));
+  }
+
   connectedCallback() {
+    this._upgradeProps();
     this._timer = window.setInterval(() => {
       if (document.visibilityState !== "hidden") this._fetch();
     }, POLL_INTERVAL_MS);
@@ -1438,6 +1528,7 @@ class DevicePanel extends HTMLElement {
   }
 
   disconnectedCallback() {
+    this._unwatchNotes();
     this._segMO?.disconnect();
     this._segRO?.disconnect();
     this._heroObserver?.disconnect();
@@ -1525,7 +1616,9 @@ class DevicePanel extends HTMLElement {
   }
 
   _build() {
+    this.toggleAttribute("own-head", this._ownHead);
     this.shadowRoot.innerHTML = `<style>${PANEL_CSS}</style>
+      <div class="menubar"><button type="button" class="menubtn" aria-label="${escape(this._t("haMenu"))}" title="${escape(this._t("haMenu"))}">${mdi("menu", 24)}<span class="menudot"></span></button></div>
       <div class="toolbar"><div class="tb-main">${LOGO}<h1>${escape(this._t("title"))}</h1>
         <label class="searchbox">${mdi("search", 20)}<input class="search" type="search" placeholder="${escape(this._t("search"))}" aria-label="${escape(this._t("search"))}">
           <button type="button" class="search-clear" title="${escape(this._t("searchClear"))}" aria-label="${escape(this._t("searchClear"))}" hidden>${mdi("close", 18)}</button></label></div>
@@ -1537,6 +1630,8 @@ class DevicePanel extends HTMLElement {
       <dialog class="device"></dialog><dialog class="magic-dlg"></dialog><dialog class="magic-dlg routine-dlg"></dialog><dialog class="stat-dlg"></dialog><dialog class="settings"></dialog><dialog class="area-sheet"></dialog><dialog class="pulse-dlg"></dialog><dialog class="log-dlg proto-dlg"></dialog><dialog class="apps-dlg"></dialog><dialog class="app-dlg"></dialog><dialog class="rtall-dlg"></dialog><dialog class="mgall-dlg"></dialog><dialog class="status-dlg"></dialog><dialog class="prompt-dlg"></dialog><dialog class="notes-dlg"></dialog><dialog class="notes-dlg backup-dlg"></dialog><dialog class="notes-dlg upd-dlg"></dialog><dialog class="updapp-dlg"></dialog><dialog class="charges-dlg"></dialog><dialog class="hc-dlg"></dialog><dialog class="hc-form-dlg"></dialog><dialog class="rg-dlg"></dialog><dialog class="rg-form-dlg"></dialog><dialog class="hl-dlg"></dialog><dialog class="rename-dlg"></dialog><dialog class="discard-dlg"></dialog><dialog class="discard-dlg pause-dlg"></dialog><dialog class="discard-dlg dpz-dlg"></dialog><dialog class="wizard-dlg"></dialog><dialog class="learn-dlg"></dialog>
       <div class="toast" role="status" aria-live="polite" hidden></div>`;
     const root = this.shadowRoot;
+    root.querySelector(".menubtn").addEventListener("click", () => this._toggleMenu());
+    this._syncMenu();
     this._apps.bind(root);
     // X in jedem Suchfeld (seit 2.63.0): ein Knopf mit data-fc neben dem Feld (_fieldClearHtml) leert es und löst "input" aus, damit die Liste
     // sich wie beim Tippen neu aufbaut; sichtbar ist er nur, solange etwas im Feld steht

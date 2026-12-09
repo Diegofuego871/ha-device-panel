@@ -7,7 +7,20 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.259.0] - 2026-12-09
+
+The panel now reaches all the way to the bottom edge: the dark strip below it is gone (Home Assistant 2026.9 or newer).
+
+### Changed
+
+- **Own panel instead of the built-in iframe panel:** Home Assistant ends a built-in iframe panel on purpose above the home bar of the phone, which left a dark strip at the bottom. With Home Assistant 2026.9 or newer the panel registers as its own panel (`panel_custom` with `handle_safe_area`, still in its own document, so styles and scrolling stay as they were). Home Assistant then draws no header of its own, and the panel keeps the status bar at the top and the home bar at the bottom free by itself. Older versions of Home Assistant keep the iframe panel as before.
+- **Menu button instead of the header of Home Assistant:** a slim bar in the colour of the page with only the Home Assistant menu button (44 px, with the dot for open notifications as in Home Assistant). It shows exactly where Home Assistant would show its own button: on the phone (narrow view) or with a hidden sidebar, never in kiosk mode and never when the app shows the sidebar itself. On a computer with a visible sidebar there is no bar at all.
+- **Only the area at the bottom changes:** footers of windows, buttons and messages keep the home bar free; full-screen windows on the phone start below the status bar. The page title of Home Assistant above the panel is gone (the panel shows its own logo and title).
+- **Tests:** the new suite `ownpanel-e2e` checks the button per situation, the click, the dot, the subscription (only while the button is visible), the distances at the top and bottom, full-screen windows, early set properties and the fallback; `test_custom_panel.py` checks the registration both ways. The simulator builds the own panel by default (`?iframe=1`: the iframe panel).
+
 ## [2.258.0] - 2026-12-09
+
+Not released; included in 2.259.0.
 
 The launcher and the number of open updates now follow along on their own, and "Restart" shows up right after an update.
 
@@ -6771,7 +6784,7 @@ First pre-release.
   GitHub Actions for HACS/hassfest validation and tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
-[2.258.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.258.0
+[2.259.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.259.0
 [2.257.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.257.0
 [2.256.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.256.1
 [2.256.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.256.0

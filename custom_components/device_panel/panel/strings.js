@@ -1182,6 +1182,7 @@ export const STRINGS = {
     secTypeConn: "Typ und Verbindung",
     // App-Launcher (seit 2.31.0, docs/mockups/launcher-v2)
     appsBtn: "Apps",
+    haMenu: "Menü",
     appsTitle: "Apps",
     appsEditTitle: "Apps bearbeiten",
     appsEditBtn: "Bearbeiten",
@@ -4646,6 +4647,7 @@ export const STRINGS = {
     secTypeConn: "Type and connection",
     // App launcher (since 2.31.0, docs/mockups/launcher-v2)
     appsBtn: "Apps",
+    haMenu: "Menu",
     appsTitle: "Apps",
     appsEditTitle: "Edit apps",
     appsEditBtn: "Edit",

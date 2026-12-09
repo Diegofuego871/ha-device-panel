@@ -817,8 +817,28 @@
       ha0.callWS = async (msg) => tr(await call0(msg));
     }, 0);
   }
+  // Mitteilungen von Home Assistant (persistent_notification/subscribe) wie im Frontend; Tests: window.__note(id) fügt hinzu, window.__unnote(id) entfernt
+  window.__notes = params.get("notes") === "1" ? { n1: { notification_id: "n1", title: "Neue Version", message: "Erfunden", created_at: "2026-12-09T10:00:00Z" } } : {};
+  window.__noteSubs = [];
+  window.__noteUnsubs = 0;
+  window.__note = (id) => { const n = { notification_id: id, title: id, message: "", created_at: "2026-12-09T10:00:00Z" }; window.__notes[id] = n; for (const cb of window.__noteSubs) cb({ type: "added", notifications: { [id]: n } }); };
+  window.__unnote = (id) => { const n = window.__notes[id]; delete window.__notes[id]; for (const cb of window.__noteSubs) cb({ type: "removed", notifications: { [id]: n } }); };
   document.querySelector("home-assistant").hass = {
     themes: { darkMode: params.get("theme") !== "light" },
+    // Eigenes Panel (2.259.0): Seitenleiste von Home Assistant (?sidebar=always_hidden), Kioskmodus (?kiosk=1), Mitteilungen über die Verbindung (?notes=1)
+    dockedSidebar: params.get("sidebar") || "docked",
+    kioskMode: params.get("kiosk") === "1",
+    connection: {
+      subscribeMessage(cb, msg) {
+        if (msg?.type !== "persistent_notification/subscribe") return Promise.resolve(() => {});
+        window.__noteSubs.push(cb);
+        setTimeout(() => cb({ type: "current", notifications: { ...window.__notes } }), 0);
+        return Promise.resolve(() => {
+          window.__noteUnsubs += 1;
+          window.__noteSubs = window.__noteSubs.filter((x) => x !== cb);
+        });
+      },
+    },
     language,
     locale: { language },
     connected: true,
@@ -2586,7 +2606,51 @@
     const orig = ha.callWS;
     ha.callWS = async (msg) => poison(await orig(msg), "");
   }
-  document.getElementById("panel-frame").src = "/device_panel/panel/panel.html?v=1";
+  // Eigenes Panel wie ab Home Assistant 2026.9 (2.259.0, panel_custom mit embed_iframe und handle_safe_area): kein Kopf von Home Assistant, ein leeres
+  // iframe über die ganze Höhe, darin das Modul entry.js als <script type="module">, danach das Element mit hass, narrow, panel und route. Die Abstände
+  // schreibt Home Assistant als --safe-area-inset-* in das Dokument (?inset=oben,unten in px). ?early=1: das Element entsteht vor dem Laden des Moduls
+  // (Aufwerten). Ein Tipp auf den Menüknopf zählt window.__menuToggles. ?iframe=1: das iframe-Panel bis 2.258.x (panel.html, Kopf von Home Assistant).
+  function mountCustomPanel() {
+    document.querySelector(".sim-toolbar").style.display = "none";
+    document.querySelector(".sim-content").style.height = "100%";
+    const frame = document.getElementById("panel-frame");
+    const doc = frame.contentWindow.document;
+    doc.open();
+    doc.write("<!doctype html><html><head></head><body></body></html>");
+    doc.close();
+    const [top, bottom] = String(params.get("inset") || "0,0").split(",").map((n) => Number(n) || 0);
+    const root = doc.documentElement.style;
+    root.setProperty("--safe-area-inset-top", `${top}px`);
+    root.setProperty("--safe-area-inset-bottom", `${bottom}px`);
+    root.setProperty("--safe-area-inset-left", "0px");
+    root.setProperty("--safe-area-inset-right", "0px");
+    window.__insets = (t, b) => { root.setProperty("--safe-area-inset-top", `${t}px`); root.setProperty("--safe-area-inset-bottom", `${b}px`); };
+    const ha = document.querySelector("home-assistant");
+    let el = null;
+    const make = () => {
+      el = doc.createElement("device-panel");
+      el.narrow = window.innerWidth <= 870;
+      el.panel = { url_path: "device-panel", title: "Device Panel", component_name: "custom" };
+      el.route = { prefix: "/device-panel", path: "" };
+      el.hass = ha.hass;
+      el.addEventListener("hass-toggle-menu", () => { window.__menuToggles = (window.__menuToggles || 0) + 1; });
+      doc.body.appendChild(el);
+    };
+    window.__menuToggles = 0;
+    if (params.get("early") === "1") make();
+    const script = doc.createElement("script");
+    script.type = "module";
+    script.src = "/device_panel/panel/entry.js?v=1";
+    script.onload = () => {
+      if (!el) make();
+      let last = ha.hass;
+      setInterval(() => { if (ha.hass && ha.hass !== last) { last = ha.hass; el.hass = ha.hass; } }, 50);
+      window.addEventListener("resize", () => { el.narrow = window.innerWidth <= 870; });
+    };
+    doc.head.appendChild(script);
+  }
+  if (params.get("iframe") === "1") document.getElementById("panel-frame").src = "/device_panel/panel/panel.html?v=1";
+  else mountCustomPanel();
 </script>
 </body>
 </html>

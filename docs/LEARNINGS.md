@@ -22,13 +22,21 @@ hat dort einen echten Fehler oder Umweg gekostet.
   `homeassistant.helpers.frame`) nennt Datei und Zeile jeder Fundstelle.
   Vor jedem HA-Release die Entwickler-Blogs ("developers.home-assistant.io/blog") auf
   Veraltungen lesen, die Laufzeit-Meldungen auslösen.
-- **Panel als eingebautes iframe-Panel** registrieren
-  (`frontend.async_register_built_in_panel(component_name="iframe", …,
-  require_admin=True)`), nicht als Custom Panel. HA rendert dann Kopfzeile,
-  Menü-Knopf (mit Mitteilungs-Punkt) und Safe-Area selbst, das iframe hat eine
-  feste Höhe. Custom-Panel-Varianten scheiterten an Sticky-Header, iOS-
-  Safe-Area und Scrollen. `panel.html` holt `hass` aus dem Elternfenster und
-  überträgt die Theme-Variablen (siehe `panel/panel.html`).
+- **Panel: eigenes Panel ab HA 2026.9, sonst eingebautes iframe-Panel.** Ein iframe-Panel
+  (`frontend.async_register_built_in_panel(component_name="iframe", …, require_admin=True)`)
+  rendert Kopfzeile, Menü-Knopf (mit Mitteilungs-Punkt) und Safe-Area durch HA, das iframe hat
+  eine feste Höhe und endet absichtlich über dem Home-Balken (dunkler Streifen unten, aus dem
+  iframe nicht nutzbar). `panel_custom.async_register_panel(…, embed_iframe=True,
+  handle_safe_area=True)` (ab 2026.9, Parameter per `inspect.signature` erkennen, sonst Rückfall
+  auf das iframe-Panel) zeichnet keinen Kopf; das Panel hält die Abstände aus `--safe-area-inset-*`
+  selbst frei und zeichnet seinen Menüknopf selbst (`_syncMenu`, wie Home Assistant: schmal oder
+  Seitenleiste ausgeblendet, nie Kiosk, nie `hasSidebar`). Einstieg `panel/entry.js`: Modul mit
+  `?v=` laden, top-level `await` (das Element muss definiert sein, bevor HA es erzeugt), Merkmal
+  `__dpOwnHead`, Eigenschaften `narrow`/`panel`/`route` per Setter, früh gesetzte Eigenschaften
+  mit dem "upgrade property"-Muster (`_upgradeProps`). Nie an Rahmen von HA herumbauen (iframe
+  verlängern): vorher im Quelltext von home-assistant/frontend nachsehen. Vorbild: Alarmageddon
+  2.0.0. Der Rückfall (`panel.html`) holt `hass` aus dem Elternfenster und überträgt die
+  Theme-Variablen.
 - **Cache-Buster:** `panel.html?v=PANEL_VERSION`, die Seite reicht `?v=` an
   alle JS-Importe weiter. Bei jeder Panel-Änderung erhöhen.
 - **WebSocket-Befehle** statt REST: `websocket_api.websocket_command` +

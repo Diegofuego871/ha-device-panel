@@ -11,6 +11,12 @@ Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 
 - `charge.py` `known_rechargeable`: Lademeldung gilt (global + Gerät/Integration), oder am Gerät ausdrücklich "Ein", oder Live-Aktivität für das Gerät an; `rechargeable()` und `charging_of()` nutzen sie (vorher nur `enabled()` mit globalem Schalter). Test `test_rechargeable_by_device_charge_or_live`.
 
+## Stand (2.259.0, eigenes Panel bis an den unteren Rand)
+
+- Nutzer: Wie Alarmageddon 2.0.0 auf ein eigenes Panel (kein Mockup, keine Hauptversion): schwarzer Kopf nur mit dem Hamburger, dunkler Streifen unten weg. Übergabe der Alarmageddon-Session (Quelltext dort: `panel.py`, `entry.js`, `frame.js`, Suite `ownpanel-e2e`). Der Menüknopf folgt Alarmageddon (nur wo Home Assistant ihn zeigen würde); "immer" des Nutzers dort so gelesen, am Computer mit sichtbarer Seitenleiste gibt es keine Leiste.
+- Server: `_async_register_panel` in `__init__.py` (`handles_safe_area()`, `panel_custom` in den Abhängigkeiten, Rückfall iframe-Panel). Panel: `panel/entry.js`, `panel/frame.js`, `_syncMenu`/`_watchNotes`/`_upgradeProps` und Setter `narrow`/`panel`/`route` in `device-panel.js`, `styles.js` (`--dp-sb`/`--dp-st`, `:host([own-head])`, `.menubar`, Vollbild-Fenster unter der Statusleiste).
+- Offen: auf dem iPhone und unter Android prüfen (Chromium-Tests zeigen iOS nicht); Fenster ohne Fusszeile haben unten keinen Zusatzabstand. Simulator: eigenes Panel ist Standard (`?inset=oben,unten`, `?early=1`, `?sidebar=always_hidden`, `?kiosk=1`, `?notes=1`, `?iframe=1` für den Rückfall).
+
 ## Stand (2.258.0, schneller Takt für Launcher und Neustart-Hinweis)
 
 - Nutzer: Der Launcher soll bei offenem Panel (zum Beispiel während eines Updates) gleich zeigen, dass ein Neustart fällig ist. Befund: `list_devices` alle 10 s plus 30 s Zwischenspeicher (`restart_pending.CACHE_S`); `updapp.load` fragte alle 3 s frisch, gab den Stand aber nicht an den Launcher weiter.

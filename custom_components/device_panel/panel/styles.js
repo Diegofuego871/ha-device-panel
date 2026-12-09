@@ -45,6 +45,9 @@ export const PANEL_CSS = `
   --dp-tier1: #e5625f;
   /* Vorabversionen (Beta), wie unifi_dynamic */
   --dp-beta: #a37fe0;
+  /* Abstände oben und unten (seit 2.259.0): im iframe-Panel wie bisher env(); im eigenen Panel schreibt Home Assistant sie als --safe-area-inset-* (siehe :host([own-head])) */
+  --dp-sb: env(safe-area-inset-bottom, 0px);
+  --dp-st: env(safe-area-inset-top, 0px);
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -598,7 +601,7 @@ dialog.stat-dlg::backdrop { background: rgba(0,0,0,0.7); -webkit-backdrop-filter
 /* Umbenennen am Handy (seit 2.133.0): eigenes Fenster oben, damit die Tastatur das Feld nicht verdeckt */
 dialog.rename-dlg { padding: 0; border: none; border-radius: 22px; background: var(--dp-card); color: var(--dp-text); box-shadow: var(--dp-shadow); width: min(480px, calc(100vw - 32px)); max-height: calc(100% - 48px); overflow: auto; clip-path: inset(0 round 22px); }
 dialog.rename-dlg::backdrop { background: rgba(0,0,0,0.5); }
-dialog.rename-dlg[open] { display: flex; flex-direction: column; margin: 0 auto auto; margin-top: calc(24px + env(safe-area-inset-top, 0px)); }
+dialog.rename-dlg[open] { display: flex; flex-direction: column; margin: 0 auto auto; margin-top: calc(24px + var(--dp-st)); }
 dialog.rename-dlg .dlg-body { padding: 4px 22px 8px; }
 .rn-input { display: block; width: 100%; box-sizing: border-box; height: 52px; padding: 0 14px; border: 2px solid var(--dp-primary); border-radius: 14px; background: var(--dp-bg); color: var(--dp-text); font: inherit; font-size: 18px; }
 .rn-input:disabled { opacity: .55; }
@@ -659,7 +662,7 @@ dialog.device .dlg-head > .dlg-sep { margin: 8px 2px 0; }
 .dlg-note { margin: 8px 0; color: var(--dp-text2); font-size: 14px; }
 .dlg-note.small { font-size: 12px; color: var(--dp-text3); }
 .dlg-error { margin: 8px 0; padding: 10px 12px; border-radius: 10px; background: var(--dp-error-soft); color: var(--dp-error); font-size: 14px; }
-.dlg-actions { position: sticky; bottom: 0; z-index: 4; display: flex; gap: 8px; padding: 14px 22px calc(16px + env(safe-area-inset-bottom, 0px));
+.dlg-actions { position: sticky; bottom: 0; z-index: 4; display: flex; gap: 8px; padding: 14px 22px calc(16px + var(--dp-sb));
   background: var(--dp-card); border-top: 1px solid var(--dp-divider); }
 .dlg-btn { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 42px; padding: 0 18px;
   border-radius: 12px; border: 1px solid var(--dp-divider); background: none; font-size: 14px; cursor: pointer; }
@@ -1328,7 +1331,7 @@ button.ver-link { border: none; background: none; font: inherit; font-size: 13px
 @media (prefers-reduced-motion: reduce) { .ver-spin, .ver-prog i { animation: none; } }
 
 /* Kurze Rückmeldung nach dem Speichern */
-.toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 10; padding: 10px 16px;
+.toast { position: fixed; left: 50%; bottom: calc(20px + var(--dp-sb)); transform: translateX(-50%); z-index: 10; padding: 10px 16px;
   border-radius: 10px; background: #323232; color: #fff; font-size: 14px; box-shadow: 0 6px 18px rgba(0,0,0,.35); }
 .toast[hidden] { display: none; }
 /* Hinweis mit Aktion (Rückgängig nach dem Ausblenden, seit 0.23.0). */
@@ -1779,7 +1782,7 @@ button.lg-row:hover { background: var(--dp-hover); }
 .lg-pill.outage { background: var(--dp-error-soft); color: var(--dp-error); }
 .lg-pill.push { background: var(--dp-primary-soft); color: var(--dp-primary); }
 .lg-none { padding: 24px 4px; }
-.lg-foot { flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 22px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--dp-divider); color: var(--dp-text2); font-size: 12.5px; }
+.lg-foot { flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 22px calc(12px + var(--dp-sb)); border-top: 1px solid var(--dp-divider); color: var(--dp-text2); font-size: 12.5px; }
 .lg-foot .sp { margin-left: auto; }
 .lg-btn { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--dp-divider); background: var(--dp-card); color: var(--dp-text); font: inherit; font-size: 13.5px; cursor: pointer; }
 .lg-btn:hover { background: var(--dp-hover); }
@@ -2115,7 +2118,7 @@ dialog.magic-dlg[open] > .mgw-body.two { display: flex; gap: 22px; overflow: hid
 .mgw-body.two > .mgw-main { flex: 1 1 auto; min-width: 0; }
 .mgw-body.two > .mgw-side { flex: 0 0 310px; box-sizing: border-box; padding: 4px 22px 14px 18px; border-left: 1px solid var(--dp-divider); background: color-mix(in srgb, var(--dp-text) 3%, var(--dp-card)); }
 .mgw-side > :first-child { margin-top: 0; }
-.mgw-foot { padding: 10px 22px calc(14px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--dp-divider); background: var(--dp-card); }
+.mgw-foot { padding: 10px 22px calc(14px + var(--dp-sb)); border-top: 1px solid var(--dp-divider); background: var(--dp-card); }
 .mgw-foot .mg-btns { margin-top: 0; }
 .mgw-ov { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; background: rgba(0,0,0,0.55); }
 .mgw-discard { width: min(340px, 100%); box-sizing: border-box; padding: 20px 20px 16px; border-radius: 18px; background: var(--dp-card); color: var(--dp-text); box-shadow: 0 10px 40px rgba(0,0,0,0.45); border: 1px solid var(--dp-divider); text-align: center; }
@@ -2129,7 +2132,7 @@ dialog.magic-dlg[open] > .mgw-body.two { display: flex; gap: 22px; overflow: hid
   .mgw-head { padding: 14px 12px 6px 16px; }
   .mgw-prog { padding: 0 16px 4px; }
   dialog.magic-dlg[open] > .mgw-body { padding: 2px 16px 12px; }
-  .mgw-foot { padding: 10px 16px calc(14px + env(safe-area-inset-bottom, 0px)); }
+  .mgw-foot { padding: 10px 16px calc(14px + var(--dp-sb)); }
 }
 .mg-freeval { flex: none; max-width: 40%; text-align: right; font-weight: 600; overflow-wrap: anywhere; }
 .mg-opt-row b { font-weight: 500; }
@@ -2697,7 +2700,7 @@ dialog.wizard-dlg[open] { display: flex; flex-direction: column; }
 .wz-stp b { color: var(--dp-text); font-weight: 500; }
 .wz-stp .dlg-close { margin-left: auto; }
 .wz-bd { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 20px 12px; }
-.wz-ft { display: flex; gap: 10px; padding: 12px 20px 16px; border-top: 1px solid var(--dp-divider); flex: none; padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+.wz-ft { display: flex; gap: 10px; padding: 12px 20px 16px; border-top: 1px solid var(--dp-divider); flex: none; padding-bottom: calc(16px + var(--dp-sb)); }
 .wz-ft .dlg-btn { flex: 1; justify-content: center; }
 .wz-welcome-ft { display: flex; flex-direction: column; gap: 8px; width: 100%; }
 .wz-welcome-ft .dlg-btn { flex: none; min-height: 44px; justify-content: center; }
@@ -3374,5 +3377,35 @@ b.hl-pick.one { display: block; }
 @media (max-width: 700px) {
   .hl-menu { left: 16px; right: 16px; }
   .hl-pick b, b.hl-pick.one { font-size: 19px; }
+}
+
+/* Eigenes Panel (seit 2.259.0, Home Assistant ab 2026.9, handle_safe_area): Home Assistant zeichnet keinen Kopf und hält keine Abstände frei; es schreibt sie als
+   --safe-area-inset-* in dieses Dokument. Oben die Statusleiste in der Hintergrundfarbe, links und rechts die Ränder (Querformat); unten reicht der Inhalt bis an
+   den Rand, nur Fusszeilen, Knöpfe und Meldungen halten den Home-Balken frei (--dp-sb). Im iframe-Panel (Home Assistant vor 2026.9) gilt nichts davon. */
+:host([own-head]) { --dp-sb: var(--safe-area-inset-bottom, 0px); --dp-st: var(--safe-area-inset-top, 0px); box-sizing: border-box;
+  padding: var(--dp-st) var(--safe-area-inset-right, 0px) 0 var(--safe-area-inset-left, 0px); }
+:host([own-head]) .content { padding-bottom: calc(16px + var(--dp-sb)); }
+/* Unsichtbare Leiste mit dem Menüknopf: so klein wie möglich (44 px, die kleinste sichere Trefferfläche), in der Hintergrundfarbe; die Werkzeugleiste steht
+   darunter, nichts wird verdeckt. Nur wenn Home Assistant den Knopf auch zeigen würde (siehe _syncMenu). */
+.menubar { display: none; flex: none; height: 44px; align-items: center; padding: 0 10px; background: var(--dp-bg); }
+:host([menu]) .menubar { display: flex; }
+.menubtn { position: relative; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--dp-text); display: grid;
+  place-items: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+@media (hover: hover) and (pointer: fine) { .menubtn:hover { background: var(--dp-hover); } }
+.menubtn:focus-visible { outline: 2px solid var(--dp-primary); outline-offset: 0; }
+.menudot { display: none; position: absolute; top: 7px; right: 7px; width: 12px; height: 12px; border-radius: 50%; box-sizing: border-box;
+  background: var(--accent-color, #ff9800); border: 2px solid var(--dp-bg); pointer-events: none; }
+.menubtn.has .menudot { display: block; }
+@media (max-width: 600px) { .menubar { padding: 0 2px; } }
+/* Fenster im Vollbild am Handy: unter der Statusleiste beginnen (sie decken die Leiste mit dem Menüknopf zu, wie bei Alarmageddon), nicht darunter */
+@media (max-width: 700px) {
+  :host([own-head]) :is(dialog.rtall-dlg, dialog.mgall-dlg, dialog.status-dlg, dialog.updapp-dlg, dialog.charges-dlg, dialog.log-dlg, dialog.hc-dlg, dialog.hc-form-dlg, dialog.hl-dlg, dialog.rg-dlg, dialog.rg-form-dlg) {
+    margin-top: var(--dp-st); height: calc(100% - var(--dp-st)); max-height: calc(100% - var(--dp-st)); }
+  /* Das Fenster der Routinen und Magic Push passt sich der Tastatur an (--mgw-top/--mgw-h, magic-push.js): die Statusleiste kommt dazu */
+  :host([own-head]) dialog.magic-dlg { inset-block-start: calc(var(--mgw-top, 0px) + var(--dp-st)); height: calc(var(--mgw-h, 100%) - var(--dp-st)); max-height: calc(100% - var(--dp-st)); }
+}
+@media (max-width: 600px) {
+  :host([own-head]) :is(dialog.settings, dialog.device, dialog.stat-dlg, dialog.apps-dlg, dialog.wizard-dlg, dialog.learn-dlg) {
+    margin-top: var(--dp-st); height: calc(100% - var(--dp-st)); max-height: calc(100% - var(--dp-st)); }
 }
 `;

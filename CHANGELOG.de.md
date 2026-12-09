@@ -7,7 +7,20 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.259.0] - 2026-12-09
+
+Das Panel reicht jetzt bis ganz an den unteren Rand: der dunkle Streifen darunter ist weg (Home Assistant 2026.9 oder neuer).
+
+### Geändert
+
+- **Eigenes Panel statt des eingebauten iframe-Panels:** Home Assistant lässt ein eingebautes iframe-Panel absichtlich über dem Home-Balken des Handys enden, daher der dunkle Streifen unten. Mit Home Assistant 2026.9 oder neuer meldet sich das Panel als eigenes Panel an (`panel_custom` mit `handle_safe_area`, weiterhin in einem eigenen Dokument, Stile und Scrollen bleiben also wie bisher). Home Assistant zeichnet dann keinen eigenen Kopf, und das Panel hält die Statusleiste oben und den Home-Balken unten selbst frei. Ältere Versionen von Home Assistant behalten das iframe-Panel wie bisher.
+- **Menüknopf statt Kopf von Home Assistant:** eine schmale Leiste in der Farbe der Seite mit nur dem Menüknopf von Home Assistant (44 px, mit dem Punkt für offene Mitteilungen wie bei Home Assistant). Sie erscheint genau dort, wo Home Assistant seinen Knopf zeigen würde: am Handy (schmale Ansicht) oder bei ausgeblendeter Seitenleiste, nie im Kioskmodus und nie, wenn die App die Seitenleiste selbst zeigt. Am Computer mit sichtbarer Seitenleiste gibt es gar keine Leiste.
+- **Nur der Bereich unten ändert sich:** Fusszeilen von Fenstern, Knöpfe und Meldungen halten den Home-Balken frei; Vollbild-Fenster am Handy beginnen unter der Statusleiste. Der Seitentitel von Home Assistant über dem Panel entfällt (das Panel zeigt sein eigenes Logo und den Titel).
+- **Tests:** Die neue Suite `ownpanel-e2e` prüft den Knopf je Lage, den Klick, den Punkt, das Abonnement (nur solange der Knopf sichtbar ist), die Abstände oben und unten, Vollbild-Fenster, früh gesetzte Eigenschaften und den Rückfall; `test_custom_panel.py` prüft die Registrierung in beiden Wegen. Der Nachbau baut standardmässig das eigene Panel (`?iframe=1`: das iframe-Panel).
+
 ## [2.258.0] - 2026-12-09
+
+Nicht veröffentlicht; enthalten in 2.259.0.
 
 Der Launcher und die Zahl der offenen Updates ziehen von selbst nach, und "Neustart" erscheint gleich nach einem Update.
 
@@ -6872,7 +6885,7 @@ Erste Vorabversion.
   GitHub Actions für die Prüfungen von HACS und hassfest sowie die Tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
-[2.258.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.258.0
+[2.259.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.259.0
 [2.257.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.257.0
 [2.256.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.256.1
 [2.256.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.256.0

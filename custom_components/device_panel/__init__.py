@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
 import logging
 import shutil
 import time
@@ -10,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 import voluptuous as vol
-from homeassistant.components import frontend, websocket_api
+from homeassistant.components import frontend, panel_custom, websocket_api
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
@@ -121,7 +122,9 @@ from .const import (
     EMOJI_DEFAULTS,
     EMOJI_MAX,
     PANEL_DIR,
+    PANEL_ELEMENT,
     PANEL_HTML_FILE,
+    PANEL_MODULE_URL,
     PANEL_ICON,
     PANEL_PAGE_URL,
     CARD_URL,
@@ -504,10 +507,20 @@ def _register_cards(hass: HomeAssistant) -> None:
         _LOGGER.exception("Die Dashboard-Karten konnten nicht angemeldet werden; das Panel läuft weiter")
 
 
+def handles_safe_area() -> bool:
+    """Kennt diese Version von Home Assistant eigene Panels, die die Abstände selbst freihalten (ab 2026.9)? Im Zweifel nein: dann iframe-Panel."""
+    try:
+        return "handle_safe_area" in inspect.signature(panel_custom.async_register_panel).parameters
+    except (TypeError, ValueError):
+        return False
+
+
 async def _async_register_panel(hass: HomeAssistant) -> None:
     """
-    Eingebautes iframe-Panel statt Custom Panel: HA rendert Kopfzeile,
-    Menü-Knopf und Safe-Area selbst, das iframe hat eine feste Höhe.
+    Eigenes Panel (seit 2.259.0) oder eingebautes iframe-Panel. Ein iframe-Panel lässt Home Assistant absichtlich über dem Home-Balken enden
+    (der dunkle Streifen unten). Ab Home Assistant 2026.9 gibt es panel_custom mit handle_safe_area: das Panel läuft weiter in einem eigenen
+    Dokument (embed_iframe: eigene Stile, eigenes Scrollen), Home Assistant zeichnet aber keinen Kopf und hält keinen Abstand frei; das Panel
+    zeichnet seinen Menüknopf selbst und reicht bis an den unteren Rand. Ältere Versionen behalten das iframe-Panel wie bisher.
     """
     if hass.data.get(DATA_PANEL_REGISTERED):
         return
@@ -523,15 +536,28 @@ async def _async_register_panel(hass: HomeAssistant) -> None:
         # Pfad nach einem Reload schon registriert.
         pass
     _register_cards(hass)
-    frontend.async_register_built_in_panel(
-        hass,
-        component_name="iframe",
-        sidebar_title=PANEL_TITLE,
-        sidebar_icon=PANEL_ICON,
-        frontend_url_path=PANEL_URL_PATH,
-        config={"url": PANEL_PAGE_URL},
-        require_admin=True,
-    )
+    if handles_safe_area():
+        await panel_custom.async_register_panel(
+            hass,
+            frontend_url_path=PANEL_URL_PATH,
+            webcomponent_name=PANEL_ELEMENT,
+            sidebar_title=PANEL_TITLE,
+            sidebar_icon=PANEL_ICON,
+            module_url=PANEL_MODULE_URL,
+            embed_iframe=True,
+            require_admin=True,
+            handle_safe_area=True,
+        )
+    else:
+        frontend.async_register_built_in_panel(
+            hass,
+            component_name="iframe",
+            sidebar_title=PANEL_TITLE,
+            sidebar_icon=PANEL_ICON,
+            frontend_url_path=PANEL_URL_PATH,
+            config={"url": PANEL_PAGE_URL},
+            require_admin=True,
+        )
     hass.data[DATA_PANEL_REGISTERED] = True
 
 
