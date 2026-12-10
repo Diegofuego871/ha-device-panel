@@ -46,8 +46,8 @@ const state = (ev) => ev(`const h = r.host; const mb = r.querySelector(".menubar
   check("[Handy] Inhalt reicht unten bis an den Rand (kein Streifen), Polster hält den Home-Balken frei", pos.cBottom === pos.vh && pos.pad === 16 + 34, JSON.stringify(pos));
   await ev(`r.querySelector(".dev").click()`);
   check("[Handy] Geräte-Fenster geöffnet", await wait(`return r.querySelector("dialog.device")?.open`));
-  const dlg = await ev(`const d = r.querySelector("dialog.device").getBoundingClientRect(); const a = r.querySelector("dialog.device .dlg-actions"); const ab = a ? a.getBoundingClientRect() : null; return { top: Math.round(d.top), bottom: Math.round(d.bottom), vh: innerHeight, actionsPad: a ? parseFloat(getComputedStyle(a).paddingBottom) : null, aBottom: ab ? Math.round(ab.bottom) : null }`);
-  check("[Handy] Vollbild-Fenster beginnt unter der Statusleiste (47 px), deckt die Menüleiste zu und reicht unten bis an den Rand", dlg.top === 47 && dlg.bottom === dlg.vh, JSON.stringify(dlg));
+  const dlg = await ev(`const d = r.querySelector("dialog.device").getBoundingClientRect(); const a = r.querySelector("dialog.device .dlg-actions"); const ab = a ? a.getBoundingClientRect() : null; return { radius: getComputedStyle(r.querySelector("dialog.device")).borderRadius, top: Math.round(d.top), bottom: Math.round(d.bottom), vh: innerHeight, actionsPad: a ? parseFloat(getComputedStyle(a).paddingBottom) : null, aBottom: ab ? Math.round(ab.bottom) : null }`);
+  check("[Handy] Vollbild-Fenster beginnt 44 px unter der Statusleiste (47 + 44), oben gerundet, reicht unten bis an den Rand", dlg.top === 47 + 44 && dlg.bottom === dlg.vh && dlg.radius === "22px 22px 0px 0px", JSON.stringify(dlg));
   check("[Handy] Fusszeile des Fensters hält den Home-Balken frei (Polster 16 + 34)", dlg.actionsPad === 50, JSON.stringify(dlg));
   check("[Handy] keine Seitenfehler", errors.length === 0, errors.join("; "));
   await ctx.close();

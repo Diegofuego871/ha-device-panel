@@ -208,7 +208,7 @@ for (const lang of ["de", "en"]) {
       await tap(".sort-btn");
       check(`[${tag}] Blatt "Ansicht"`, (await wait(`return r.querySelector("dialog.settings").open`)) && (await ev(`return r.querySelector("dialog.settings h2").textContent`)) === T.title);
       const vbox = await ev(`const q = r.querySelector("dialog.settings").getBoundingClientRect(); const a = r.querySelector("dialog.settings .dlg-actions")?.getBoundingClientRect(); return [Math.round(q.width), Math.round(q.height), Math.round(q.top), innerWidth, innerHeight, a ? Math.round(a.bottom) : -1]`);
-      check(`[${tag}] Blatt "Ansicht": Vollbild, Knopfleiste am unteren Rand`, vbox[0] === vbox[3] && vbox[1] === vbox[4] && vbox[2] === 0 && Math.abs(vbox[5] - vbox[4]) <= 1, JSON.stringify(vbox));
+      check(`[${tag}] Blatt "Ansicht": Vollbild, Knopfleiste am unteren Rand`, vbox[0] === vbox[3] && vbox[1] === vbox[4] - 44 && vbox[2] === 44 && Math.abs(vbox[5] - vbox[4]) <= 1, JSON.stringify(vbox));
       await tap('dialog.settings [data-vsort="battery"]');
       check(`[${tag}] Batterie gewählt`, (await sortText()).startsWith(T.sortBattery) && (await ev(`return r.querySelector('dialog.settings [data-vsort="battery"]').classList.contains("on")`)));
       await p.screenshot({ path: `${outDir}/view-sheet-${tag.replace("/", "-")}.png` });

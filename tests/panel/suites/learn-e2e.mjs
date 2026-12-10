@@ -75,7 +75,7 @@ for (const lang of ["de", "en"]) {
     check(`[${tag}] Titel "${L.ttl}", kein Kopf "${L.done}"`, (await text(`${D} .dlg-title h2`)) === L.ttl && !(await ev(`return !!r.querySelector("${D} .lrn-done")`)));
     check(`[${tag}] neun Kacheln mit Name, Skizze und "${L.read}"`, await ev(`const c=[...r.querySelectorAll("${D} .lrn-card")]; return c.length===9 && c.every((x,i)=>x.querySelector(".lrn-tx b").textContent===${JSON.stringify(L.names)}[i] && x.querySelector(".lrn-sketch").children.length>0 && x.querySelector(".lrn-meta").textContent.replace(/\\s+/g," ").trim()===${JSON.stringify(L.read)} && x.querySelector(".cbtn svg"))`));
     const box = await ev(`const d = r.querySelector("${D}").getBoundingClientRect(); return [Math.round(d.left), Math.round(d.top), Math.round(d.width), Math.round(d.height), innerWidth, innerHeight]`);
-    if (mobile) check(`[${tag}] Handy: Vollbild`, box[0] === 0 && box[1] === 0 && box[2] === box[4] && box[3] === box[5], JSON.stringify(box));
+    if (mobile) check(`[${tag}] Handy: Vollbild ab 44 px (ganze Breite, bis an den unteren Rand)`, box[0] === 0 && box[1] === 44 && box[2] === box[4] && box[3] === box[5] - 44, JSON.stringify(box));
     else check(`[${tag}] Desktop: Popup in der Mitte, höchstens 900 px breit`, box[2] <= 900 && box[2] > 640 && Math.abs(box[0] + box[2] / 2 - box[4] / 2) < 4, JSON.stringify(box));
     const cols = await ev(`return new Set([...r.querySelectorAll("${D} .lrn-card")].map(c => Math.round(c.getBoundingClientRect().left))).size`);
     check(`[${tag}] ${mobile ? "Handy: eine Spalte" : "Desktop: zwei Spalten"}`, cols === (mobile ? 1 : 2), String(cols));

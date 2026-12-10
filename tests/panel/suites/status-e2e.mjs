@@ -63,7 +63,7 @@ for (const lang of ["de", "en"]) {
     await tap(`dialog.status-dlg [data-st-tab="settings"]`);
     check(`[${tag}] Reiter "Einstellungen": Schalter "${T.notify}" an, Auswahl Empfänger mit "${T.std}" gewählt; kein Zustand darin`, await ev(`const d = r.querySelector("dialog.status-dlg"); const sw = d.querySelector("[data-st-notify]"); const sel = d.querySelector("[data-st-target]"); return sw.checked && sel.options[sel.selectedIndex].textContent.trim() === ${JSON.stringify(T.std)} && !d.querySelector(".st-banner, .st-line")`));
     check(`[${tag}] kein Ziel (weder eigenes noch globales): rote Warnung unter dem Empfänger`, await ev(`const w = r.querySelector("dialog.status-dlg [data-st-notarget]"); const sel = r.querySelector("dialog.status-dlg [data-st-target]"); return !!w && w.textContent.length > 20 && !!(sel.compareDocumentPosition(w) & Node.DOCUMENT_POSITION_FOLLOWING)`));
-    if (mobile) check(`[${tag}] Handy: Fenster füllt den Bildschirm`, await ev(`const rc = r.querySelector("dialog.status-dlg").getBoundingClientRect(); return Math.round(rc.width) === window.innerWidth && Math.round(rc.height) === window.innerHeight`));
+    if (mobile) check(`[${tag}] Handy: Fenster füllt den Bildschirm`, await ev(`const rc = r.querySelector("dialog.status-dlg").getBoundingClientRect(); return Math.round(rc.width) === window.innerWidth && Math.round(rc.height) === window.innerHeight - 44 && Math.round(rc.top) === 44`));
     await p.screenshot({ path: `${outDir}/status-${tag.replace("/", "-")}.png` });
 
     // Config ändern: Auswahl und Schalter sind ein Entwurf; erst "Speichern" schreibt über set_options

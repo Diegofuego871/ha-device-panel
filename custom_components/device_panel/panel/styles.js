@@ -3397,15 +3397,18 @@ b.hl-pick.one { display: block; }
   background: var(--accent-color, #ff9800); border: 2px solid var(--dp-bg); pointer-events: none; }
 .menubtn.has .menudot { display: block; }
 @media (max-width: 600px) { .menubar { padding: 0 2px; } }
-/* Fenster im Vollbild am Handy: unter der Statusleiste beginnen (sie decken die Leiste mit dem Menüknopf zu, wie bei Alarmageddon), nicht darunter */
+/* Fenster im Vollbild am Handy (2.260.0, Wunsch des Nutzers): oben 44 px Abstand unter der Statusleiste (so hoch wie die Leiste mit dem Menüknopf; der abgedunkelte
+   Hintergrund bleibt dort sichtbar) und oben gerundet wie die Blätter. Das Kreuz rückt so in Reichweite des Daumens, und die Symbole im Kopf eines Fensters liegen
+   genau über denen der Werkzeugleiste. Unten eckig: das Fenster reicht bis an den Rand, dort rundet das iPhone selbst. */
+:host([own-head]) { --dp-top: calc(var(--dp-st) + 44px); }
 @media (max-width: 700px) {
   :host([own-head]) :is(dialog.rtall-dlg, dialog.mgall-dlg, dialog.status-dlg, dialog.updapp-dlg, dialog.charges-dlg, dialog.log-dlg, dialog.hc-dlg, dialog.hc-form-dlg, dialog.hl-dlg, dialog.rg-dlg, dialog.rg-form-dlg) {
-    margin-top: var(--dp-st); height: calc(100% - var(--dp-st)); max-height: calc(100% - var(--dp-st)); }
-  /* Das Fenster der Routinen und Magic Push passt sich der Tastatur an (--mgw-top/--mgw-h, magic-push.js): die Statusleiste kommt dazu */
-  :host([own-head]) dialog.magic-dlg { inset-block-start: calc(var(--mgw-top, 0px) + var(--dp-st)); height: calc(var(--mgw-h, 100%) - var(--dp-st)); max-height: calc(100% - var(--dp-st)); }
+    margin-top: var(--dp-top); height: calc(100% - var(--dp-top)); max-height: calc(100% - var(--dp-top)); border-radius: 22px 22px 0 0; }
+  /* Das Fenster der Routinen und Magic Push passt sich der Tastatur an (--mgw-top/--mgw-h, magic-push.js): Statusleiste und Abstand kommen dazu */
+  :host([own-head]) dialog.magic-dlg { inset-block-start: calc(var(--mgw-top, 0px) + var(--dp-top)); height: calc(var(--mgw-h, 100%) - var(--dp-top)); max-height: calc(100% - var(--dp-top)); border-radius: 22px 22px 0 0; }
 }
 @media (max-width: 600px) {
   :host([own-head]) :is(dialog.settings, dialog.device, dialog.stat-dlg, dialog.apps-dlg, dialog.wizard-dlg, dialog.learn-dlg) {
-    margin-top: var(--dp-st); height: calc(100% - var(--dp-st)); max-height: calc(100% - var(--dp-st)); }
+    margin-top: var(--dp-top); height: calc(100% - var(--dp-top)); max-height: calc(100% - var(--dp-top)); border-radius: 22px 22px 0 0; }
 }
 `;

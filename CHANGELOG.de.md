@@ -7,6 +7,16 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.260.0] - 2026-12-10
+
+Vollbild-Fenster am Handy beginnen etwas tiefer und sind oben gerundet.
+
+### Geändert
+
+- **Abstand über Vollbild-Fenstern:** Am Handy (eigenes Panel, Home Assistant 2026.9 oder neuer) beginnen Vollbild-Fenster (Gerät, Einstellungen, Verläufe, Launcher, Protokoll, Status, Updates, Einrichtungsassistent, Routinen, Magic Push und weitere) jetzt 44 px unter der Statusleiste, so hoch wie die Leiste mit dem Menüknopf. Dort bleibt die abgedunkelte Seite sichtbar. Das Kreuz und die übrigen Knöpfe des Kopfs rücken in Reichweite des Daumens und liegen wieder genau über den Knöpfen der Werkzeugleiste.
+- **Oben gerundet:** Diese Fenster haben oben gerundete Ecken (22 px, wie die Blätter); unten reichen sie bis an den Bildschirmrand, dort rundet das Handy die Ecken selbst.
+- **Tests:** Die Suiten mit Vollbild-Prüfungen am Handy (`launcher`, `learn`, `wizard`, `magic`, `status`, `system`, `updappfull`, `popup`, `battery`, `dlgheight`, `routineall`, `view`, `toolbarsep`, `ownpanel`) prüfen die neue Lage und die Rundung.
+
 ## [2.259.0] - 2026-12-09
 
 Das Panel reicht jetzt bis ganz an den unteren Rand: der dunkle Streifen darunter ist weg (Home Assistant 2026.9 oder neuer).
@@ -6885,6 +6895,7 @@ Erste Vorabversion.
   GitHub Actions für die Prüfungen von HACS und hassfest sowie die Tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.260.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.260.0
 [2.259.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.259.0
 [2.257.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.257.0
 [2.256.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.256.1

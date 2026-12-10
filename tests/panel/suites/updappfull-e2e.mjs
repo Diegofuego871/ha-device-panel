@@ -26,7 +26,7 @@ for (const mobile of [false, true]) {
   await p.waitForTimeout(700);
   const up = JSON.parse(await ev(geo("dialog.updapp-dlg")));
   check(`[${tag}] Updates wie Status: Grösse, Rundung, Kreuz-Abstand vom Rand, Titel- und Symbolgrösse`, st.w === up.w && st.h === up.h && st.radius === up.radius && Math.abs(st.cr - up.cr) < 0.6 && st.fs === up.fs && st.aw === up.aw && Math.abs(st.cy - up.cy) < 0.6, JSON.stringify({ st, up }));
-  if (mobile) check(`[${tag}] Handy: ganze Fläche des Panels (Breite und Höhe), ohne Rundung`, up.w === 390 && up.h === (await ev("return innerHeight")) && up.radius === "0px", JSON.stringify(up));
+  if (mobile) check(`[${tag}] Handy: ganze Breite, ab 44 px bis an den unteren Rand, oben gerundet (2.260.0)`, up.w === 390 && up.h === (await ev("return innerHeight")) - 44 && up.radius === "22px 22px 0px 0px", JSON.stringify(up));
   else check(`[${tag}] Desktop: Fenster 880 px breit`, up.w === 880, JSON.stringify(up));
   check(`[${tag}] Fuss mit "Schliessen" ganz unten im Fenster, Inhalt füllt die Fläche`, await ev(`const d = r.querySelector("dialog.updapp-dlg"); const x = d.getBoundingClientRect(), a = d.querySelector(".dlg-actions").getBoundingClientRect(), b = d.querySelector(".dlg-body").getBoundingClientRect(); return Math.abs(x.bottom - a.bottom) < 1 && Math.abs(a.top - b.bottom) < 1 && getComputedStyle(d).display === "flex"`));
   check(`[${tag}] keine Fehler`, errors.length === 0, errors.join("|"));

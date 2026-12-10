@@ -73,7 +73,7 @@ for (const lang of ["de", "en"]) {
     // Eigenes Fenster (2.11.0, Variante A): Popup bleibt dahinter offen, die Liste im Reiter zeigt keinen Assistenten
     check(`[${tag}] Assistent im eigenen Fenster, Popup dahinter offen, Reiter ohne Assistent`, await wait(`return r.querySelector("${W}").open && r.querySelector("dialog.device").open && !r.querySelector('${root} .mg-big') && !r.querySelector('${root} .mg-steps')`));
     const geo = await ev(`const w=r.querySelector("${W}").getBoundingClientRect(); const f=r.querySelector('${W} .mgw-foot').getBoundingClientRect(); const h=r.querySelector('${W} .mgw-head').getBoundingClientRect(); return [Math.round(w.width), Math.round(w.height), Math.round(f.bottom - w.bottom), Math.round(h.top - w.top), innerWidth, innerHeight]`);
-    if (mobile) check(`[${tag}] Handy: Vollbild`, geo[0] === geo[4] && geo[1] === geo[5] && Math.abs(geo[2]) <= 1, JSON.stringify(geo));
+    if (mobile) check(`[${tag}] Handy: Vollbild ab 44 px (ganze Breite, bis an den unteren Rand)`, geo[0] === geo[4] && geo[1] === geo[5] - 44 && Math.abs(geo[2]) <= 1, JSON.stringify(geo));
     else check(`[${tag}] Desktop: breites Fenster (920 px), Fusszeile am unteren Rand`, geo[0] === 920 && Math.abs(geo[2]) <= 1, JSON.stringify(geo));
     check(`[${tag}] Kopf nennt "${T.add}" und das Gerät`, (await text(`${W} .mgw-t`)).includes(T.add) && (await text(`${W} .mgw-t`)).includes("Steckdose Terrasse"), await text(`${W} .mgw-t`));
     await p.keyboard.press("Escape");
@@ -395,11 +395,11 @@ for (const lang of ["de", "en"]) {
       for (const [label, offset] of [["Tastatur unten", 0], ["Seite hochgeschoben", 260]]) {
         await ev(`const fake = { offsetTop: ${offset}, height: 480, addEventListener() {}, removeEventListener() {} }; r.host._topWindow = () => ({ visualViewport: fake, addEventListener() {}, removeEventListener() {} }); r.host._magic.fitWindow(); r.host._magic.revealField(r.querySelector('${W} input[data-mg="free-query"]'));`);
         await p.waitForTimeout(500);
-        const kb = await ev(`const a=r.host._magic.visibleArea(); const d=r.querySelector("${W}").getBoundingClientRect(); const i=r.querySelector('${W} input[data-mg="free-query"]').getBoundingClientRect(); const n=r.querySelector('${W} .mgw-foot').getBoundingClientRect(); return { fit: Math.abs(d.top - a.top) <= 1 && Math.abs(d.bottom - a.bottom) <= 1, foot: n.bottom <= a.bottom + 1, input: i.top >= a.top && i.bottom <= a.bottom, small: a.bottom - a.top < innerHeight - 60, a, d: [d.top, d.bottom], i: [i.top, i.bottom] }`);
+        const kb = await ev(`const a=r.host._magic.visibleArea(); const d=r.querySelector("${W}").getBoundingClientRect(); const i=r.querySelector('${W} input[data-mg="free-query"]').getBoundingClientRect(); const n=r.querySelector('${W} .mgw-foot').getBoundingClientRect(); return { fit: Math.abs(d.top - (a.top + 44)) <= 1 && Math.abs(d.bottom - a.bottom) <= 1, foot: n.bottom <= a.bottom + 1, input: i.top >= a.top && i.bottom <= a.bottom, small: a.bottom - a.top < innerHeight - 60, a, d: [d.top, d.bottom], i: [i.top, i.bottom] }`);
         check(`[${tag}] ${label}: Fenster passt in die sichtbare Fläche, Fusszeile und Suchfeld darin`, kb.fit && kb.foot && kb.input && kb.small, JSON.stringify(kb));
       }
       await ev(`delete r.host._topWindow; r.host._magic.fitWindow();`);
-      check(`[${tag}] ohne Tastatur wieder volle Höhe`, (await ev(`return r.querySelector("${W}").style.getPropertyValue("--mgw-h") === "" && Math.round(r.querySelector("${W}").getBoundingClientRect().height) === innerHeight`)) === true);
+      check(`[${tag}] ohne Tastatur wieder volle Höhe`, (await ev(`return r.querySelector("${W}").style.getPropertyValue("--mgw-h") === "" && Math.round(r.querySelector("${W}").getBoundingClientRect().height) === innerHeight - 44`)) === true);
     }
     await fill('input[data-mg="free-query"]', "garten regen");
     check(`[${tag}] Freie Entität: X im Suchfeld sichtbar; ein Tipp leert es und die Liste folgt`, await (async () => {

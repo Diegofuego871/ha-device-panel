@@ -7,6 +7,16 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.260.0] - 2026-12-10
+
+Full-screen windows on the phone start a little lower and have rounded top corners.
+
+### Changed
+
+- **Space above full-screen windows:** on the phone (own panel, Home Assistant 2026.9 or newer) full-screen windows (device, settings, histories, launcher, history, status, updates, setup wizard, routines, Magic Push and others) now start 44 px below the status bar, as high as the bar with the menu button. The dimmed page stays visible there. The close button and the other buttons of the header move within reach of the thumb, and they sit exactly above the buttons of the toolbar again.
+- **Rounded at the top:** these windows have rounded top corners (22 px, like the sheets); at the bottom they reach the edge of the screen, where the phone rounds the corners itself.
+- **Tests:** the suites with full-screen checks on the phone (`launcher`, `learn`, `wizard`, `magic`, `status`, `system`, `updappfull`, `popup`, `battery`, `dlgheight`, `routineall`, `view`, `toolbarsep`, `ownpanel`) check the new position and the rounding.
+
 ## [2.259.0] - 2026-12-09
 
 The panel now reaches all the way to the bottom edge: the dark strip below it is gone (Home Assistant 2026.9 or newer).
@@ -6784,6 +6794,7 @@ First pre-release.
   GitHub Actions for HACS/hassfest validation and tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.260.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.260.0
 [2.259.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.259.0
 [2.257.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.257.0
 [2.256.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.256.1

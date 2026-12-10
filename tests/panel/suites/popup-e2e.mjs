@@ -199,7 +199,7 @@ for (const lang of ["de", "en"]) {
       await tap('.mrow[data-open="g"]');
       check(`[${tag}] Zeile im Online-Block öffnet`, (await isOpen("device")) && (await text("dialog.device h2")) === "Deckenlicht Wohnzimmer");
       // Vollbild (2.24.1): kein Hintergrund mehr, Kreuz schliesst
-      check(`[${tag}] Vollbild`, await ev(`const q = r.querySelector("dialog.device").getBoundingClientRect(); return Math.round(q.width) === innerWidth && Math.round(q.height) === innerHeight && q.top === 0`));
+      check(`[${tag}] Vollbild ab 44 px (2.260.0)`, await ev(`const q = r.querySelector("dialog.device").getBoundingClientRect(); return Math.round(q.width) === innerWidth && Math.round(q.height) === innerHeight - 44 && q.top === 44`));
       await tap('dialog.device [data-dlg="close"]');
       check(`[${tag}] Kreuz schliesst`, !(await isOpen("device")));
     }

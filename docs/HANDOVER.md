@@ -11,6 +11,10 @@ Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 
 - `charge.py` `known_rechargeable`: Lademeldung gilt (global + Gerät/Integration), oder am Gerät ausdrücklich "Ein", oder Live-Aktivität für das Gerät an; `rechargeable()` und `charging_of()` nutzen sie (vorher nur `enabled()` mit globalem Schalter). Test `test_rechargeable_by_device_charge_or_live`.
 
+## Stand (2.260.0, Vollbild-Fenster am Handy mit Abstand oben und gerundet)
+
+- Nutzer (Bild 10.12., iPhone): Kreuz der Vollbild-Fenster zu weit oben; Wunsch: schwarzer Streifen oben, oben gerundet. Umgesetzt: `--dp-top` = Statusleiste + 44 px (Höhe der Menüleiste), `border-radius: 22px 22px 0 0`, nur im eigenen Panel (`:host([own-head])`), Regeln am Ende von `styles.js`. Die Symbole des Geräte-Fensters liegen damit wieder genau über der Werkzeugleiste (`toolbarsep-e2e`). Magic Push/Routinen mit Tastatur: Fenster beginnt 44 px unter der sichtbaren Fläche.
+
 ## Stand (2.259.0, eigenes Panel bis an den unteren Rand)
 
 - Nutzer: Wie Alarmageddon 2.0.0 auf ein eigenes Panel (kein Mockup, keine Hauptversion): schwarzer Kopf nur mit dem Hamburger, dunkler Streifen unten weg. Übergabe der Alarmageddon-Session (Quelltext dort: `panel.py`, `entry.js`, `frame.js`, Suite `ownpanel-e2e`). Der Menüknopf folgt Alarmageddon (nur wo Home Assistant ihn zeigen würde); "immer" des Nutzers dort so gelesen, am Computer mit sichtbarer Seitenleiste gibt es keine Leiste.

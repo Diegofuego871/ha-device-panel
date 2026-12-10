@@ -43,7 +43,7 @@ for (const lang of ["de", "en"]) for (const mobile of [false, true]) {
   check(`[${tag}] Fenster offen, Reiter "Alles" gewählt, Unterzeile "alle Geräte"`, await wait(`return r.querySelector("${D}")?.open && r.querySelector('${D} [data-pr="kind"].on')?.dataset.v === "all"`));
   check(`[${tag}] vier Reiter: ${T_.tabs.join(", ")}`, JSON.stringify(await texts(`${D} [data-pr-kinds] .sub-tab`)) === JSON.stringify(T_.tabs), JSON.stringify(await texts(`${D} [data-pr-kinds] .sub-tab`)));
   const geo = await ev(`const d=r.querySelector("${D}").getBoundingClientRect(); return [Math.round(d.left), Math.round(d.width), Math.round(d.top), Math.round(d.height), innerWidth, innerHeight]`);
-  if (mobile) check(`[${tag}] Handy: Fenster füllt den Bildschirm`, geo[0] === 0 && geo[1] === geo[4] && geo[2] === 0 && Math.abs(geo[3] - geo[5]) <= 1, JSON.stringify(geo));
+  if (mobile) check(`[${tag}] Handy: Fenster füllt den Bildschirm`, geo[0] === 0 && geo[1] === geo[4] && geo[2] === 44 && Math.abs(geo[3] - (geo[5] - 44)) <= 1, JSON.stringify(geo));
   else check(`[${tag}] Desktop: Fenster gross (880 px breit wie die übrigen)`, geo[1] === 880 && geo[3] > 600, JSON.stringify(geo));
   check(`[${tag}] kein Debug-Schalter auf "Alles"`, await ev(`return r.querySelector("${D} [data-pr-debug-row]").hidden`));
 

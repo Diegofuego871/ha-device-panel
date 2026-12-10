@@ -55,7 +55,7 @@ for (const lang of ["de", "en"]) {
       check(`[${tag}] "new": Fenster öffnet sich von selbst`, await s.opened());
       check(`[${tag}] Willkommen: Los geht's, ${L.later}, ${L.never}`, (await s.text(`${s.D} .wz-welcome-ft`)).includes(L.start) && (await s.text(`${s.D} .wz-ft2`)).includes(L.later) && (await s.text(`${s.D} .wz-ft2`)).includes(L.never));
       const box = await s.ev(`const d = r.querySelector("${s.D}").getBoundingClientRect(); return [Math.round(d.left), Math.round(d.top), Math.round(d.width), Math.round(d.height), innerWidth, innerHeight]`);
-      if (mobile) check(`[${tag}] Handy: Vollbild`, box[0] === 0 && box[1] === 0 && box[2] === box[4] && box[3] === box[5], JSON.stringify(box));
+      if (mobile) check(`[${tag}] Handy: Vollbild ab 44 px (ganze Breite, bis an den unteren Rand)`, box[0] === 0 && box[1] === 44 && box[2] === box[4] && box[3] === box[5] - 44, JSON.stringify(box));
       else check(`[${tag}] Desktop: Popup in der Mitte, so gross wie die Einstellungen (höchstens 880 px breit)`, box[2] <= 880 && box[2] > 640 && Math.abs(box[0] + box[2] / 2 - box[4] / 2) < 4, JSON.stringify(box));
       check(`[${tag}] Willkommen: die Rakete wackelt wie in der Kachel (wz-rocket)`, (await s.ev(`return getComputedStyle(r.querySelector("${s.D} .wz-hero svg")).animationName`)) === "wz-rocket");
       check(`[${tag}] Willkommen: fünf Punkte (auch Labels, Backup und System), grosse Schrift`, await s.ev(`const p=r.querySelectorAll("${s.D} .wz-pts > div"); return p.length === 5 && parseFloat(getComputedStyle(p[0]).fontSize) >= 17`));
