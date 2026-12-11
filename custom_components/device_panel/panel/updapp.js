@@ -18,7 +18,7 @@ export class UpdApp {
     this.data = { available: [], queue: [] };
     this.error = "";
     // view: "list" (Auswahl), "run" (Stand der gestarteten); step: "list" oder "confirm" (Rückfrage vor dem Start)
-    this.ui = { view: "list", step: "list", filter: "all", sel: new Set(), backup: true, busy: false, loaded: false };
+    this.ui = { view: "list", step: "list", filter: "all", sel: new Set(), backup: true, restartAfter: false, busy: false, loaded: false };
     this._timer = null;
     this._sig = "";
   }
@@ -37,7 +37,7 @@ export class UpdApp {
     const dlg = this.dlg;
     if (!dlg) return;
     if (!dlg.open) {
-      this.ui = { view: "list", step: "list", filter: "all", sel: new Set(), backup: true, busy: false, loaded: false };
+      this.ui = { view: "list", step: "list", filter: "all", sel: new Set(), backup: true, restartAfter: false, busy: false, loaded: false };
       this.error = "";
       this.frame();
       if (typeof dlg.showModal === "function") dlg.showModal();
@@ -108,6 +108,7 @@ export class UpdApp {
         } else this.ui.sel.delete(el.dataset.uaSel);
         this.render();
       } else if (el.matches?.("[data-ua-backup]")) this.ui.backup = el.checked;
+      else if (el.matches?.("[data-ua-restart]")) this.ui.restartAfter = el.checked;
     });
   }
 
@@ -263,8 +264,11 @@ export class UpdApp {
     this.ui.busy = true;
     this.render();
     try {
-      const res = await this.host._hass.callWS({ type: "device_panel/updates_start", entity_ids: ids, backup: this.ui.backup && this.backupPossible(ids) });
+      const res = await this.host._hass.callWS({ type: "device_panel/updates_start", entity_ids: ids, backup: this.ui.backup && this.backupPossible(ids), restart_after: this.restartOption(ids) && this.ui.restartAfter });
       this.data.queue = res.queue;
+      this.data.restart_after = Boolean(res.restart_after);
+      // Der Schalter gilt nur für diesen Start und steht danach wieder auf aus
+      this.ui.restartAfter = false;
       this.ui.view = "run";
       this.ui.step = "list";
       this.error = "";
@@ -274,6 +278,17 @@ export class UpdApp {
     }
     this.ui.busy = false;
     this.render();
+  }
+
+  // Schalter "Danach Home Assistant neu starten" (seit 2.261.0): nur bei einer Auswahl ohne Update, das selbst neu startet (Core, Betriebssystem)
+  restartOption(ids) {
+    return ids.length > 0 && !ids.some((id) => this.byId(id)?.restart);
+  }
+
+  restartOptHtml(ids) {
+    if (!this.restartOption(ids)) return "";
+    const { escape } = this.h;
+    return `<label class="ua-ropt"><span class="switch"><input type="checkbox" data-ua-restart ${this.ui.restartAfter ? "checked" : ""}><span></span></span><span>${escape(this.t("appupRestartAfter"))}<small>${escape(this.t("appupRestartAfterHint"))}</small></span></label>`;
   }
 
   backupPossible(ids) {
@@ -352,7 +367,8 @@ export class UpdApp {
         [count("failed"), "appupFailN"],
       ].filter(([n]) => n);
       sub.textContent = parts.map(([n, k]) => t(k, n)).join(" · ");
-      body.innerHTML = `${err}${rst}<div class="ua-list">${q.map((x) => this.runRow(x)).join("")}</div>`;
+      const after = this.data.restart_after ? `<div class="nf-note">${this.h.mdi("info", 16)}<div><p>${escape(t("appupRestartAfterRun"))}</p></div></div>` : "";
+      body.innerHTML = `${err}${rst}${after}<div class="ua-list">${q.map((x) => this.runRow(x)).join("")}</div>`;
       const active = count("running") + count("waiting") > 0;
       const more = !active && avail.some((u) => !q.some((x) => x.entity_id === u.entity_id && (x.status === "waiting" || x.status === "running")));
       foot.innerHTML = `${more ? `<button type="button" class="dlg-btn" data-ua="tolist">${this.h.mdi("arrowLeft", 18)}${escape(t("appupToList"))}</button>` : ""}${closeBtn(more ? "" : " primary")}`;
@@ -367,10 +383,10 @@ export class UpdApp {
       const picked = [...this.ui.sel].map((id) => this.byId(id)).filter(Boolean);
       const restart = picked.map((u) => this.restartKind(u)).find(Boolean);
       const hasApp = picked.some((u) => u.kind === "addons");
-      const extra = [restart ? t(restart === "os" ? "appupConfirmRestartOs" : "appupConfirmRestartCore") : "", hasApp ? t("appupConfirmApps") : ""].filter(Boolean);
+      const extra = [restart ? t(restart === "os" ? "appupConfirmRestartOs" : "appupConfirmRestartCore") : "", hasApp ? t("appupConfirmApps") : "", this.ui.restartAfter && this.restartOption([...this.ui.sel]) ? t("appupConfirmRestartAfter") : ""].filter(Boolean);
       body.innerHTML = `${err}${rst}<div class="nf-note">${this.h.mdi("alert", 16)}<div><p><b>${escape(t("appupConfirmTitle", n))}</b></p><p>${escape(t("appupConfirmText"))}</p>${extra.map((x) => `<p>${escape(x)}</p>`).join("")}</div></div>
         ${backup ? `<label class="ua-backup"><span class="switch"><input type="checkbox" data-ua-backup ${this.ui.backup ? "checked" : ""}><span></span></span><span>${escape(t("appupBackup"))}<small>${escape(t("appupBackupHint"))}</small></span></label>` : ""}`;
-      foot.innerHTML = `<button type="button" class="dlg-btn" data-ua="back">${this.h.mdi("arrowLeft", 18)}${escape(t("updBack"))}</button><button type="button" class="dlg-btn primary" data-ua="go" ${this.ui.busy ? "disabled" : ""}>${this.h.mdi("verDownload", 18)}${escape(t("appupConfirmYes", n))}</button>`;
+      foot.innerHTML = `${this.restartOptHtml([...this.ui.sel])}<button type="button" class="dlg-btn" data-ua="back">${this.h.mdi("arrowLeft", 18)}${escape(t("updBack"))}</button><button type="button" class="dlg-btn primary" data-ua="go" ${this.ui.busy ? "disabled" : ""}>${this.h.mdi("verDownload", 18)}${escape(t("appupConfirmYes", n))}</button>`;
     } else {
       sub.textContent = t("appupAvail", avail.length);
       const groups = new Map();
@@ -384,7 +400,7 @@ export class UpdApp {
       const rows = avail.map((u) => this.listRow(u)).join("");
       body.innerHTML = `${err}${rst}<div class="ua-chips">${chips}</div><div class="ua-list">${rows}</div>`;
       const n = this.ui.sel.size;
-      foot.innerHTML = `${closeBtn()}<button type="button" class="dlg-btn primary" data-ua="next" ${n ? "" : "disabled"}>${this.h.mdi("verDownload", 18)}${escape(t("appupStart", n))}</button>`;
+      foot.innerHTML = `${this.restartOptHtml([...this.ui.sel])}${closeBtn()}<button type="button" class="dlg-btn primary" data-ua="next" ${n ? "" : "disabled"}>${this.h.mdi("verDownload", 18)}${escape(t("appupStart", n))}</button>`;
     }
     // Ergebnis der Suche (bleibt kurz stehen)
     if (this.ui.checkMsg) body.insertAdjacentHTML("afterbegin", `<div class="${this.ui.checkMsg.kind === "err" ? "dlg-error" : "dlg-note"}" role="status">${escape(this.ui.checkMsg.text)}</div>`);

@@ -2507,11 +2507,12 @@
       }
       if (msg.type === "device_panel/updates_list") {
         const list = window.__appUpdates || window.__devices.filter((d) => d.update_install && !d.disabled).map((d) => ({ entity_id: `update.${d.id}_fw`, device_id: d.id, platform: d.integration.domain, features: 13, installed: d.sw_version, latest: d.update, title: d.name }));
-        return { available: list.filter((u) => !(window.__uq || []).some((q) => q.entity_id === u.entity_id && q.status === "done")), queue: (window.__uq || []).map((q) => ({ ...q })), restart_needed: window.__restartNeeded || [] };
+        return { available: list.filter((u) => !(window.__uq || []).some((q) => q.entity_id === u.entity_id && q.status === "done")), queue: (window.__uq || []).map((q) => ({ ...q })), restart_after: Boolean(window.__uqRestart), restart_needed: window.__restartNeeded || [] };
       }
       if (msg.type === "device_panel/updates_start") {
         if (window.__updFails) throw { code: "invalid_format", message: window.__updFails };
-        window.__uqCalls = [...(window.__uqCalls || []), { entity_ids: msg.entity_ids, backup: msg.backup }];
+        window.__uqCalls = [...(window.__uqCalls || []), { entity_ids: msg.entity_ids, backup: msg.backup, restart_after: msg.restart_after }];
+        window.__uqRestart = Boolean(msg.restart_after);
         const list = window.__appUpdates || window.__devices.filter((d) => d.update_install).map((d) => ({ entity_id: `update.${d.id}_fw`, device_id: d.id, platform: d.integration.domain, features: 13, installed: d.sw_version, latest: d.update, title: d.name }));
         window.__uq = window.__uq || [];
         for (const id of msg.entity_ids) {
@@ -2522,7 +2523,7 @@
           window.__uq.push({ ...u, status: "waiting", error: null });
         }
         window.__uqPump();
-        return { queue: window.__uq.map((q) => ({ ...q })) };
+        return { queue: window.__uq.map((q) => ({ ...q })), restart_after: Boolean(window.__uqRestart) };
       }
       // Fehlertext der Integration für das Update-Fenster eines Geräts (2.166.0): window.__updStatusError
       if (msg.type === "device_panel/update_status") return { error: window.__updStatusError ?? null };

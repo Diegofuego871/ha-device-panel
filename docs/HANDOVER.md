@@ -11,6 +11,11 @@ Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 
 - `charge.py` `known_rechargeable`: Lademeldung gilt (global + Gerät/Integration), oder am Gerät ausdrücklich "Ein", oder Live-Aktivität für das Gerät an; `rechargeable()` und `charging_of()` nutzen sie (vorher nur `enabled()` mit globalem Schalter). Test `test_rechargeable_by_device_charge_or_live`.
 
+## Stand (2.261.0, Neustart nach den Updates)
+
+- Nutzer: Option in der Fusszeile der Updates-App, standardmässig aus, wählbar vor "Updates starten"; danach automatischer Neustart. Offizielles Release (Notes seit dem letzten offiziellen, v2.256.1).
+- `update_queue.py`: `restart_after` + `_restart_ids` (Updates dieses Starts), `_check_restart` (10 s Wartezeit, `RESTART_DELAY_SECONDS`), `_restart_now` (kein Neustart bei Fehler, `homeassistant.restart` serverseitig); WS `updates_start` mit `restart_after`, `updates_list` liefert `restart_after`. Panel: `updapp.js` `restartOption`/`restartOptHtml`, Schalter nur ohne Core/OS in der Auswahl; nicht in der Sicherung (gilt je Start).
+
 ## Stand (2.260.0, Vollbild-Fenster am Handy mit Abstand oben und gerundet)
 
 - Nutzer (Bild 10.12., iPhone): Kreuz der Vollbild-Fenster zu weit oben; Wunsch: schwarzer Streifen oben, oben gerundet. Umgesetzt: `--dp-top` = Statusleiste + 44 px (Höhe der Menüleiste), `border-radius: 22px 22px 0 0`, nur im eigenen Panel (`:host([own-head])`), Regeln am Ende von `styles.js`. Die Symbole des Geräte-Fensters liegen damit wieder genau über der Werkzeugleiste (`toolbarsep-e2e`). Magic Push/Routinen mit Tastatur: Fenster beginnt 44 px unter der sichtbaren Fläche.

@@ -7,6 +7,15 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.261.0] - 2026-12-11
+
+The app "Updates" can restart Home Assistant by itself once all selected updates are done.
+
+### Added
+
+- **Option "Restart Home Assistant afterwards":** a switch at the top of the footer of the app "Updates", above the buttons (the footer is a little taller). It is off by default and applies to one start only: tick it before you press "Start updates"; once all selected updates are done, Home Assistant restarts automatically (after a short wait of 10 seconds, so a late update is not cut off). If one of the updates fails, there is no restart, and the history says so. The window shows a note while the restart is planned; the confirmation names it too. With an update that restarts anyway (Home Assistant Core, operating system) the switch is hidden. The server does the restart, so it also happens with the window closed.
+- **Tests:** `test_update_queue_restart.py` (restart when all are done, not on failure, not without the switch, postponed by a late update, switch only for normal updates) and the suites `updapp-e2e` and `updappall-e2e` (switch in the footer, off, hidden with Core, request and note).
+
 ## [2.260.0] - 2026-12-10
 
 Full-screen windows on the phone start a little lower and have rounded top corners.
@@ -6794,6 +6803,7 @@ First pre-release.
   GitHub Actions for HACS/hassfest validation and tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.261.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.261.0
 [2.260.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.260.0
 [2.259.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.259.0
 [2.257.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.257.0

@@ -7,6 +7,15 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.261.0] - 2026-12-11
+
+Die App "Updates" kann Home Assistant von selbst neu starten, sobald alle gewählten Updates durch sind.
+
+### Hinzugefügt
+
+- **Option "Danach Home Assistant neu starten":** ein Schalter oben in der Fusszeile der App "Updates", über den Knöpfen (die Fusszeile ist etwas höher). Er ist standardmässig aus und gilt nur für einen Start: vor "Updates starten" anwählen; sind alle gewählten Updates durch, startet Home Assistant automatisch neu (nach einer kurzen Wartezeit von 10 Sekunden, damit ein spätes Update nicht abgeschnitten wird). Schlägt eines der Updates fehl, gibt es keinen Neustart, und das Protokoll sagt es. Das Fenster zeigt einen Hinweis, solange der Neustart geplant ist; auch die Rückfrage nennt ihn. Bei einem Update, das ohnehin neu startet (Home Assistant Core, Betriebssystem), ist der Schalter ausgeblendet. Den Neustart führt der Server aus, er geschieht also auch bei geschlossenem Fenster.
+- **Tests:** `test_update_queue_restart.py` (Neustart, wenn alle durch sind, nicht bei Fehler, nicht ohne Schalter, verschoben durch ein spätes Update, Schalter nur für normale Updates) und die Suiten `updapp-e2e` und `updappall-e2e` (Schalter in der Fusszeile, aus, mit Core ausgeblendet, Aufruf und Hinweis).
+
 ## [2.260.0] - 2026-12-10
 
 Vollbild-Fenster am Handy beginnen etwas tiefer und sind oben gerundet.
@@ -6895,6 +6904,7 @@ Erste Vorabversion.
   GitHub Actions für die Prüfungen von HACS und hassfest sowie die Tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.261.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.261.0
 [2.260.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.260.0
 [2.259.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.259.0
 [2.257.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.257.0

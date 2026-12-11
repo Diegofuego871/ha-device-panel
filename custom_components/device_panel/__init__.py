@@ -626,7 +626,7 @@ async def _ws_updates_list(
     """App "Updates": offene Updates, der Stand der Warteschlange und Integrationen, die einen Neustart brauchen (seit 2.212.0)."""
     connection.send_result(
         msg["id"],
-        {"available": update_available(hass), "queue": get_update_queue(hass).snapshot(), "restart_needed": await async_restart_needed(hass)},
+        {"available": update_available(hass), "queue": get_update_queue(hass).snapshot(), "restart_after": get_update_queue(hass).restart_after, "restart_needed": await async_restart_needed(hass)},
     )
 
 
@@ -635,6 +635,7 @@ async def _ws_updates_list(
         vol.Required("type"): f"{DOMAIN}/updates_start",
         vol.Required("entity_ids"): vol.All([str], vol.Length(max=500)),
         vol.Optional("backup", default=False): bool,
+        vol.Optional("restart_after", default=False): bool,
     }
 )
 @websocket_api.require_admin
@@ -643,7 +644,7 @@ def _ws_updates_start(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
     """Gewählte Geräte-Updates einreihen und starten (höchstens drei gleichzeitig, eines je Integration)."""
-    connection.send_result(msg["id"], {"queue": get_update_queue(hass).enqueue(msg["entity_ids"], msg["backup"])})
+    connection.send_result(msg["id"], {"queue": get_update_queue(hass).enqueue(msg["entity_ids"], msg["backup"], msg["restart_after"]), "restart_after": get_update_queue(hass).restart_after})
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/update_status", vol.Required("entity_id"): str})

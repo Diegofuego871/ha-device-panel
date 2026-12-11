@@ -80,6 +80,10 @@ for (const lang of ["de", "en"]) {
     check(`[${tag}] Rückfrage, noch nichts gesendet`, await wait(`return !!r.querySelector("dialog.updapp-dlg .nf-note") && !!r.querySelector("dialog.updapp-dlg [data-ua-backup]")`) && !(await ev(`return (window.parent.__uqCalls || []).length`)));
     await tap('dialog.updapp-dlg [data-ua="back"]');
     check(`[${tag}] zurück zur Auswahl, Auswahl bleibt`, await wait(`return !!r.querySelector('dialog.updapp-dlg [data-ua="next"]') && r.querySelectorAll("dialog.updapp-dlg [data-ua-sel]:checked").length === 3`));
+    // Neustart nach den Updates (2.261.0): Schalter in der Fusszeile über den Knöpfen, standardmässig aus
+    check(`[${tag}] Schalter "Danach Home Assistant neu starten" in der Fusszeile, aus`, await ev(`const o = r.querySelector("dialog.updapp-dlg [data-ua-foot] [data-ua-restart]"); return !!o && !o.checked`));
+    check(`[${tag}] Schalter steht über den Knöpfen der Fusszeile (Fusszeile höher)`, await ev(`const o = r.querySelector("dialog.updapp-dlg [data-ua-foot] .ua-ropt").getBoundingClientRect(), b = r.querySelector('dialog.updapp-dlg [data-ua="next"]').getBoundingClientRect(); return o.bottom <= b.top + 1 && o.left < b.left`));
+    await ev(`r.querySelector("dialog.updapp-dlg [data-ua-restart]").click()`);
     // Alle wählen und starten: drei laufen (je Integration eines), vier warten
     await tap('dialog.updapp-dlg .ua-chips .chip:nth-child(1)');
     await wait(`return r.querySelectorAll("dialog.updapp-dlg [data-ua-sel]:checked").length === 7`);
@@ -87,7 +91,8 @@ for (const lang of ["de", "en"]) {
     await wait(`return !!r.querySelector('dialog.updapp-dlg [data-ua="go"]')`);
     check(`[${tag}] Bestätigen heisst "${L.yes(7)}"`, (await text('dialog.updapp-dlg [data-ua="go"]')) === L.yes(7));
     await tap('dialog.updapp-dlg [data-ua="go"]');
-    check(`[${tag}] gestartet: 7 Einträge, Aufruf mit Backup`, await wait(`return r.querySelectorAll("dialog.updapp-dlg .ua-row.run").length === 7`) && await p.evaluate(() => { const c = window.__uqCalls.at(-1); return c.entity_ids.length === 7 && c.backup === true; }));
+    check(`[${tag}] gestartet: 7 Einträge, Aufruf mit Backup`, await wait(`return r.querySelectorAll("dialog.updapp-dlg .ua-row.run").length === 7`) && await p.evaluate(() => { const c = window.__uqCalls.at(-1); return c.entity_ids.length === 7 && c.backup === true && c.restart_after === true; }));
+    check(`[${tag}] Hinweis "startet nach den Updates neu" im Ablauf, Schalter danach wieder aus`, await wait(`return r.querySelectorAll("dialog.updapp-dlg .nf-note").length > 0`) && await ev(`return r.host._updApp.ui.restartAfter === false`));
     check(`[${tag}] drei laufen (je Integration eines), vier warten`, await ev(`return r.querySelectorAll("dialog.updapp-dlg .ua-row.running").length === 3 && r.querySelectorAll("dialog.updapp-dlg .ua-row.waiting").length === 4`) && (await rowTexts()).filter((t) => t.includes(L.wait)).length === 4);
     await setState("update.s1", "on", { in_progress: true, update_percentage: 40 });
     check(`[${tag}] Fortschritt 40 % mit Balken`, await wait(`const x=r.querySelector('dialog.updapp-dlg .ua-row.running'); return !!x?.querySelector(".upd-bar i") && x.innerText.includes("40 %")`) && L.pct.test((await rowTexts())[0]));

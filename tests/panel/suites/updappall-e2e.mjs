@@ -47,6 +47,12 @@ for (const lang of ["de", "en"]) {
     await ev(`r.host._updApp.open()`);
     check(`[${tag}] Fenster: 7 Zeilen, Updates mit Neustart nicht vorgewählt (5 gewählt)`, (await wait(`return r.querySelectorAll("${D} .ua-row").length === 7`)) && JSON.stringify(await checked()) === JSON.stringify(LIST.filter((u) => !u.restart).map((u) => u.entity_id).sort()));
     check(`[${tag}] Knopf "${L.start(5)}"`, await ev(`return r.querySelector("${D} [data-ua='next']").innerText.trim() === ${JSON.stringify(L.start(5))}`));
+    // Neustart nach den Updates (2.261.0): nur bei einer Auswahl ohne Update, das selbst neu startet (Core, Betriebssystem)
+    check(`[${tag}] Schalter "Danach neu starten" da, solange kein Update mit Neustart gewählt ist`, await ev(`return !!r.querySelector("${D} [data-ua-restart]")`));
+    await ev(`r.querySelector('${D} [data-ua-sel="${CORE}"]').click()`);
+    check(`[${tag}] Core gewählt: Schalter weg (Core startet selbst neu)`, await wait(`return !r.querySelector("${D} [data-ua-restart]")`));
+    await ev(`r.querySelector('${D} [data-ua-sel="${CORE}"]').click()`);
+    check(`[${tag}] Core wieder abgewählt: Schalter wieder da`, await wait(`return !!r.querySelector("${D} [data-ua-restart]")`));
     check(`[${tag}] Chips: ${L.all} 7, ${L.ha} 3, ${L.apps} 1, ${L.hacs} 1, Shelly 2`, await ev(`const c = [...r.querySelectorAll("${D} .ua-chips .chip")].map((x) => x.innerText.replace(/\\s+/g," ").trim()); return JSON.stringify(c) === ${JSON.stringify(JSON.stringify([`${L.all} 7`, `${L.ha} 3`, `${L.apps} 1`, `${L.hacs} 1`, "Shelly 2"]))}`));
     check(`[${tag}] Zeile Apps: Art "${L.app}", Version; Core und Betriebssystem tragen den Neustart-Hinweis`, await ev(`const rows = [...r.querySelectorAll("${D} .ua-row")]; const t = (id) => rows.find((x) => x.querySelector('[data-entity="' + id + '"]'))?.innerText.replace(/\\s+/g, " ") || ""; return t("update.esphome_device_builder_update").includes(${JSON.stringify(L.app)}) && t("update.esphome_device_builder_update").includes("2026.10.1") && t(${JSON.stringify(CORE)}).includes(${JSON.stringify(L.restartCore)}) && t(${JSON.stringify(OS)}).includes(${JSON.stringify(L.restartOs)}) && !t("update.s1").includes(${JSON.stringify(L.restartCore)})`));
     // Symbol der App (2.201.1): das eigene Symbol der App aus entity_picture (Pfad dieser Instanz), nie eine fremde Adresse; ohne Bild das Logo wie bisher

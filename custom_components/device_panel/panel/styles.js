@@ -2851,6 +2851,11 @@ dialog.updapp-dlg .dlg-error { font-size: 15px; }
 .ua-rst .dlg-btn { flex: none; }
 @media (max-width: 560px) { .ua-rst { flex-wrap: wrap; } .ua-rst .dlg-btn { width: 100%; } }
 .ua-list { display: flex; flex-direction: column; gap: 8px; }
+/* Schalter "Danach Home Assistant neu starten" (seit 2.261.0): oben in der Fusszeile über den Knöpfen, die Fusszeile wird dadurch höher */
+.dlg-actions[data-ua-foot] { flex-wrap: wrap; }
+.ua-ropt { flex: 1 1 100%; display: flex; align-items: center; gap: 12px; padding: 2px 2px 6px; cursor: pointer; }
+.ua-ropt > span:last-child { display: flex; flex-direction: column; gap: 1px; font-size: 14.5px; }
+.ua-ropt small { color: var(--dp-text2); font-size: 12px; }
 .ua-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 14px; background: var(--dp-subtle); }
 .ua-t { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; text-align: left; }
 .ua-t b { font-weight: 500; font-size: 16px; overflow-wrap: anywhere; }
