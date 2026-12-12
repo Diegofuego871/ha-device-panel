@@ -59,8 +59,8 @@ for (const lang of ["de", "en"]) {
     const tile = await ev(`const t=r.querySelector("dialog.device .seen-tile"); return t ? t.querySelector(".tile-k").textContent + "|" + t.querySelector(".tile-v").textContent : ""`);
     check(`[${tag}] Kachel "${T.tile}" mit "${T.ago}" und genauer Zeit`, tile.startsWith(`${T.tile}|`) && tile.includes(T.ago) && tile.includes("5") && await ev(`return !!r.querySelector("dialog.device .seen-tile small")`), tile);
     // 2.254.2 (Bilder des Nutzers vom iPhone): der Fuss des Fensters hat keine Unschärfe mehr (Safari zog ihre Kante als Linie durch die letzte Kachel)
-    // (Helles Design am Desktop: deckend weiss ohne Verlauf; am Handy der Verlauf)
-    check(`[${tag}] Fuss des Fensters ohne Unschärfe`, await ev(`const cs = getComputedStyle(r.querySelector("dialog.device .dlg-actions")); return (cs.backdropFilter === "none" || !cs.backdropFilter) && (cs.webkitBackdropFilter === "none" || !cs.webkitBackdropFilter) && (${!mobile} || cs.backgroundImage.includes("gradient"))`));
+    // (Seit 2.261.1 am Handy ganz ohne Glas: der Fuss ist deckend, ohne Verlauf)
+    check(`[${tag}] Fuss des Fensters ohne Unschärfe`, await ev(`const cs = getComputedStyle(r.querySelector("dialog.device .dlg-actions")); return (cs.backdropFilter === "none" || !cs.backdropFilter) && (cs.webkitBackdropFilter === "none" || !cs.webkitBackdropFilter)`));
     // 2.256.1: ändert sich nur die Zeit der letzten Meldung, baut sich das Fenster nicht neu auf; nur die Kachel wird nachgeführt
     await ev(`r.querySelector("dialog.device .dlg-head").__keep = 1`);
     await p.evaluate(() => { window.__seen = { e: 2 * 3600 + 60 }; });

@@ -641,6 +641,8 @@ dialog.device .dlg-head > .dlg-sep { margin: 8px 2px 0; }
   background: var(--dp-card); color: var(--dp-text2); cursor: pointer; transition: color .2s ease, background .2s ease; }
 /* Knopf "Neue Routine"/"Neue Meldung" unten im Fenster aller Einträge: klebt am unteren Rand, auch bei langer Liste */
 .dlg-addbar { position: sticky; bottom: -24px; z-index: 2; margin: 8px 0 -24px; padding: 10px 0 20px; background: var(--dp-card); background: color-mix(in srgb, var(--dp-card) 78%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+/* Touch-Geräte ohne Unschärfe (seit 2.261.1, siehe Material unten): deckend in der Kartenfarbe */
+@media (hover: none), (pointer: coarse) { .dlg-addbar { background: var(--dp-card); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 .dlg-addbar .mg-add { margin-top: 0; }
 .dlg-fav:hover { background: var(--dp-hover); color: var(--dp-error); }
 .dlg-fav.on { color: var(--dp-error); }
@@ -1819,7 +1821,11 @@ dialog.device[open] > .dlg-body, dialog.settings[open] > .dlg-body, dialog.stat-
    Felder oder Werte ändern sich. Farben aus den Theme-Variablen (hell und dunkel). Ohne Unterstützung für backdrop-filter oder bei
    "Transparenz reduzieren" bleiben die Blätter deckend wie bisher. */
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  /* Nur mit Maus (seit 2.261.1): WebKit auf iPhone und iPad zeichnet eine Unschärfe (backdrop-filter) in einem scrollenden Fenster nicht sauber; dunkle
+     Querlinien liefen durch Zeilen und Kacheln (zuerst die Kachel "Zuletzt gemeldet", dann die Einstellungen des Geräts). Auf Touch-Geräten sind
+     Fenster und Leisten darum deckend wie bei "Transparenz reduzieren"; am Handy bedecken die Fenster den Bildschirm ohnehin fast ganz. */
   @media not (prefers-reduced-transparency: reduce) {
+  @media (hover: hover) and (pointer: fine) {
     dialog.device, dialog.settings, dialog.log-dlg, dialog.rtall-dlg, dialog.mgall-dlg, dialog.status-dlg, dialog.updapp-dlg, dialog.charges-dlg { background: color-mix(in srgb, var(--dp-card) 64%, transparent);
       -webkit-backdrop-filter: blur(30px) saturate(190%); backdrop-filter: blur(30px) saturate(190%);
       box-shadow: inset 0 1.5px 0 color-mix(in srgb, var(--dp-text) 30%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--dp-text) 8%, transparent), 0 24px 70px rgba(0,0,0,0.55); }
@@ -1837,6 +1843,7 @@ dialog.device[open] > .dlg-body, dialog.settings[open] > .dlg-body, dialog.stat-
     dialog.device .dlg-btn.primary, dialog.settings .dlg-btn.primary { background: var(--dp-primary); border-color: transparent; }
     dialog.device .tile, dialog.device .st-tile, dialog.settings .nf-note, dialog.settings .pv { background: color-mix(in srgb, var(--dp-text) 9%, transparent); border-color: color-mix(in srgb, var(--dp-text) 14%, transparent); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--dp-text) 12%, transparent); }
     dialog.device .dev-set { background: color-mix(in srgb, var(--dp-text) 5%, transparent); }
+  }
   }
 }
 /* Helles Design am Desktop (seit 2.20.0, ab 601 px; das Handy-Blatt bleibt wie es war): Fenster, Kopf, Reiter und Fuss deckend weiss statt durchscheinend (die Unschärfe über dem
@@ -1861,8 +1868,13 @@ dialog.device[open] > .dlg-body, dialog.settings[open] > .dlg-body, dialog.stat-
 .hero > *, .mlist { border-radius: 22px; box-shadow: 0 8px 26px -10px rgba(0,0,0,0.45); }
 .cards .gh { margin: 22px 6px 8px; font-size: 13px; font-weight: 700; letter-spacing: 0.05em; }
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  /* Nur mit Maus (seit 2.261.1): WebKit auf iPhone und iPad zeichnet eine Unschärfe (backdrop-filter) in einem scrollenden Fenster nicht sauber; dunkle
+     Querlinien liefen durch Zeilen und Kacheln (zuerst die Kachel "Zuletzt gemeldet", dann die Einstellungen des Geräts). Auf Touch-Geräten sind
+     Fenster und Leisten darum deckend wie bei "Transparenz reduzieren"; am Handy bedecken die Fenster den Bildschirm ohnehin fast ganz. */
   @media not (prefers-reduced-transparency: reduce) {
+  @media (hover: hover) and (pointer: fine) {
     .chips { background: color-mix(in srgb, var(--dp-bg) 66%, transparent); -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%); }
+  }
   }
 }
 /* Typografie: grosse Titel enger, kleine Beschriftung etwas weiter (Spationierung nach Grösse) */

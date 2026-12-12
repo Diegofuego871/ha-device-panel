@@ -7,6 +7,15 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.261.1] - 2026-12-12
+
+Korrektur: keine dunklen Linien mehr quer durch Zeilen und Kacheln auf iPhone und iPad.
+
+### Behoben
+
+- **Dunkle Linien quer durch Fenster (iPhone, iPad):** WebKit zeichnet eine Unschärfe (`backdrop-filter`) in einem scrollenden Fenster nicht sauber: dunkle Querlinien liefen durch Zeilen und Kacheln, zuerst durch die Kachel "Zuletzt gemeldet", dann durch die Einstellungen eines Geräts und anderswo. Einzelne Unschärfen wegzunehmen (den Fuss in 2.254.2) verschob die Linie nur. Auf Touch-Geräten haben Fenster, ihr Kopf, die Reiter, die Leiste "Hinzufügen" und die Chip-Leiste der Liste jetzt gar keine Unschärfe mehr und sind deckend, wie bei "Transparenz reduzieren". Mit Maus (Computer) bleibt der Glas-Effekt wie bisher. Am Handy bedecken die Fenster den Bildschirm ohnehin fast ganz, sichtbar ändert sich wenig; Kacheln mit Warnung zeigen wieder ihren orangen Rahmen wie am Computer.
+- **Tests:** Die Suite `savecheck-e2e` prüft, dass am Handy kein Element des Panels eine Unschärfe hat; `silent-e2e` prüft den Fuss ohne Unschärfe.
+
 ## [2.261.0] - 2026-12-11
 
 Die App "Updates" kann Home Assistant von selbst neu starten, sobald alle gewählten Updates durch sind.
@@ -6904,6 +6913,7 @@ Erste Vorabversion.
   GitHub Actions für die Prüfungen von HACS und hassfest sowie die Tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.261.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.261.1
 [2.261.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.261.0
 [2.260.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.260.0
 [2.259.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.259.0

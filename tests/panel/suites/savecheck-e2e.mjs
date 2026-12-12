@@ -50,7 +50,12 @@ for (const lang of ["de", "en"]) {
     await open("a");
     // Helles Design: Fenster deckend (nicht durchscheinend und grau), dunkles bleibt Glas
     const look = await ev(`const d=r.querySelector("dialog.device"), c=getComputedStyle(d); return [r.host.hasAttribute("light"), c.backgroundColor, c.backdropFilter, getComputedStyle(d.querySelector(".dlg-head")).backgroundColor]`);
-    check(`[${tag}] ${mobile ? "dunkel: Glas bleibt" : "hell: Fenster, Kopf deckend ohne Unschärfe"}`, mobile ? look[0] === false && look[2] !== "none" : look[0] === true && !look[1].includes("/") && look[2] === "none" && !look[3].includes("/"), JSON.stringify(look));
+    // Seit 2.261.1: auf Touch-Geräten nie eine Unschärfe in Fenstern und Leisten (WebKit zeichnete dunkle Querlinien durch Zeilen); im Fenster und in der Liste
+    check(`[${tag}] ${mobile ? "Handy: Fenster deckend, nirgends eine Unschärfe (gegen Querlinien in WebKit)" : "hell: Fenster, Kopf deckend ohne Unschärfe"}`, mobile ? look[0] === false && look[2] === "none" && !look[1].includes("/") : look[0] === true && !look[1].includes("/") && look[2] === "none" && !look[3].includes("/"), JSON.stringify(look));
+    if (mobile) {
+      const blurred = await ev(`return [...r.querySelectorAll("*")].filter((e) => { const c = getComputedStyle(e); return (c.backdropFilter && c.backdropFilter !== "none") || (c.webkitBackdropFilter && c.webkitBackdropFilter !== "none"); }).map((e) => e.tagName + "." + [...e.classList].join("."))`);
+      check(`[${tag}] Handy: kein Element im Panel mit Unschärfe (Liste, Fenster, Leisten)`, blurred.length === 0, JSON.stringify(blurred));
+    }
     check(`[${tag}] ohne Änderung: Knopf "${T.close}", kein Zähler`, (await text('dialog.device .dlg-actions [data-dlg="close"]')) === T.close && (await text("dialog.device .set-count")) === "" && !(await ev(`return !!r.querySelector('dialog.device [data-dlg="save"]')`)));
     await pick('select[data-dlg="dev-notify"]', "off");
     check(`[${tag}] Änderung: kein Aufruf, Zähler, "${T.cancel}" und "${T.save}"`, (await calls("device_panel/set_device_settings")).length === 0 && (await text("dialog.device .set-count")) === T.one && (await text('dialog.device .dlg-actions [data-dlg="close"]')) === T.cancel && (await text('dialog.device [data-dlg="save"]')) === T.save);

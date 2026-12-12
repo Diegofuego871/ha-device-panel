@@ -550,3 +550,7 @@ auftritt (HA-Frontend, nicht das Panel).
 - Beim Anlegen eines Release auf GitHub ist das Ziel standardmässig `main`.
   Liegt der Stand auf einem anderen Branch, zeigt der Tag auf den falschen
   Commit (so geschehen bei `v0.1.0b1`). Deshalb nur auf `main` arbeiten.
+
+- **Keine Unschärfe (`backdrop-filter`) in scrollenden Fenstern auf Touch-Geräten** (seit 2.261.1): WebKit (iPhone, iPad) zeichnet sie in einem
+  scrollenden Fenster mit dunklen Querlinien durch Zeilen und Kacheln; einzelne Unschärfen zu entfernen verschiebt die Linie nur. Glas nur mit
+  `(hover: hover) and (pointer: fine)`, auf Touch deckend wie bei "Transparenz reduzieren". Chromium-Tests zeigen das nicht.

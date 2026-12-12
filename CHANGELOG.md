@@ -7,6 +7,15 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.261.1] - 2026-12-12
+
+Fix: no more dark lines across rows and tiles on the iPhone and iPad.
+
+### Fixed
+
+- **Dark lines across windows (iPhone, iPad):** WebKit does not draw a blur (`backdrop-filter`) cleanly inside a scrolling window: dark horizontal lines ran through rows and tiles, first through the tile "Last reported", then through the settings of a device and elsewhere. Removing single blurs (the footer in 2.254.2) only moved the line. On touch devices windows, their header, the tabs, the bar "Add" and the chip bar of the list now have no blur at all and are solid, as with "Reduce transparency". With a mouse (computer) the glass effect stays as before. On the phone the windows cover almost the whole screen anyway, so little changes visually; tiles with a warning show their orange frame again, as on the computer.
+- **Tests:** the suite `savecheck-e2e` checks that on the phone no element of the panel has a blur; `silent-e2e` checks the footer without a blur.
+
 ## [2.261.0] - 2026-12-11
 
 The app "Updates" can restart Home Assistant by itself once all selected updates are done.
@@ -6803,6 +6812,7 @@ First pre-release.
   GitHub Actions for HACS/hassfest validation and tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.261.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.261.1
 [2.261.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.261.0
 [2.260.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.260.0
 [2.259.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.259.0
