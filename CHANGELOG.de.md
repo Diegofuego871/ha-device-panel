@@ -7,6 +7,15 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.261.2] - 2026-12-13
+
+Korrektur: die dunklen Querlinien auf dem iPhone sind an der Ursache behoben: Fenster bauen sich nicht mehr ganz neu auf.
+
+### Behoben
+
+- **Dunkle Querlinien (iPhone, iPad), Ursache:** Bei jeder Änderung ersetzte das Panel den ganzen Inhalt eines Fensters (`innerHTML`), auch im Reiter "Einstellungen" eines Geräts, wo "Zuletzt gemeldet: vor 4 Std." jede Minute wechselt. Nach so einem Ersetzen in einem gescrollten Fenster zeichnete WebKit einzelne Streifen nicht neu: dunkle Linien blieben quer durch Zeilen und Auswahlfelder stehen. 2.256.1 vermied das nur für die Kachel "Zuletzt gemeldet", 2.261.1 nahm die Unschärfe weg, die nicht die Ursache war. Jetzt gleicht jeder Neuaufbau (Geräte-Fenster, Einstellungen, Liste und die übrigen Fenster mit derselben Routine) den vorhandenen Inhalt mit dem neuen ab und ändert nur, was sich unterscheidet: Texte, Attribute, fehlende oder überzählige Teile. Zeilen, Felder und die Scrollposition bleiben; Auswahlfelder und Schalter übernehmen wie bisher den Wert aus dem neuen Inhalt, und am Handy verliert ein Auswahlfeld nach einer Änderung wie bisher den Fokus (iOS öffnete sonst die Auswahl erneut).
+- **Tests:** Die Suite `silent-e2e` prüft, dass eine neue Zeit im Reiter "Einstellungen" nur den Text ändert und die Zeilen dieselben Elemente bleiben (mit dem alten Neuaufbau schlägt die Prüfung fehl); `devicelog-e2e` schlägt kurz nach Mitternacht nicht mehr fehl.
+
 ## [2.261.1] - 2026-12-12
 
 Korrektur: keine dunklen Linien mehr quer durch Zeilen und Kacheln auf iPhone und iPad.
@@ -6913,6 +6922,7 @@ Erste Vorabversion.
   GitHub Actions für die Prüfungen von HACS und hassfest sowie die Tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.261.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.261.2
 [2.261.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.261.1
 [2.261.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.261.0
 [2.260.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.260.0

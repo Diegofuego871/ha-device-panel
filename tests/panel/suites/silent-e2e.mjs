@@ -68,6 +68,17 @@ for (const lang of ["de", "en"]) {
     await wait(`return /2/.test(r.querySelector("dialog.device .seen-tile .tile-v")?.textContent || "") && !/5/.test(r.querySelector("dialog.device .seen-tile .tile-v").firstChild?.textContent || "")`);
     const kept = await ev(`return { head: r.querySelector("dialog.device .dlg-head").__keep === 1, text: r.querySelector("dialog.device .seen-tile .tile-v").textContent }`);
     check(`[${tag}] neue Zeit: nur die Kachel wird nachgeführt, das Fenster bleibt stehen`, kept.head && kept.text.includes(lang === "de" ? "2 Std." : "2 h"), JSON.stringify(kept));
+    // 2.261.2: auch ein echter Neuaufbau (Reiter "Einstellungen": "Zuletzt gemeldet: vor …" steht im Fenster) ersetzt nicht mehr alles; die Zeilen bleiben
+    // dieselben Elemente, nur der Text ändert sich (WebKit liess nach dem Ersetzen dunkle Querstreifen stehen)
+    await ev(`r.host._devTab = "set"; r.host._renderDevice()`);
+    await wait(`return !!r.querySelector("dialog.device .dev-set")`);
+    await ev(`r.querySelector("dialog.device .dev-set").__keep = 1; r.querySelector("dialog.device .dlg-body").__keep = 1`);
+    await p.evaluate(() => { window.__seen = { e: 3 * 3600 + 60 }; });
+    await refetch();
+    const morphOk = await wait(`return /3/.test(r.querySelector("dialog.device .dlg-body")?.textContent || "") && r.querySelector("dialog.device .dev-set")?.__keep === 1 && r.querySelector("dialog.device .dlg-body")?.__keep === 1`);
+    check(`[${tag}] Einstellungen: neue Zeit ändert nur den Text, Zeilen und Körper bleiben dieselben Elemente`, morphOk);
+    await ev(`r.host._devTab = "ov"; r.host._renderDevice()`);
+    await wait(`return !!r.querySelector("dialog.device .seen-tile")`);
     // 2.256.0: die Kachel nennt die Entität nicht mehr (zwei Zeilen statt drei); ein Tipp führt zum Reiter "Entitäten", wo sie ruhig aufleuchtet
     const seenBtn = await ev(`const t = r.querySelector("dialog.device .seen-tile"); return { tag: t.tagName, by: !!t.querySelector(".seen-by"), smalls: t.querySelectorAll("small").length, arrow: !!t.querySelector(".cbtn"), entity: t.dataset.entity, text: t.querySelector(".tile-v").textContent }`);
     check(`[${tag}] Kachel ohne Namen der Entität, als Knopf mit Pfeil`, seenBtn.tag === "BUTTON" && !seenBtn.by && seenBtn.smalls === 1 && seenBtn.arrow && !/Batter/.test(seenBtn.text), JSON.stringify(seenBtn));

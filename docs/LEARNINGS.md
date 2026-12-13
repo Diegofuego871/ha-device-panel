@@ -554,3 +554,7 @@ auftritt (HA-Frontend, nicht das Panel).
 - **Keine Unschärfe (`backdrop-filter`) in scrollenden Fenstern auf Touch-Geräten** (seit 2.261.1): WebKit (iPhone, iPad) zeichnet sie in einem
   scrollenden Fenster mit dunklen Querlinien durch Zeilen und Kacheln; einzelne Unschärfen zu entfernen verschiebt die Linie nur. Glas nur mit
   `(hover: hover) and (pointer: fine)`, auf Touch deckend wie bei "Transparenz reduzieren". Chromium-Tests zeigen das nicht.
+
+- **Kein komplettes Ersetzen gescrollter Fenster** (seit 2.261.2): `setHtml` gleicht ab (`morphHtml`) statt `innerHTML` zu setzen. WebKit (iPhone) liess nach
+  dem Ersetzen dunkle Querstreifen stehen. Beim Abgleich: Formularwerte aus dem neuen HTML übernehmen (wie innerHTML), `lastHtml` der abgeglichenen Elemente
+  löschen (Teil-Updates wie `_paintSeen` schreiben sonst nicht neu), ein verschachtelter Aufruf (blur beim Entfernen) erst danach.

@@ -149,13 +149,92 @@ function cachedFmt(kind, locale, key, opts) {
   return f;
 }
 const lastHtml = new WeakMap();
+// Neuaufbau ohne alles zu ersetzen (seit 2.261.2): Statt innerHTML gleicht morphHtml den vorhandenen Baum mit dem neuen ab und ändert nur, was sich
+// unterscheidet (Text, Attribute, fehlende oder überzählige Knoten). Grund: WebKit (iPhone, iPad) zeichnete nach dem Ersetzen eines ganzen, gescrollten
+// Fensters Streifen nicht neu; dunkle Querlinien blieben quer durch Zeilen stehen (Kachel "Zuletzt gemeldet", Einstellungen des Geräts: deren Text
+// "vor 5 Min." baute jede Minute das ganze Fenster neu auf). Formularfelder bekommen wie bei innerHTML den Stand aus dem neuen HTML.
+const morphTpl = document.createElement("template");
+const morphing = new WeakSet();
+function morphHtml(el, html) {
+  morphTpl.innerHTML = html;
+  const next = morphTpl.content;
+  morphChildren(el, next);
+  morphTpl.innerHTML = "";
+}
+function sameNode(a, b) {
+  return a.nodeType === b.nodeType && a.nodeName === b.nodeName && (a.nodeType !== 1 || a.namespaceURI === b.namespaceURI);
+}
+function morphChildren(from, to) {
+  const want = [...to.childNodes];
+  let cur = from.firstChild;
+  for (const b of want) {
+    if (!cur) {
+      from.appendChild(b);
+      continue;
+    }
+    if (!sameNode(cur, b)) {
+      from.replaceChild(b, cur);
+      cur = b.nextSibling;
+      continue;
+    }
+    if (cur.nodeType === 1) morphElement(cur, b);
+    else if (cur.nodeValue !== b.nodeValue) cur.nodeValue = b.nodeValue;
+    cur = cur.nextSibling;
+  }
+  while (cur) {
+    const after = cur.nextSibling;
+    from.removeChild(cur);
+    cur = after;
+  }
+}
+function morphElement(a, b) {
+  // Was ein Teil-Update früher in dieses Element geschrieben hat, ist jetzt ersetzt: beim nächsten setHtml darauf neu schreiben
+  lastHtml.delete(a);
+  for (const { name } of [...a.attributes]) if (!b.hasAttribute(name)) a.removeAttribute(name);
+  for (const { name, value } of [...b.attributes]) if (a.getAttribute(name) !== value) a.setAttribute(name, value);
+  const tag = a.nodeName;
+  if (tag === "TEXTAREA") {
+    if (a.value !== b.value) a.value = b.value;
+    return;
+  }
+  morphChildren(a, b);
+  // Wie bei einem frisch gebauten Element: Wert und Auswahl folgen dem HTML (der Nutzer hat sie vielleicht geändert, die Attribute nicht)
+  if (tag === "INPUT") {
+    if (a.type === "checkbox" || a.type === "radio") a.checked = b.hasAttribute("checked");
+    else if (a.type !== "file") {
+      const v = b.getAttribute("value") ?? "";
+      if (a.value !== v) a.value = v;
+    }
+  } else if (tag === "OPTION") {
+    a.selected = b.hasAttribute("selected");
+  } else if (tag === "SELECT" && !a.multiple) {
+    const idx = [...a.options].findIndex((o) => o.hasAttribute("selected"));
+    a.selectedIndex = idx >= 0 ? idx : a.options.length ? 0 : -1;
+  }
+}
 function setHtml(el, html) {
   if (!el || lastHtml.get(el) === html) return false;
   // Läuft darin gerade (aktive Phase, nicht noch wartend auf den Takt) ein Messpunkt oder eine Sternschnuppe und kommt wieder einer, ersetzt der Neuaufbau (zum Beispiel durch die Abfrage alle 10 s)
   // nur das Element: der neue läuft dann im Takt weiter, statt unterbrochen zu werden (seit 2.151.1)
   const running = /pdot|has-dot/.test(html) && (el.getAnimations?.({ subtree: true }) || []).some((a) => BEAT_RE.test(a.animationName || "") && beatAligned(a) && a.effect?.getComputedTiming().progress != null);
-  el.innerHTML = html;
+  // Ein Ereignis während des Abgleichs (blur beim Entfernen eines Felds) baut denselben Bereich neu auf: danach nachholen, nicht mittendrin
+  if (morphing.has(el)) {
+    queueMicrotask(() => setHtml(el, html));
+    return true;
+  }
+  morphing.add(el);
+  try {
+    morphHtml(el, html);
+  } catch (err) {
+    // Unerwarteter Zustand: wie früher alles ersetzen
+    el.innerHTML = html;
+  } finally {
+    morphing.delete(el);
+  }
   lastHtml.set(el, html);
+  // Wie beim früheren Ersetzen: am Handy behält ein Auswahl-, Zeit- oder Datumsfeld den Fokus nicht (iOS öffnete sonst die Auswahl erneut)
+  const active = el.getRootNode?.()?.activeElement;
+  if (active && el.contains(active) && window.matchMedia?.(TOUCH_QUERY).matches && (active.tagName === "SELECT" || (active.tagName === "INPUT" && (active.type === "time" || active.type === "date")))) active.blur();
   syncBeats(el.getRootNode?.(), running ? el : null);
   return true;
 }

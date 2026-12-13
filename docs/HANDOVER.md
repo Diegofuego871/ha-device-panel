@@ -11,6 +11,10 @@ Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 
 - `charge.py` `known_rechargeable`: Lademeldung gilt (global + Gerät/Integration), oder am Gerät ausdrücklich "Ein", oder Live-Aktivität für das Gerät an; `rechargeable()` und `charging_of()` nutzen sie (vorher nur `enabled()` mit globalem Schalter). Test `test_rechargeable_by_device_charge_or_live`.
 
+## Stand (2.261.2, Abgleich statt innerHTML)
+
+- Nutzer (Bild 13.12.): Linie mit 2.261.1 weiter da. Ursache vermutlich das komplette Ersetzen (`setHtml` → innerHTML) gescrollter Fenster; im Reiter "Einstellungen" jede Minute ("Zuletzt gemeldet: vor …" in "Ausfall bei Stille"). `setHtml` gleicht jetzt per `morphHtml` ab (Text, Attribute, Knoten; Formularwerte wie bei innerHTML; `lastHtml` der abgeglichenen Elemente wird gelöscht; verschachtelter Aufruf über `morphing` per Mikrotask nachgeholt; Fehler → innerHTML; am Handy Picker-Fokus weg wie bisher). Andere Module (apps.js, updapp.js, magic-push.js …) setzen weiter innerHTML direkt. Nicht am iPhone geprüft. Die Unschärfe-Abschaltung aus 2.261.1 bleibt.
+
 ## Stand (2.261.1, keine Unschärfe auf Touch-Geräten)
 
 - Nutzer (Bilder 12.12., iPhone): dunkle Querlinien durch Zeilen der Geräte-Einstellungen ("überall"), wie früher bei der Kachel "Zuletzt gemeldet". Ursache: `backdrop-filter` in scrollenden Fenstern (WebKit), 2.254.2 entfernte nur die Unschärfe des Fusses. Lösung: die beiden Material-Blöcke in `styles.js` gelten nur noch mit `(hover: hover) and (pointer: fine)`; `.dlg-addbar` auf Touch deckend. Test `savecheck-e2e` (kein Element mit Unschärfe am Handy). Nicht am iPhone geprüft; falls doch noch eine Linie: `::backdrop`-Unschärfe als nächstes.
