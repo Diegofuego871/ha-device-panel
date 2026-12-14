@@ -367,7 +367,7 @@ export class StatusUi {
       const card = dlg.querySelector(`[data-st-metric-card="${m.id}"]`);
       if (!card || this.sysLoading[m.id] || !m.entity_id || m.missing || m.pending || m.off) continue;
       const val = card.querySelector("[data-st-now]");
-      if (val) val.innerHTML = m.id === "net" ? this.netValsHtml(m) : this.valHtml(m);
+      if (val) this.h.setInner(val, m.id === "net" ? this.netValsHtml(m) : this.valHtml(m));
       const size = m.size && card.querySelector("[data-st-size]");
       if (size) size.textContent = this.t("stSysSize", this.num(m.size.used), this.num(m.size.total), m.size.unit, this.num(m.size.free));
     }
@@ -555,7 +555,8 @@ export class StatusUi {
     // Auswahl nicht zerstören, solange sie geöffnet ist (Neuzeichnen alle 10 Sekunden)
     if (!force && this.host.shadowRoot.activeElement?.matches?.("[data-st-target], [data-st-pickq], [data-st-limit], [data-st-minutes], [data-st-bktime], [data-st-bkmin]")) return;
     const scroll = body.closest(".dlg-body")?.scrollTop || 0;
-    body.innerHTML = this.html();
+    // Abgleich statt Ersetzen (seit 2.261.3): das Fenster zeichnet sich regelmässig neu; WebKit liess nach dem Ersetzen Querstreifen stehen
+    this.h.setInner(body, this.html());
     const sc = body.closest(".dlg-body");
     if (sc) sc.scrollTop = scroll;
     this.renderFoot();
@@ -566,7 +567,7 @@ export class StatusUi {
     const foot = this.dlg?.querySelector("[data-st-foot]");
     if (!foot) return;
     if (this.ui.tab !== "settings" || !this.cfg) {
-      foot.innerHTML = "";
+      this.h.setInner(foot, "");
       return;
     }
     const { escape } = this.h;
@@ -575,9 +576,9 @@ export class StatusUi {
     const bad = this.anyBad();
     const saved = !n && this.ui.saved;
     const status = n ? t("settingsChanges", n) : saved ? t("settingsSavedShort") : "";
-    foot.innerHTML = `<div class="dlg-actions"><span class="set-count${saved ? " saved" : ""}" role="status" data-st-count>${escape(status)}</span>
+    this.h.setInner(foot, `<div class="dlg-actions"><span class="set-count${saved ? " saved" : ""}" role="status" data-st-count>${escape(status)}</span>
       <button type="button" class="dlg-btn primary" data-st-save ${n && !bad && !this.saving ? "" : "disabled"}>${this.h.mdi("save", 18)}${escape(this.saving ? t("settingsSaving") : t("settingsSave"))}</button>
-      ${n ? `<button type="button" class="dlg-btn" data-st-discard>${this.h.mdi("close", 18)}${escape(t("discardYes"))}</button>` : `<button type="button" class="dlg-btn" data-st-close>${this.h.mdi("close", 18)}${escape(t("close"))}</button>`}</div>`;
+      ${n ? `<button type="button" class="dlg-btn" data-st-discard>${this.h.mdi("close", 18)}${escape(t("discardYes"))}</button>` : `<button type="button" class="dlg-btn" data-st-close>${this.h.mdi("close", 18)}${escape(t("close"))}</button>`}</div>`);
   }
 
   configHtml() {

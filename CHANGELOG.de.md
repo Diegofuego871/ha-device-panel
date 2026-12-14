@@ -7,6 +7,19 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.261.3] - 2026-12-14
+
+Der automatische Neustart nach Updates ist orange markiert wie der Hinweis "Neustart nötig", und die App "Updates" zeigt keine dunklen Linien mehr.
+
+### Geändert
+
+- **Automatischer Neustart in Orange:** Der Schalter "Danach Home Assistant neu starten" bekommt angewählt einen orangen Rahmen, und der Hinweis bei laufenden Updates ist orange mit dem Ein-/Aus-Symbol wie "Neustart nötig": ein automatischer Neustart ist gleich kritisch wie einer von Hand. Der Hinweis hält jetzt Abstand zur Liste der Updates darunter.
+
+### Behoben
+
+- **Dunkle Linien in den Apps "Updates" und "Status" (iPhone):** Beide Fenster berechnen ihren Inhalt alle 3 Sekunden neu und ersetzten ihn jedes Mal ganz; WebKit liess dunkle Linien quer durch Zeilen stehen (zum Beispiel durch "Update läuft: 50 %"). Sie nutzen jetzt denselben Abgleich wie das Geräte-Fenster seit 2.261.2 (gemeinsames Modul `morph.js`) und ändern nur, was sich unterscheidet.
+- **Tests:** Die Suite `updapp-e2e` prüft den orangen Rahmen des Schalters, den orangen Hinweis und seinen Abstand zur Liste.
+
 ## [2.261.2] - 2026-12-13
 
 Korrektur: die dunklen Querlinien auf dem iPhone sind an der Ursache behoben: Fenster bauen sich nicht mehr ganz neu auf.
@@ -6922,6 +6935,7 @@ Erste Vorabversion.
   GitHub Actions für die Prüfungen von HACS und hassfest sowie die Tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.261.3]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.261.3
 [2.261.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.261.2
 [2.261.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.261.1
 [2.261.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.261.0

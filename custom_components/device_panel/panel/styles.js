@@ -2865,7 +2865,10 @@ dialog.updapp-dlg .dlg-error { font-size: 15px; }
 .ua-list { display: flex; flex-direction: column; gap: 8px; }
 /* Schalter "Danach Home Assistant neu starten" (seit 2.261.0): oben in der Fusszeile über den Knöpfen, die Fusszeile wird dadurch höher */
 .dlg-actions[data-ua-foot] { flex-wrap: wrap; }
-.ua-ropt { flex: 1 1 100%; display: flex; align-items: center; gap: 12px; padding: 2px 2px 6px; cursor: pointer; }
+.ua-ropt { flex: 1 1 100%; display: flex; align-items: center; gap: 12px; padding: 8px 10px; margin-bottom: 2px; border: 1px solid transparent; border-radius: 12px; cursor: pointer; transition: background .15s, border-color .15s; }
+/* Angewählt (seit 2.261.3, Wunsch des Nutzers): orange wie der Hinweis "Neustart nötig", ein automatischer Neustart ist gleich kritisch */
+.ua-ropt.on { background: color-mix(in srgb, var(--dp-warning) 14%, var(--dp-card)); border-color: color-mix(in srgb, var(--dp-warning) 40%, transparent); }
+.ua-after .ua-rst-t b { font-weight: 500; line-height: 1.4; }
 .ua-ropt > span:last-child { display: flex; flex-direction: column; gap: 1px; font-size: 14.5px; }
 .ua-ropt small { color: var(--dp-text2); font-size: 12px; }
 .ua-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 14px; background: var(--dp-subtle); }

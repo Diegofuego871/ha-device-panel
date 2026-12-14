@@ -108,7 +108,11 @@ export class UpdApp {
         } else this.ui.sel.delete(el.dataset.uaSel);
         this.render();
       } else if (el.matches?.("[data-ua-backup]")) this.ui.backup = el.checked;
-      else if (el.matches?.("[data-ua-restart]")) this.ui.restartAfter = el.checked;
+      else if (el.matches?.("[data-ua-restart]")) {
+        this.ui.restartAfter = el.checked;
+        // Angewählt: orange umrandet wie der Hinweis "Neustart nötig"
+        el.closest(".ua-ropt")?.classList.toggle("on", el.checked);
+      }
     });
   }
 
@@ -288,7 +292,7 @@ export class UpdApp {
   restartOptHtml(ids) {
     if (!this.restartOption(ids)) return "";
     const { escape } = this.h;
-    return `<label class="ua-ropt"><span class="switch"><input type="checkbox" data-ua-restart ${this.ui.restartAfter ? "checked" : ""}><span></span></span><span>${escape(this.t("appupRestartAfter"))}<small>${escape(this.t("appupRestartAfterHint"))}</small></span></label>`;
+    return `<label class="ua-ropt${this.ui.restartAfter ? " on" : ""}"><span class="switch"><input type="checkbox" data-ua-restart ${this.ui.restartAfter ? "checked" : ""}><span></span></span><span>${escape(this.t("appupRestartAfter"))}<small>${escape(this.t("appupRestartAfterHint"))}</small></span></label>`;
   }
 
   backupPossible(ids) {
@@ -353,10 +357,13 @@ export class UpdApp {
     const rst = this.restartHtml();
     if (!this.ui.loaded) {
       sub.textContent = "";
-      body.innerHTML = `<div class="ver-prog"><i></i></div>`;
-      foot.innerHTML = closeBtn();
+      this.h.setInner(body, `<div class="ver-prog"><i></i></div>`);
+      this.h.setInner(foot, closeBtn());
       return;
     }
+    // Abgleich statt Ersetzen (seit 2.261.3): die Ansicht wird alle 3 Sekunden neu berechnet; WebKit liess nach dem Ersetzen Querstreifen stehen
+    let bodyHtml = "";
+    let footHtml = "";
     if (run) {
       const q = this.data.queue;
       const count = (s) => q.filter((x) => this.runState(x).kind === s).length;
@@ -367,15 +374,16 @@ export class UpdApp {
         [count("failed"), "appupFailN"],
       ].filter(([n]) => n);
       sub.textContent = parts.map(([n, k]) => t(k, n)).join(" · ");
-      const after = this.data.restart_after ? `<div class="nf-note">${this.h.mdi("info", 16)}<div><p>${escape(t("appupRestartAfterRun"))}</p></div></div>` : "";
-      body.innerHTML = `${err}${rst}${after}<div class="ua-list">${q.map((x) => this.runRow(x)).join("")}</div>`;
+      // Orange wie der Hinweis "Neustart nötig" (seit 2.261.3, Wunsch des Nutzers): ein Neustart ist gleich kritisch, ob von Hand oder automatisch
+      const after = this.data.restart_after ? `<div class="ua-rst ua-after" role="status"><span class="ua-rst-ic" aria-hidden="true">${this.h.mdi("power", 18)}</span><div class="ua-rst-t"><b>${escape(t("appupRestartAfterRun"))}</b></div></div>` : "";
+      bodyHtml = `${err}${rst}${after}<div class="ua-list">${q.map((x) => this.runRow(x)).join("")}</div>`;
       const active = count("running") + count("waiting") > 0;
       const more = !active && avail.some((u) => !q.some((x) => x.entity_id === u.entity_id && (x.status === "waiting" || x.status === "running")));
-      foot.innerHTML = `${more ? `<button type="button" class="dlg-btn" data-ua="tolist">${this.h.mdi("arrowLeft", 18)}${escape(t("appupToList"))}</button>` : ""}${closeBtn(more ? "" : " primary")}`;
+      footHtml = `${more ? `<button type="button" class="dlg-btn" data-ua="tolist">${this.h.mdi("arrowLeft", 18)}${escape(t("appupToList"))}</button>` : ""}${closeBtn(more ? "" : " primary")}`;
     } else if (!avail.length) {
       sub.textContent = t("appupAllCurrent");
-      body.innerHTML = `${err}${rst}<div class="ua-empty">${this.h.mdi("check", 34)}<p>${escape(t("appupEmpty"))}</p></div>`;
-      foot.innerHTML = closeBtn(" primary");
+      bodyHtml = `${err}${rst}<div class="ua-empty">${this.h.mdi("check", 34)}<p>${escape(t("appupEmpty"))}</p></div>`;
+      footHtml = closeBtn(" primary");
     } else if (this.ui.step === "confirm") {
       const n = this.ui.sel.size;
       sub.textContent = t("appupAvail", avail.length);
@@ -384,9 +392,9 @@ export class UpdApp {
       const restart = picked.map((u) => this.restartKind(u)).find(Boolean);
       const hasApp = picked.some((u) => u.kind === "addons");
       const extra = [restart ? t(restart === "os" ? "appupConfirmRestartOs" : "appupConfirmRestartCore") : "", hasApp ? t("appupConfirmApps") : "", this.ui.restartAfter && this.restartOption([...this.ui.sel]) ? t("appupConfirmRestartAfter") : ""].filter(Boolean);
-      body.innerHTML = `${err}${rst}<div class="nf-note">${this.h.mdi("alert", 16)}<div><p><b>${escape(t("appupConfirmTitle", n))}</b></p><p>${escape(t("appupConfirmText"))}</p>${extra.map((x) => `<p>${escape(x)}</p>`).join("")}</div></div>
+      bodyHtml = `${err}${rst}<div class="nf-note">${this.h.mdi("alert", 16)}<div><p><b>${escape(t("appupConfirmTitle", n))}</b></p><p>${escape(t("appupConfirmText"))}</p>${extra.map((x) => `<p>${escape(x)}</p>`).join("")}</div></div>
         ${backup ? `<label class="ua-backup"><span class="switch"><input type="checkbox" data-ua-backup ${this.ui.backup ? "checked" : ""}><span></span></span><span>${escape(t("appupBackup"))}<small>${escape(t("appupBackupHint"))}</small></span></label>` : ""}`;
-      foot.innerHTML = `${this.restartOptHtml([...this.ui.sel])}<button type="button" class="dlg-btn" data-ua="back">${this.h.mdi("arrowLeft", 18)}${escape(t("updBack"))}</button><button type="button" class="dlg-btn primary" data-ua="go" ${this.ui.busy ? "disabled" : ""}>${this.h.mdi("verDownload", 18)}${escape(t("appupConfirmYes", n))}</button>`;
+      footHtml = `${this.restartOptHtml([...this.ui.sel])}<button type="button" class="dlg-btn" data-ua="back">${this.h.mdi("arrowLeft", 18)}${escape(t("updBack"))}</button><button type="button" class="dlg-btn primary" data-ua="go" ${this.ui.busy ? "disabled" : ""}>${this.h.mdi("verDownload", 18)}${escape(t("appupConfirmYes", n))}</button>`;
     } else {
       sub.textContent = t("appupAvail", avail.length);
       const groups = new Map();
@@ -398,12 +406,14 @@ export class UpdApp {
         .map(([k, label, n]) => `<button type="button" class="chip${this.ui.filter === k ? " on" : ""}" data-ua="filter" data-key="${escape(k)}"><span>${escape(label)}</span><span class="n">${n}</span></button>`)
         .join("");
       const rows = avail.map((u) => this.listRow(u)).join("");
-      body.innerHTML = `${err}${rst}<div class="ua-chips">${chips}</div><div class="ua-list">${rows}</div>`;
+      bodyHtml = `${err}${rst}<div class="ua-chips">${chips}</div><div class="ua-list">${rows}</div>`;
       const n = this.ui.sel.size;
-      foot.innerHTML = `${this.restartOptHtml([...this.ui.sel])}${closeBtn()}<button type="button" class="dlg-btn primary" data-ua="next" ${n ? "" : "disabled"}>${this.h.mdi("verDownload", 18)}${escape(t("appupStart", n))}</button>`;
+      footHtml = `${this.restartOptHtml([...this.ui.sel])}${closeBtn()}<button type="button" class="dlg-btn primary" data-ua="next" ${n ? "" : "disabled"}>${this.h.mdi("verDownload", 18)}${escape(t("appupStart", n))}</button>`;
     }
     // Ergebnis der Suche (bleibt kurz stehen)
-    if (this.ui.checkMsg) body.insertAdjacentHTML("afterbegin", `<div class="${this.ui.checkMsg.kind === "err" ? "dlg-error" : "dlg-note"}" role="status">${escape(this.ui.checkMsg.text)}</div>`);
+    if (this.ui.checkMsg) bodyHtml = `<div class="${this.ui.checkMsg.kind === "err" ? "dlg-error" : "dlg-note"}" role="status">${escape(this.ui.checkMsg.text)}</div>${bodyHtml}`;
+    this.h.setInner(body, bodyHtml);
+    this.h.setInner(foot, footHtml);
     body.scrollTop = scroll;
   }
 

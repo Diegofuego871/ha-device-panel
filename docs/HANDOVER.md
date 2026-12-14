@@ -11,6 +11,11 @@ Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 
 - `charge.py` `known_rechargeable`: Lademeldung gilt (global + Gerät/Integration), oder am Gerät ausdrücklich "Ein", oder Live-Aktivität für das Gerät an; `rechargeable()` und `charging_of()` nutzen sie (vorher nur `enabled()` mit globalem Schalter). Test `test_rechargeable_by_device_charge_or_live`.
 
+## Stand (2.261.3, morph.js für alle, Neustart-Schalter orange)
+
+- Abgleich liegt jetzt in `panel/morph.js` (`lastHtml`, `morphInto`, `setInner`, `isMorphing`); `setHtml` im Panel nutzt ihn, Module bekommen `setInner` über ihre Helfer (bisher `updapp.js`, `status-ui.js`). Weiterhin `innerHTML` direkt: apps.js, magic-push.js, routines.js, protocol.js u. a.; bei Linien dort ebenso umstellen.
+- Updates-App: Schalter `.ua-ropt.on` orange, Hinweis im Ablauf `.ua-rst.ua-after` (Abstand 12 px).
+
 ## Stand (2.261.2, Abgleich statt innerHTML)
 
 - Nutzer (Bild 13.12.): Linie mit 2.261.1 weiter da. Ursache vermutlich das komplette Ersetzen (`setHtml` → innerHTML) gescrollter Fenster; im Reiter "Einstellungen" jede Minute ("Zuletzt gemeldet: vor …" in "Ausfall bei Stille"). `setHtml` gleicht jetzt per `morphHtml` ab (Text, Attribute, Knoten; Formularwerte wie bei innerHTML; `lastHtml` der abgeglichenen Elemente wird gelöscht; verschachtelter Aufruf über `morphing` per Mikrotask nachgeholt; Fehler → innerHTML; am Handy Picker-Fokus weg wie bisher). Andere Module (apps.js, updapp.js, magic-push.js …) setzen weiter innerHTML direkt. Nicht am iPhone geprüft. Die Unschärfe-Abschaltung aus 2.261.1 bleibt.

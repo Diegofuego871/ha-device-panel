@@ -7,6 +7,19 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.261.3] - 2026-12-14
+
+The automatic restart after updates is marked in orange like the notice "Restart needed", and the app "Updates" no longer shows dark lines.
+
+### Changed
+
+- **Automatic restart in orange:** the switch "Restart Home Assistant afterwards" gets an orange frame when it is on, and the notice in the running updates is orange with the power symbol, like "Restart needed": an automatic restart is just as critical as one by hand. The notice now keeps a gap to the list of updates below it.
+
+### Fixed
+
+- **Dark lines in the app "Updates" and in the app "Status" (iPhone):** both windows recalculate their content every 3 seconds and replaced it completely each time; WebKit left dark lines across rows (for example through "Update running: 50 %"). They now use the same comparison as the device window since 2.261.2 (shared module `morph.js`) and only change what differs.
+- **Tests:** the suite `updapp-e2e` checks the orange frame of the switch, the orange notice and its gap to the list.
+
 ## [2.261.2] - 2026-12-13
 
 Fix: the dark lines across rows on the iPhone are fixed at the root: windows no longer rebuild themselves completely.
@@ -6821,6 +6834,7 @@ First pre-release.
   GitHub Actions for HACS/hassfest validation and tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.261.3]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.261.3
 [2.261.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.261.2
 [2.261.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.261.1
 [2.261.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.261.0
