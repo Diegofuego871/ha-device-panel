@@ -18,7 +18,7 @@ The automatic restart after updates is marked in orange like the notice "Restart
 ### Fixed
 
 - **Dark lines in the app "Updates" and in the app "Status" (iPhone):** both windows recalculate their content every 3 seconds and replaced it completely each time; WebKit left dark lines across rows (for example through "Update running: 50 %"). They now use the same comparison as the device window since 2.261.2 (shared module `morph.js`) and only change what differs.
-- **Tests:** the suite `updapp-e2e` checks the orange frame of the switch, the orange notice and its gap to the list.
+- **Tests:** the suite `updapp-e2e` checks the orange frame of the switch, the orange notice and its gap to the list; the comparison keeps the sliding pill of the tabs (`segjump-e2e`).
 
 ## [2.261.2] - 2026-12-13
 

@@ -50,10 +50,18 @@ function morphHtml(el, html) {
 function sameNode(a, b) {
   return a.nodeType === b.nodeType && a.nodeName === b.nodeName && (a.nodeType !== 1 || a.namespaceURI === b.namespaceURI);
 }
+// Von Skripten eingefügte Elemente, die nicht im HTML stehen und stehen bleiben müssen: die gleitende Kapsel der Reiter (seg.js) liefe sonst bei jedem
+// Neuzeichnen neu an und spränge mitten in der Fahrt zurück
+const keep = (n) => n?.nodeType === 1 && n.classList.contains("seg-pill");
+const skipKept = (n) => {
+  while (keep(n)) n = n.nextSibling;
+  return n;
+};
 function morphChildren(from, to) {
   const want = [...to.childNodes];
-  let cur = from.firstChild;
+  let cur = skipKept(from.firstChild);
   for (const b of want) {
+    cur = skipKept(cur);
     if (!cur) {
       from.appendChild(b);
       continue;
@@ -69,7 +77,7 @@ function morphChildren(from, to) {
   }
   while (cur) {
     const after = cur.nextSibling;
-    from.removeChild(cur);
+    if (!keep(cur)) from.removeChild(cur);
     cur = after;
   }
 }

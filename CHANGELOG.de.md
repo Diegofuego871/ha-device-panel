@@ -18,7 +18,7 @@ Der automatische Neustart nach Updates ist orange markiert wie der Hinweis "Neus
 ### Behoben
 
 - **Dunkle Linien in den Apps "Updates" und "Status" (iPhone):** Beide Fenster berechnen ihren Inhalt alle 3 Sekunden neu und ersetzten ihn jedes Mal ganz; WebKit liess dunkle Linien quer durch Zeilen stehen (zum Beispiel durch "Update läuft: 50 %"). Sie nutzen jetzt denselben Abgleich wie das Geräte-Fenster seit 2.261.2 (gemeinsames Modul `morph.js`) und ändern nur, was sich unterscheidet.
-- **Tests:** Die Suite `updapp-e2e` prüft den orangen Rahmen des Schalters, den orangen Hinweis und seinen Abstand zur Liste.
+- **Tests:** Die Suite `updapp-e2e` prüft den orangen Rahmen des Schalters, den orangen Hinweis und seinen Abstand zur Liste; der Abgleich lässt die gleitende Kapsel der Reiter stehen (`segjump-e2e`).
 
 ## [2.261.2] - 2026-12-13
 
