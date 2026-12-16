@@ -748,7 +748,7 @@
       const age = state === "down" ? 1100 : state === "late" ? 300 : 12;
       return { id, state, age_s: id === "routines" ? (state === "ok" ? 0 : age) : expect[id] ? age : state === "ok" ? null : age, expect_s: expect[id] || null, last: expect[id] && state === "ok" ? now - 12 : null, since: null, ...(id === "routines" ? { loaded: 3 } : id === "magic" ? { loaded: 2 } : {}) };
     });
-    return { now, started: now - 3 * 3600, parts, problems: parts.filter((p) => p.state !== "ok").length, down: parts.filter((p) => p.state === "down").length, routines_loaded: 3, routines_missed: 0, backup: window.__backupInfo || { minutes: 135, runs: 5 } };
+    return { now, started: now - 3 * 3600, parts, problems: parts.filter((p) => p.state !== "ok").length, down: parts.filter((p) => p.state === "down").length, routines_loaded: 3, routines_missed: 0, backup: window.__backupInfo || { minutes: 135, runs: 5, last: { at: now - 5 * 3600 - 7 * 60, secs: 252 } } };
   };
   window.__statusSum = () => { const s = window.__statusSnap(Date.now() / 1000); return { problems: s.problems, down: s.down }; };
   window.__opts = {

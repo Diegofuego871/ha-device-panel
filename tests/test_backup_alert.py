@@ -423,10 +423,10 @@ def test_runs_from_history() -> None:
 async def test_auto_limit_follows_the_longest_recent_run(hass: HomeAssistant, freezer: Any) -> None:
     handy = async_mock_service(hass, "notify", "handy")
     alert = await _setup(hass)
-    assert alert.minutes() == 180 and alert.info() == {"minutes": None, "fallback": 180, "runs": 0}  # zu wenige Läufe: der feste Wert
+    assert alert.minutes() == 180 and alert.info() == {"minutes": None, "fallback": 180, "runs": 0, "last": None}  # zu wenige Läufe: der feste Wert
     for secs in (1800, 3000):
         alert._record(time.time(), secs)
-    assert alert.minutes() == 70 and alert.info() == {"minutes": 70, "fallback": 180, "runs": 2}  # 50 Min. plus 20
+    assert alert.minutes() == 70 and {k: v for k, v in alert.info().items() if k != "last"} == {"minutes": 70, "fallback": 180, "runs": 2}  # 50 Min. plus 20
     ids = _sensors(hass)
     await _start_run(hass, ids, automatic=True)
     await _fire(hass, freezer, 69 * 60)
@@ -476,3 +476,21 @@ async def test_late_finish_in_auto_mode_has_no_suggestion(hass: HomeAssistant, f
     late = [h for h in handy if "doch noch" in h.data["title"]]
     assert len(late) == 1 and "passt sich" in late[0].data["message"] and "stelle sie auf" not in late[0].data["message"]
     assert late[0].data["data"]["url"] == "/config/backup"
+
+
+async def test_last_successful_backup(hass: HomeAssistant) -> None:
+    """2.262.0, Abschnitt "Letztes Backup" der Status-App: der letzte beobachtete Lauf mit Dauer; meldet der Sensor einen neueren Zeitpunkt, gilt dieser ohne Dauer."""
+    alert = await _setup(hass)
+    ids = _sensors(hass)
+    assert alert.last() is None
+    end = time.time() - 3600
+    alert._record(end, 252)
+    assert alert.last() == {"at": end, "secs": 252} and alert.info()["last"] == {"at": end, "secs": 252}
+    # Sensor gleich alt wie der Lauf (innerhalb des Spielraums): der Lauf mit Dauer bleibt
+    hass.states.async_set(ids["success"], dt_util.utc_from_timestamp(end + 30).isoformat())
+    assert alert.last() == {"at": end, "secs": 252}
+    # Ein späterer Lauf, den das Panel nicht mitbekam: Zeitpunkt des Sensors, Dauer unbekannt
+    later = end + 1800
+    hass.states.async_set(ids["success"], dt_util.utc_from_timestamp(later).isoformat())
+    last = alert.last()
+    assert last["secs"] is None and abs(last["at"] - later) < 1

@@ -2488,6 +2488,9 @@ dialog.app-dlg::backdrop { background: rgba(0,0,0,0.5); }
 .st-acts { display: block; margin-top: 4px; }
 .st-confirm { margin: 0; padding: 12px 14px; border-top: 1px solid var(--dp-divider); border-radius: 0; background: var(--dp-card); }
 .st-flash { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 10px 14px; border-radius: 14px; background: var(--dp-success-soft); color: var(--dp-success); font-size: 13px; }
+/* Letztes Backup (seit 2.262.0): eine Zeile als Knopf zur Backup-Seite von Home Assistant */
+/* eigene Klasse, nicht .st-line: die Zeilen der Dienste werden gezählt */
+.st-bklast { display: flex; align-items: center; gap: 12px; padding: 12px 14px; width: 100%; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .st-start { margin: 12px 2px 0; color: var(--dp-text2); font-size: 12.5px; line-height: 1.4; }
 .ap-badge.bad { background: var(--dp-error-soft); color: var(--dp-error); }
 .ap-row .ap-t b { display: flex; align-items: center; }

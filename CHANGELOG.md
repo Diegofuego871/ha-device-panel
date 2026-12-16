@@ -7,6 +7,15 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.262.0] - 2026-12-16
+
+The app "Status" shows the last successful backup and how long it took.
+
+### Added
+
+- **Last backup in the app "Status":** in the tab "Services", below the parts, a section of its own: when the last successful backup finished (date, time and how long ago) and how long it took. A tap opens the backup page of Home Assistant. The data come from the backup monitoring of the panel: end and duration of the last run it watched; if the sensor of the backup integration reports a newer backup (for example one from before the installation), its time counts, without a duration. Without any known backup the section says so.
+- **Tests:** `test_backup_alert.py` (last run with duration, a newer sensor time without one) and the suite `status-e2e` (section below the parts, time and duration, arrow, without a backup, tap to the backup page).
+
 ## [2.261.3] - 2026-12-14
 
 The automatic restart after updates is marked in orange like the notice "Restart needed", and the app "Updates" no longer shows dark lines.
@@ -6834,6 +6843,7 @@ First pre-release.
   GitHub Actions for HACS/hassfest validation and tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.262.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.262.0
 [2.261.3]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.261.3
 [2.261.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.261.2
 [2.261.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.261.1

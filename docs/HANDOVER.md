@@ -11,6 +11,10 @@ Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 
 - `charge.py` `known_rechargeable`: Lademeldung gilt (global + Gerät/Integration), oder am Gerät ausdrücklich "Ein", oder Live-Aktivität für das Gerät an; `rechargeable()` und `charging_of()` nutzen sie (vorher nur `enabled()` mit globalem Schalter). Test `test_rechargeable_by_device_charge_or_live`.
 
+## Stand (2.262.0, letztes Backup in der Status-App)
+
+- Nutzer: letztes erfolgreiches Backup mit Dauer in der Status-App, Tipp zur Backup-Seite. `backup_alert.BackupAlert.last()` (letzter Lauf aus `_runs`, sonst neuerer Sensorzeitpunkt ohne Dauer), über `info()["last"]` im Status-Snapshot; `status-ui.js` `lastBackupHtml()` unter den Diensten, `[data-st-bkopen]` → `_navigate("/config/backup")`. Simulator: `window.__backupInfo.last`.
+
 ## Stand (2.261.3, morph.js für alle, Neustart-Schalter orange)
 
 - Abgleich liegt jetzt in `panel/morph.js` (`lastHtml`, `morphInto`, `setInner`, `isMorphing`); `setHtml` im Panel nutzt ihn, Module bekommen `setInner` über ihre Helfer (bisher `updapp.js`, `status-ui.js`). Weiterhin `innerHTML` direkt: apps.js, magic-push.js, routines.js, protocol.js u. a.; bei Linien dort ebenso umstellen.

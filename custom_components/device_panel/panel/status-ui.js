@@ -113,6 +113,11 @@ export class StatusUi {
         return;
       }
       if (ev.target.closest("[data-st-close]")) return this.guard(() => this.close());
+      // Letztes Backup: zur Backup-Seite von Home Assistant (wie die Meldung bei einem Backup-Fehler)
+      if (ev.target.closest("[data-st-bkopen]")) return this.guard(() => {
+        this.close();
+        this.host._navigate("/config/backup");
+      });
       if (ev.target.closest("[data-st-add]")) {
         // Die Seite "Integration hinzufügen" von Home Assistant, gleich bei "System Monitor" (nur öffnen, nichts wird geändert)
         this.guard(() => {
@@ -710,6 +715,24 @@ export class StatusUi {
       <button type="button" class="dlg-btn primary" data-st-restart-yes="${escape(p.id)}"${busy ? " disabled" : ""}>${this.h.mdi("reset", 18)}${escape(t(busy ? "stRestartBusy" : "stRestartYes"))}</button></div></div>`;
   }
 
+  // Letztes gelungenes Backup (seit 2.262.0, Wunsch des Nutzers): eigener Abschnitt unter den Diensten, mit Zeit, Dauer und dem Weg zur Backup-Seite von
+  // Home Assistant. Die Daten kommen aus der Backup-Überwachung (backup_alert.py): Ende und Dauer des letzten beobachteten Laufs, sonst der Zeitpunkt des Sensors
+  lastBackupHtml() {
+    const { escape, mdi } = this.h;
+    const t = (k, ...a) => this.t(k, ...a);
+    const last = this.data?.backup?.last;
+    let main = t("stBkLastNone");
+    let sub = "";
+    if (last?.at) {
+      const ago = Math.max(0, (Date.now() + (this.host._offset || 0)) / 1000 - last.at);
+      main = `${this.host._fmtTime(last.at, true)} · ${ago < 60 ? t("seenNow") : t("seenAgo", this.host._fmtSeconds(ago, true))}`;
+      sub = last.secs != null ? t("stBkLastDur", this.host._fmtSeconds(last.secs, true)) : t("stBkLastDurUnknown");
+    }
+    return `<div class="set-title">${escape(t("stBkLastTitle"))}</div>
+      <div class="st-card"><button type="button" class="st-bklast" data-st-bkopen title="${escape(t("stBkLastOpen"))}" aria-label="${escape(t("stBkLastOpen"))}">
+        <span class="st-t"><b>${escape(main)}</b>${sub ? `<small>${escape(sub)}</small>` : ""}</span><span class="cbtn" aria-hidden="true">${mdi("chevronRight", 16)}</span></button></div>`;
+  }
+
   zoneHtml() {
     const { escape, mdi } = this.h;
     const t = (k, ...a) => this.t(k, ...a);
@@ -726,6 +749,7 @@ export class StatusUi {
     const started = new Date(d.started * 1000).toLocaleString(this.host._locale?.() || undefined, { dateStyle: "short", timeStyle: "short" });
     const flash = this.ui.flash ? `<div class="st-flash" role="status">${mdi("check", 16)}<span>${escape(this.ui.flash)}</span></div>` : "";
     return `<div class="set-title">${escape(t("stStateTitle"))}</div>${banner}${flash}<div class="st-card">${rows}</div>
+      ${this.lastBackupHtml()}
       <p class="st-start">${escape(t("stStart", started, d.routines_loaded, d.routines_missed))}</p>
       ${this.error ? `<div class="dlg-error" role="alert">${escape(this.error)}</div>` : ""}`;
   }

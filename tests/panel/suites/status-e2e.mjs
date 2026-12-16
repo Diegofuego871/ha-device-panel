@@ -60,6 +60,9 @@ for (const lang of ["de", "en"]) {
     check(`[${tag}] Kopf "${T.prob2}", acht Teile mit Pillen (steht, verspätet, läuft)`, await ev(`const d = r.querySelector("dialog.status-dlg"); const pills = [...d.querySelectorAll(".st-line .pill")].map((x) => x.textContent.trim()); return d.querySelector(".st-banner.bad b")?.textContent.trim() === ${JSON.stringify(T.prob2)} && pills.length === 8 && pills[0] === ${JSON.stringify(T.down)} && pills[2] === ${JSON.stringify(T.late)} && pills.filter((x) => x === ${JSON.stringify(T.up)}).length === 6`));
     check(`[${tag}] Reiter "Dienste" zuerst: Kopf und Teile, weder Kurven noch Einstellungen`, await ev(`const d = r.querySelector("dialog.status-dlg"); const tabs = [...d.querySelectorAll(".sub-tabs [data-st-tab]")]; return tabs.length === 3 && tabs[0].classList.contains("on") && !!d.querySelector(".st-banner") && !d.querySelector(".st-sys") && !d.querySelector("[data-st-notify], [data-st-target]") && !d.querySelector("[data-st-foot] .dlg-actions")`));
     check(`[${tag}] Start-Zeile mit Routinen geladen und verpasst`, await ev(`return /3/.test(r.querySelector("dialog.status-dlg .st-start").textContent)`));
+    // Letztes Backup (2.262.0): eigener Abschnitt unter den Diensten, Zeit (vor 5 Std.) und Dauer (4 Min.), als Knopf mit Pfeil zur Backup-Seite
+    const bk = await ev(`const b = r.querySelector("dialog.status-dlg [data-st-bkopen]"); const card = r.querySelector("dialog.status-dlg .st-card"); return b ? { text: b.textContent, arrow: !!b.querySelector(".cbtn"), below: b.getBoundingClientRect().top > card.getBoundingClientRect().bottom } : null`);
+    check(`[${tag}] Abschnitt "Letztes Backup" unter den Diensten: vor 5 Std., Dauer 4 Min., Pfeil`, !!bk && /5/.test(bk.text) && /4/.test(bk.text) && bk.arrow && bk.below, JSON.stringify(bk));
     await tap(`dialog.status-dlg [data-st-tab="settings"]`);
     check(`[${tag}] Reiter "Einstellungen": Schalter "${T.notify}" an, Auswahl Empfänger mit "${T.std}" gewählt; kein Zustand darin`, await ev(`const d = r.querySelector("dialog.status-dlg"); const sw = d.querySelector("[data-st-notify]"); const sel = d.querySelector("[data-st-target]"); return sw.checked && sel.options[sel.selectedIndex].textContent.trim() === ${JSON.stringify(T.std)} && !d.querySelector(".st-banner, .st-line")`));
     check(`[${tag}] kein Ziel (weder eigenes noch globales): rote Warnung unter dem Empfänger`, await ev(`const w = r.querySelector("dialog.status-dlg [data-st-notarget]"); const sel = r.querySelector("dialog.status-dlg [data-st-target]"); return !!w && w.textContent.length > 20 && !!(sel.compareDocumentPosition(w) & Node.DOCUMENT_POSITION_FOLLOWING)`));
@@ -139,6 +142,14 @@ for (const lang of ["de", "en"]) {
     await setStates({});
     await p.evaluate(() => { window.__log.debug = false; });
     await refetch();
+
+    // Letztes Backup ohne bekannten Lauf: Hinweis statt Zeit; ein Tipp führt zur Backup-Seite von Home Assistant (/config/backup) und schliesst das Fenster
+    await p.evaluate(() => { window.__backupInfo = { minutes: null, runs: 0, last: null }; });
+    await ev(`r.host._status.open()`);
+    check(`[${tag}] ohne bekanntes Backup: Hinweis statt Zeit`, await wait(`const b = r.querySelector("dialog.status-dlg [data-st-bkopen]"); return !!b && !/\\d/.test(b.textContent)`));
+    await tap("dialog.status-dlg [data-st-bkopen]");
+    check(`[${tag}] Tipp: zur Backup-Seite von Home Assistant, Fenster zu`, await wait(`return window.parent.location.pathname === "/config/backup" && !r.querySelector("dialog.status-dlg").open`));
+    await p.evaluate(() => { delete window.__backupInfo; history.replaceState(null, "", "/ha-sim.html" + location.search); });
 
     // Rechte: Nicht-Administratoren sehen die App nicht
     await p.evaluate(() => { document.querySelector("home-assistant").hass.user = { is_admin: false }; window.__pushHass(); });

@@ -183,7 +183,19 @@ class BackupAlert:
     def info(self) -> dict[str, Any]:
         """Für die Anzeige in der Status-App: die berechnete Dauer (None = zu wenige Läufe), die Dauer, die dann gilt, und die Zahl der bekannten Läufe."""
         secs = [r["secs"] for r in self._runs]
-        return {"minutes": auto_minutes(secs), "fallback": fallback_minutes(secs, effective(self.hass)[CONF_STATUS_BACKUP_MINUTES]), "runs": len(secs)}
+        return {"minutes": auto_minutes(secs), "fallback": fallback_minutes(secs, effective(self.hass)[CONF_STATUS_BACKUP_MINUTES]), "runs": len(secs), "last": self.last()}
+
+    def last(self) -> dict[str, float | None] | None:
+        """
+        Das letzte gelungene Backup (seit 2.262.0, Abschnitt "Backup" der Status-App): Ende und Dauer des zuletzt beobachteten Laufs. Meldet der Sensor
+        "Letztes erfolgreiches automatisches Backup" einen neueren Zeitpunkt (ein Lauf, den das Panel nicht mitbekam, zum Beispiel vor der Installation),
+        gilt dieser, dann ohne Dauer.
+        """
+        run = self._runs[-1] if self._runs else None
+        stamp = self._stamp("success")
+        if stamp is not None and (run is None or stamp > run["end"] + STAMP_SLACK_S):
+            return {"at": stamp, "secs": None}
+        return {"at": run["end"], "secs": run["secs"]} if run is not None else None
 
     async def async_stop(self) -> None:
         self._cancel_run()
