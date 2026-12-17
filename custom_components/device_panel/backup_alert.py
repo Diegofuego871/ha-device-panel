@@ -187,14 +187,16 @@ class BackupAlert:
 
     def last(self) -> dict[str, float | None] | None:
         """
-        Das letzte gelungene Backup (seit 2.262.0, Abschnitt "Backup" der Status-App): Ende und Dauer des zuletzt beobachteten Laufs. Meldet der Sensor
-        "Letztes erfolgreiches automatisches Backup" einen neueren Zeitpunkt (ein Lauf, den das Panel nicht mitbekam, zum Beispiel vor der Installation),
-        gilt dieser, dann ohne Dauer.
+        Das letzte gelungene automatische Backup (seit 2.262.0, Abschnitt "Letztes Backup" der Status-App): der Zeitpunkt des Sensors "Letztes erfolgreiches
+        automatisches Backup", die Dauer aus dem beobachteten Lauf dazu (fehlt er, zum Beispiel vor der Installation, ohne Dauer).
         """
-        run = self._runs[-1] if self._runs else None
+        # Seit 2.262.1 gilt zuerst der Sensor "Letztes erfolgreiches automatisches Backup" (wie die Backup-Seite von Home Assistant); die Dauer nur von dem Lauf,
+        # der zu ihm passt (Ende innerhalb des Spielraums). Ohne Sensor der letzte beobachtete Lauf.
         stamp = self._stamp("success")
-        if stamp is not None and (run is None or stamp > run["end"] + STAMP_SLACK_S):
-            return {"at": stamp, "secs": None}
+        if stamp is not None:
+            match = next((r for r in reversed(self._runs) if abs(r["end"] - stamp) <= STAMP_SLACK_S), None)
+            return {"at": stamp, "secs": match["secs"] if match else None}
+        run = self._runs[-1] if self._runs else None
         return {"at": run["end"], "secs": run["secs"]} if run is not None else None
 
     async def async_stop(self) -> None:
@@ -342,7 +344,9 @@ class BackupAlert:
             run["done"] = True
         hung = bool(run and run["hang"])
         now = time.time()
-        if run is not None:
+        # Nur automatische Backups zählen (seit 2.262.1): Home Assistant meldet auch die Backups vor einem App-Update als gelungen; die sind klein und
+        # kurz und verfälschten die längste Dauer und die Anzeige "Letztes Backup" (Meldung des Nutzers: "Dauer < 1 Min." um 08:41)
+        if run is not None and self._automatic(run["start"]) is not False:
             self._record(now, now - run["start"])
         if hung:
             # Dasselbe Backup lief über die längste Dauer hinaus und wurde doch fertig: fest: Vorschlag, sie zu erhöhen; automatisch: sie passt sich an

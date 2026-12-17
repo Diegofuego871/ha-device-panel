@@ -7,6 +7,15 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.262.1] - 2026-12-17
+
+Fix: "Last backup" in the app "Status" shows the last automatic backup, as the backup page of Home Assistant does.
+
+### Fixed
+
+- **Wrong time and duration under "Last backup":** Home Assistant also reports the small backups it makes before an app update as successful. The panel counted them as well, so after updates "Last backup" showed such a backup with "Took < 1 min." instead of the nightly automatic one. Now only automatic backups count: the time comes from the sensor "Last successful automatic backup" (the same as on the backup page of Home Assistant), the duration from the matching run. App-update backups also no longer count for the longest duration of the backup monitoring.
+- **Tests:** `test_backup_alert.py` checks that an app-update backup counts neither as last backup nor for the longest duration (with the old code the check fails).
+
 ## [2.262.0] - 2026-12-16
 
 The app "Status" shows the last successful backup and how long it took.
@@ -6843,6 +6852,7 @@ First pre-release.
   GitHub Actions for HACS/hassfest validation and tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.262.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.262.1
 [2.262.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.262.0
 [2.261.3]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.261.3
 [2.261.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.261.2

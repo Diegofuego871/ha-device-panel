@@ -479,18 +479,35 @@ async def test_late_finish_in_auto_mode_has_no_suggestion(hass: HomeAssistant, f
 
 
 async def test_last_successful_backup(hass: HomeAssistant) -> None:
-    """2.262.0, Abschnitt "Letztes Backup" der Status-App: der letzte beobachtete Lauf mit Dauer; meldet der Sensor einen neueren Zeitpunkt, gilt dieser ohne Dauer."""
+    """2.262.0/2.262.1, Abschnitt "Letztes Backup": Zeit vom Sensor (wie die Backup-Seite), Dauer nur vom passenden Lauf."""
     alert = await _setup(hass)
     ids = _sensors(hass)
     assert alert.last() is None
     end = time.time() - 3600
     alert._record(end, 252)
+    # Sensor noch ohne Wert: der beobachtete Lauf
     assert alert.last() == {"at": end, "secs": 252} and alert.info()["last"] == {"at": end, "secs": 252}
-    # Sensor gleich alt wie der Lauf (innerhalb des Spielraums): der Lauf mit Dauer bleibt
+    # Sensor passt zum Lauf (innerhalb des Spielraums): Zeit des Sensors, Dauer des Laufs
     hass.states.async_set(ids["success"], dt_util.utc_from_timestamp(end + 30).isoformat())
-    assert alert.last() == {"at": end, "secs": 252}
+    last = alert.last()
+    assert last["secs"] == 252 and abs(last["at"] - (end + 30)) < 1
     # Ein späterer Lauf, den das Panel nicht mitbekam: Zeitpunkt des Sensors, Dauer unbekannt
     later = end + 1800
     hass.states.async_set(ids["success"], dt_util.utc_from_timestamp(later).isoformat())
     last = alert.last()
     assert last["secs"] is None and abs(last["at"] - later) < 1
+
+
+async def test_app_update_backup_is_not_counted(hass: HomeAssistant, freezer: Any) -> None:
+    """2.262.1 (Meldung des Nutzers): ein Backup vor einem App-Update (nicht automatisch) zählt weder als letztes Backup noch für die längste Dauer."""
+    alert = await _setup(hass)
+    ids = _sensors(hass)
+    auto_end = time.time() - 3 * 3600
+    alert._record(auto_end, 1500)
+    hass.states.async_set(ids["success"], dt_util.utc_from_timestamp(auto_end).isoformat())
+    await _start_run(hass, ids, automatic=False)
+    await _fire(hass, freezer, 20)
+    alert._succeeded_run()
+    assert [r["secs"] for r in alert._runs] == [1500]
+    last = alert.last()
+    assert last["secs"] == 1500 and abs(last["at"] - auto_end) < 1
