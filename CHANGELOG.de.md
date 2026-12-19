@@ -7,6 +7,17 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.262.2] - 2026-12-19
+
+Korrektur: drei Lücken in Anzeige und Überwachung der Backups, gefunden bei einer Code-Prüfung.
+
+### Behoben
+
+- **Alte App-Update-Backups zählten weiter:** 2.262.1 zählte neue Backups vor App-Updates nicht mehr, die schon gespeicherten Läufe blieben aber und konnten die längste Dauer der Überwachung verkürzen (falsche Meldung "Backup hängt"). Läufe aus der Zeit vor dieser Version werden einmal verworfen und aus dem Verlauf des Recorders neu geholt, der nur automatische Backups kennt.
+- **Ein Backup direkt nach einem automatischen galt als automatisch:** Die Prüfung nahm einen automatischen Versuch bis 2 Minuten vor dem Start an. Er muss jetzt zum Lauf selbst gehören (30 Sekunden); ein App-Update-Backup kurz nach einem automatischen zählt nicht mehr.
+- **Lange Dauer auf ganze Stunden gekürzt:** Unter "Letztes Backup" stand bei 1 Std. 55 Min. nur "Dauer 1 Std.". Die Dauer zeigt jetzt Stunden und Minuten.
+- **Tests:** `test_backup_alert.py` (alte Läufe werden verworfen, der Versuch muss zum Lauf gehören) und `status-e2e` (1 Std. 55 Min.).
+
 ## [2.262.1] - 2026-12-17
 
 Korrektur: "Letztes Backup" in der App "Status" zeigt das letzte automatische Backup, wie die Backup-Seite von Home Assistant.
@@ -6953,6 +6964,7 @@ Erste Vorabversion.
   GitHub Actions für die Prüfungen von HACS und hassfest sowie die Tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.262.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.262.2
 [2.262.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.262.1
 [2.262.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.262.0
 [2.261.3]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.261.3

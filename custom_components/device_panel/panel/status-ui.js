@@ -726,7 +726,7 @@ export class StatusUi {
     if (last?.at) {
       const ago = Math.max(0, (Date.now() + (this.host._offset || 0)) / 1000 - last.at);
       main = `${this.host._fmtTime(last.at, true)} · ${ago < 60 ? t("seenNow") : t("seenAgo", this.host._fmtSeconds(ago, true))}`;
-      sub = last.secs != null ? t("stBkLastDur", this.host._fmtSeconds(last.secs, true)) : t("stBkLastDurUnknown");
+      sub = last.secs != null ? t("stBkLastDur", this.host._fmtSeconds(last.secs)) : t("stBkLastDurUnknown");
     }
     return `<div class="set-title">${escape(t("stBkLastTitle"))}</div>
       <div class="st-card"><button type="button" class="st-bklast" data-st-bkopen title="${escape(t("stBkLastOpen"))}" aria-label="${escape(t("stBkLastOpen"))}">

@@ -457,11 +457,31 @@ async def test_successful_run_is_recorded_and_survives_a_restart(hass: HomeAssis
     alert._on_event(_Done())
     await hass.async_block_till_done()
     assert len(alert._runs) == 1 and round(alert._runs[0]["secs"] / 60) == 20
-    await alert._store.async_save({"pending": None, "open": None, "runs": alert._runs})
+    await alert._store.async_save({"pending": None, "open": None, "runs": alert._runs, "runs_v": backup_alert.RUNS_VERSION})
     fresh = backup_alert.BackupAlert(hass)
     await fresh.async_start()
     assert fresh._runs == alert._runs
     await fresh.async_stop()
+
+
+async def test_runs_from_before_the_filter_are_dropped(hass: HomeAssistant) -> None:
+    """2.262.2: Läufe aus der Zeit, als Backups vor App-Updates noch mitzählten (ohne runs_v), werden beim Laden verworfen (sonst bliebe die längste Dauer zu kurz)."""
+    alert = await _setup(hass)
+    await alert._store.async_save({"pending": None, "open": None, "runs": [{"end": time.time() - 60, "secs": 30.0}] * 5})
+    fresh = backup_alert.BackupAlert(hass)
+    await fresh.async_start()
+    assert fresh._runs == [] and fresh.info()["minutes"] is None
+    await fresh.async_stop()
+
+
+async def test_attempt_must_belong_to_this_run(hass: HomeAssistant) -> None:
+    """2.262.2: ein Backup kurz nach einem automatischen gilt nicht als automatisch, nur weil dessen Versuch noch im Spielraum liegt."""
+    alert = await _setup(hass)
+    ids = _sensors(hass)
+    now = time.time()
+    hass.states.async_set(ids["attempted"], dt_util.utc_from_timestamp(now - 100).isoformat())
+    assert alert._automatic(now - 100) is True
+    assert alert._automatic(now) is False
 
 
 async def test_late_finish_in_auto_mode_has_no_suggestion(hass: HomeAssistant, freezer: Any) -> None:

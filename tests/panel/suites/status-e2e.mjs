@@ -143,6 +143,11 @@ for (const lang of ["de", "en"]) {
     await p.evaluate(() => { window.__log.debug = false; });
     await refetch();
 
+    // Lange Dauer (2.262.2): Stunden und Minuten, nicht auf ganze Stunden gekürzt (1 Std. 55 Min. statt 1 Std.)
+    await p.evaluate(() => { window.__backupInfo = { minutes: 135, runs: 5, last: { at: Date.now() / 1000 - 3600, secs: 6900 } }; });
+    await ev(`r.host._status.open()`);
+    check(`[${tag}] lange Dauer mit Stunden und Minuten (1 Std. 55 Min.)`, await wait(`const b = r.querySelector("dialog.status-dlg [data-st-bkopen] small"); return !!b && /1/.test(b.textContent) && /55/.test(b.textContent)`));
+    await ev(`r.querySelector("dialog.status-dlg").close()`);
     // Letztes Backup ohne bekannten Lauf: Hinweis statt Zeit; ein Tipp führt zur Backup-Seite von Home Assistant (/config/backup) und schliesst das Fenster
     await p.evaluate(() => { window.__backupInfo = { minutes: null, runs: 0, last: null }; });
     await ev(`r.host._status.open()`);

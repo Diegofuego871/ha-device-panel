@@ -38,8 +38,13 @@ SENSOR_KEYS = {"state": "backup_manager_state", "attempted": "last_attempted_aut
 # Der Versuch wird kurz vor dem Zustandswechsel vermerkt; nach dem Lauf bekommen die Sensoren noch einen Moment, bis sie nachgeführt sind
 STAMP_SLACK_S = 120
 JUDGE_DELAY_S = 30
+# Home Assistant vermerkt den Versuch unmittelbar vor dem Zustandswechsel: enger Spielraum, damit ein Backup kurz danach nicht als derselbe Versuch gilt
+ATTEMPT_SLACK_S = 30
 # Längste Dauer "Automatisch": die längste der letzten RUNS_KEPT gelungenen Läufe plus Zuschlag; mindestens RUNS_MIN Läufe müssen bekannt sein
 RUNS_KEPT = 5
+# Stand der gespeicherten Läufe: bis 2.262.0 zählten auch Backups vor App-Updates; solche Läufe werden einmal verworfen und aus dem Verlauf des Recorders
+# neu geholt (runs_from_history kennt nur automatische)
+RUNS_VERSION = 2
 RUNS_MIN = 2
 RESERVE_S = 20 * 60
 SEED_DAYS = 30
@@ -128,7 +133,7 @@ class BackupAlert:
                 self._pending = {"ts": float(pending), "kind": "hang" if data.get("hang") else "failed", "secs": 0.0, "limit": 0.0}
             if isinstance(data.get("open"), (int, float)):
                 self._open = float(data["open"])
-            runs = data.get("runs")
+            runs = data.get("runs") if data.get("runs_v") == RUNS_VERSION else None
             if isinstance(runs, list):
                 self._runs = [
                     {"end": float(r["end"]), "secs": float(r["secs"])}
@@ -263,7 +268,9 @@ class BackupAlert:
         if not entity_id or self.hass.states.get(entity_id) is None:
             return None
         stamp = self._stamp("attempted")
-        return stamp is not None and stamp >= start - STAMP_SLACK_S
+        # Der Versuch muss zum Start dieses Laufs gehören (seit 2.262.2): ein Backup vor einem App-Update kurz nach einem automatischen sähe sonst auch
+        # automatisch aus, weil der ältere Versuch noch "nach Start minus Spielraum" liegt
+        return stamp is not None and start - ATTEMPT_SLACK_S <= stamp <= start + ATTEMPT_SLACK_S
 
     def _succeeded(self, start: float) -> bool:
         stamp = self._stamp("success")
@@ -379,7 +386,7 @@ class BackupAlert:
         self._schedule()
 
     def _save(self) -> None:
-        self._store.async_delay_save(lambda: {"pending": self._pending, "open": self._open, "runs": self._runs}, 0)
+        self._store.async_delay_save(lambda: {"pending": self._pending, "open": self._open, "runs": self._runs, "runs_v": RUNS_VERSION}, 0)
 
     def _schedule(self) -> None:
         if self._unsub_timer is not None:
