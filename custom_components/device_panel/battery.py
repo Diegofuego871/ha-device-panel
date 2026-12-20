@@ -351,9 +351,16 @@ class BatteryWatch:
                 persistent_notification.async_dismiss(hass, PERSISTENT_BATTERY_ID)
             self._message = None
             return
+        # Batterietyp (seit 2.266.1) immer, wenn bekannt: die Liste dient beim Batteriekauf als Einkaufszettel
+        own_types = device_settings(hass).get("battery_type", {})
+
+        def type_of(dev: str) -> str | None:
+            value = battery_type_of(hass, dev, own_types)
+            return push.md_text(self._type_text(value)) if value else None
+
         lines = [
             "- " + " · ".join(
-                x for x in (f"[{push.md_text(low[d]['name'])}]({push.panel_url(d)})", self._level_text(low[d]["level"]), push.md_text(low[d]["area"])) if x
+                x for x in (f"[{push.md_text(low[d]['name'])}]({push.panel_url(d)})", self._level_text(low[d]["level"]), push.md_text(low[d]["area"]), type_of(d)) if x
             )
             for d in self._order(low, list(low))
         ]

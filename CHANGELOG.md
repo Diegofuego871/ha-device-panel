@@ -7,6 +7,15 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.266.1] - 2026-12-20
+
+Fix: the persistent notification about low batteries also names the battery type.
+
+### Fixed
+
+- **Battery type missing in the persistent notification:** the notification in Home Assistant (sidebar › Notifications) listed only name, level and area. It now adds the battery type whenever it is known, for example "Shamrock living room · 11 % · Living room · battery CR2032", independent of the content chosen for the push notification.
+- **Tests:** `test_battery.py` (persistent notification with and without a known type).
+
 ## [2.266.0] - 2026-12-20
 
 The low-battery notification names the battery type by default.
@@ -6913,6 +6922,7 @@ First pre-release.
   GitHub Actions for HACS/hassfest validation and tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.266.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.266.1
 [2.266.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.266.0
 [2.265.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.265.0
 [2.264.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.264.0

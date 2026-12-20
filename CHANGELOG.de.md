@@ -7,6 +7,15 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.266.1] - 2026-12-20
+
+Korrektur: Die anhaltende Benachrichtigung bei schwacher Batterie nennt auch den Batterietyp.
+
+### Behoben
+
+- **Batterietyp fehlte in der anhaltenden Benachrichtigung:** Die Benachrichtigung in Home Assistant (Seitenleiste › Benachrichtigungen) zeigte nur Name, Stand und Bereich. Jetzt steht der Batterietyp dabei, wann immer er bekannt ist, zum Beispiel "Glücksklee Wohnzimmer · 11 % · Wohnzimmer · Batterie CR2032", unabhängig vom gewählten Inhalt der Push-Meldung.
+- **Tests:** `test_battery.py` (anhaltende Benachrichtigung mit und ohne bekannten Typ).
+
 ## [2.266.0] - 2026-12-20
 
 Die Meldung bei schwacher Batterie nennt ab Werk den Batterietyp.
@@ -7014,6 +7023,7 @@ Erste Vorabversion.
   GitHub Actions für die Prüfungen von HACS und hassfest sowie die Tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.266.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.266.1
 [2.266.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.266.0
 [2.265.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.265.0
 [2.264.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.264.0

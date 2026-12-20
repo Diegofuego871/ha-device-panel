@@ -135,6 +135,22 @@ async def test_dismissed_stays_away_until_new_device(hass: HomeAssistant, watch:
     assert note is not None and "[A]" in note["message"] and "[B]" in note["message"]
 
 
+async def test_persistent_names_battery_type(hass: HomeAssistant, watch: BatteryWatch) -> None:
+    """2.266.1: Die anhaltende Benachrichtigung nennt den Batterietyp, wenn er bekannt ist (unabhängig vom Inhalt der Push-Meldung)."""
+    from custom_components.device_panel.devices import async_set_device_settings  # noqa: PLC0415
+
+    await _options(hass, battery_persistent=True, battery_fields=["battery"])
+    a, b = _device(hass, "Kontakt"), _device(hass, "Melder")
+    await async_set_device_settings(hass, a.id, battery_type="CR2032")
+    _battery(hass, a, "10")
+    _battery(hass, b, "9")
+    await watch.async_check()
+    message = _persistent(hass)["message"]
+    line_a = next(x for x in message.splitlines() if "[Kontakt]" in x)
+    line_b = next(x for x in message.splitlines() if "[Melder]" in x)
+    assert line_a.endswith("10 % · battery CR2032") and line_b.endswith("9 %")
+
+
 async def test_switching_push_on_reports_current(hass: HomeAssistant, watch: BatteryWatch, hass_ws_client) -> None:
     calls = async_mock_service(hass, "notify", "handy")
     _battery(hass, _device(hass, "A"), "10")
