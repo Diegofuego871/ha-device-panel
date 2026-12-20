@@ -11,6 +11,12 @@ Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 
 - `charge.py` `known_rechargeable`: Lademeldung gilt (global + Gerät/Integration), oder am Gerät ausdrücklich "Ein", oder Live-Aktivität für das Gerät an; `rechargeable()` und `charging_of()` nutzen sie (vorher nur `enabled()` mit globalem Schalter). Test `test_rechargeable_by_device_charge_or_live`.
 
+## Stand (2.263.0, Batterietyp, Issue #10)
+
+- Nutzer: Batterietyp aus Battery Notes oder eigenem Wert; Spalte/Kartenfeld `battype` standardmässig aus, Filter-Chip nur mit eingeschalteter Spalte (`_btActive`), Kachel in der Übersicht, Feld unter Einstellungen › Batterie, Angabe in der Batterie-Meldung (`BATTERY_FIELDS` + `battery_type`). Kein Schalter für Battery Notes: nur lesend, BN-Wert als Platzhalter (nicht als Feldwert, sonst eingefroren).
+- Server: `battery_type.py` (Sensor Plattform `battery_notes`, `unique_id` endet auf `_battery_type`, am Gerät; Zustand "2× AAA"), `device_settings["battery_type"]`, Felder `battery_type_setting`/`battery_type_bn` in `list_devices`, Sicherung in `backup.py`. Simulator: `window.__devSettings.batType`, `window.__batTypeBn`.
+- Kachel "Zuletzt gemeldet" kommt mit Inhalt (`_seenInnerHtml`); vorher leer gebaut und nachträglich gefüllt, auf iOS blieb eine Linie. Auf dem iPhone noch zu bestätigen.
+
 ## Stand (2.262.0, letztes Backup in der Status-App)
 
 - Nutzer: letztes erfolgreiches Backup mit Dauer in der Status-App, Tipp zur Backup-Seite. `backup_alert.BackupAlert.last()` (letzter Lauf aus `_runs`, sonst neuerer Sensorzeitpunkt ohne Dauer), über `info()["last"]` im Status-Snapshot; `status-ui.js` `lastBackupHtml()` unter den Diensten, `[data-st-bkopen]` → `_navigate("/config/backup")`. Simulator: `window.__backupInfo.last`.

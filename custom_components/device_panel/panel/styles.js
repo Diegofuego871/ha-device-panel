@@ -817,6 +817,9 @@ button.ai-head:focus-visible { outline: 2px solid #7c4dff; outline-offset: -2px;
 .sl-sub .opt-label { color: var(--dp-text2); font-size: 13.5px; }
 .sl-ctl { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sl-ctl .opt-input input { width: 72px; }
+/* Batterietyp (seit 2.263.0): Text wie "2× AAA", breiter als die Zahlenfelder; links ausgerichtet */
+.opt-input.bt-input { flex: 0 1 190px; min-width: 120px; }
+.opt-input.bt-input input { width: 100%; text-align: left; }
 .sl-unit.sub-tabs { display: inline-flex; width: auto; min-width: 0; margin: 0; flex: none; }
 .sl-unit .sub-tab { flex: none; padding: 6px 10px; font-size: 13px; }
 .tile-v small.seen-silent { color: var(--dp-error); }

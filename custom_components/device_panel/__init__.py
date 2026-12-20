@@ -24,6 +24,7 @@ from . import activity, backup, options_api, update_check, updates
 from .availability import RANGES, AvailabilityLog
 from .availability import STORAGE_KEY as AVAILABILITY_STORE_KEY
 from .ai_memory import DATA_KEY as AI_MEMORY_DATA_KEY, STORE_KEY as AI_MEMORY_STORE_KEY
+from .battery_type import MAX_LEN as BATTERY_TYPE_MAX
 from .battery import STORE_KEY as BATTERY_STORE_KEY
 from .battery import BatteryWatch
 from .newdevice import STORE_KEY as NEW_STORE_KEY
@@ -1290,6 +1291,8 @@ def _signal_setting(value: Any) -> Any:
         vol.Optional("charge_wh"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=CHARGE_WH_MIN, max=CHARGE_WH_MAX))),
         # Ladungen aufzeichnen (seit 2.207.0): None = automatisch (ladefähige Geräte), True = ein, False = aus; nur am Gerät.
         vol.Optional("charge_rec"): vol.Any(None, bool),
+        # Eigener Batterietyp (seit 2.263.0): None oder leer = keiner (dann gilt Battery Notes); nur am Gerät.
+        vol.Optional("battery_type"): vol.Any(None, vol.All(str, vol.Length(max=BATTERY_TYPE_MAX), vol.Match(r"^[^\x00-\x1f\x7f]*$"))),
         # Pause der Überwachung (seit 2.214.0): None = keine, "date" mit Zeit (Sekunden, in der Zukunft) oder "online" (bis das Gerät wieder erreichbar ist); nur am Gerät.
         vol.Optional("monitor_pause"): vol.Any(
             None,
@@ -1309,7 +1312,7 @@ async def _ws_set_device_settings(
     if dr.async_get(hass).async_get(msg["device_id"]) is None:
         connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "device not found")
         return
-    changes = {k: msg[k] for k in ("battery", "notify", "signal", "offline", "notify_delay", "flaky", "silent", "liveness_conn", "charge", "charge_full", "charge_rise", "charge_stall", "charge_stop", "charge_live", "charge_wh", "charge_rec", "monitor_pause", "liveness_exclude") if k in msg}
+    changes = {k: msg[k] for k in ("battery", "notify", "signal", "offline", "notify_delay", "flaky", "silent", "liveness_conn", "charge", "charge_full", "charge_rise", "charge_stall", "charge_stop", "charge_live", "charge_wh", "charge_rec", "monitor_pause", "liveness_exclude", "battery_type") if k in msg}
     # "Erst melden nach" des Geräts nie kürzer als sein "Ausgefallen nach" (seit 2.91.0, wie global und pro Integration): Fehler, nichts gespeichert
     if error := await async_notify_delay_error(hass, msg["device_id"], changes):
         connection.send_error(msg["id"], websocket_api.ERR_INVALID_FORMAT, error)

@@ -161,6 +161,21 @@ async def test_capacity_in_backup(hass: HomeAssistant, setup) -> None:  # noqa: 
     assert not [c for c in again["sections"]["devices"]["changes"] if c["what"] == "charge_wh"]
 
 
+async def test_battery_type_in_backup(hass: HomeAssistant, setup) -> None:  # noqa: F811
+    """Batterietyp (2.263.0) gehört zur Sicherung: sichern, zurücksetzen, wiederherstellen, ungültigen Wert überspringen."""
+    from custom_components.device_panel.devices import async_set_device_settings
+
+    a, b = _device(hass, "Fensterkontakt"), _device(hass, "Bewegungsmelder")
+    await async_set_device_settings(hass, a.id, battery_type="CR2032")
+    file = await backup.async_export(hass, ["devices"])
+    assert file["sections"]["devices"]["settings"][a.id] == {"battery_type": "CR2032"}
+    await async_set_device_settings(hass, a.id, battery_type=None)
+    file["sections"]["devices"]["settings"][b.id] = {"battery_type": "x" * 99}  # zu lang
+    report = await backup.async_import(hass, file, ["devices"], dry_run=False)
+    assert hass.data[DATA_DEVICE_SETTINGS]["battery_type"] == {a.id: "CR2032"}
+    assert any(s["what"] == "battery_type" and s["reason"] == "invalid" for s in report["sections"]["devices"]["skipped"])
+
+
 async def test_hidden_devices_must_exist(hass: HomeAssistant, setup) -> None:  # noqa: F811
     device = _device(hass, "Weg")
     file = await backup.async_export(hass, ["devices"])

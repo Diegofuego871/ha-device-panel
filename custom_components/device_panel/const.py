@@ -13,7 +13,7 @@ PANEL_HTML_FILE = "panel.html"
 STATIC_URL_PATH = f"/{DOMAIN}"
 PANEL_STATIC_URL_PATH = f"{STATIC_URL_PATH}/panel"
 # Cache-Buster: bei jeder Änderung unter panel/ von Hand erhöhen.
-PANEL_VERSION = "589"
+PANEL_VERSION = "590"
 PANEL_PAGE_URL = f"{PANEL_STATIC_URL_PATH}/{PANEL_HTML_FILE}?v={PANEL_VERSION}"
 # Einstieg des eigenen Panels (seit 2.259.0, Home Assistant ab 2026.9)
 PANEL_ENTRY_FILE = "entry.js"
@@ -259,7 +259,8 @@ CONF_BATTERY_PUSH_EXCLUDE = "battery_push_exclude_integrations"
 # Inhalt der Batterie-Meldung (seit 0.34.0, vorher fest Stand und Bereich);
 # der Name steht im Titel.
 CONF_BATTERY_FIELDS = "battery_fields"
-BATTERY_FIELDS = ("battery", "area", "integration", "model")
+# battery_type: Batterietyp wie "CR2032" (seit 2.263.0, eigener Wert oder Battery Notes; ohne Typ entfällt die Angabe)
+BATTERY_FIELDS = ("battery", "area", "integration", "model", "battery_type")
 DEFAULT_BATTERY_FIELDS = ("battery", "area")
 # Erst wieder melden, wenn die Batterie zwischendurch so viele Prozentpunkte
 # über der Schwelle war (Batteriewechsel), sonst meldet ein Wert, der um die

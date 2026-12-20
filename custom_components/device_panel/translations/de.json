@@ -238,7 +238,8 @@
         "battery": "Stand",
         "area": "Bereich",
         "integration": "Integration",
-        "model": "Hersteller / Modell"
+        "model": "Hersteller / Modell",
+        "battery_type": "Batterietyp"
       }
     },
     "new_field": {

@@ -84,6 +84,8 @@ const COLUMNS = [
   ["via", "colVia", false],
   // Zuletzt gemeldet (seit 2.252.0): zeigt, welche Geräte lange nichts gemeldet haben und wo sich "Ausfall bei Stille" lohnt
   ["seen", "colSeen", false],
+  // Batterietyp (seit 2.263.0, Issue #10): eigener Wert des Geräts oder Battery Notes; standardmässig aus, mit ihr erscheint der Filter-Chip
+  ["battype", "colBatType", false],
 ];
 // Angaben auf den Karten (Handy), gleiche Schlüssel wie die Spalten.
 const CARD_FIELDS = [
@@ -96,6 +98,7 @@ const CARD_FIELDS = [
   ["model", "colModel", false],
   ["software", "colSoftware", false],
   ["seen", "colSeen", false],
+  ["battype", "colBatType", false],
 ];
 const COL_LABEL = Object.fromEntries([["name", "colName"], ["signal", "sortSignal"], ...COLUMNS.map(([k, label]) => [k, label])]);
 // Im Blatt (Handy) heisst die Sortierung nach dem Namen "Name", nicht "Gerät".
@@ -103,7 +106,9 @@ const SORT_LABEL = { ...COL_LABEL, name: "sortName", default: "sortDefault" };
 // "default": nach Gruppe (Ausfälle zuerst, längste zuoberst).
 const SORT_KEYS = ["default", "name", "signal", ...COLUMNS.map(([k]) => k)];
 // Auf dem Handy wählbar, in dieser Reihenfolge.
-const SORT_MOBILE = ["default", "name", "status", "avail", "battery", "signal", "integration", "type", "area", "seen"];
+const SORT_MOBILE = ["default", "name", "status", "avail", "battery", "signal", "integration", "type", "area", "seen", "battype"];
+// Batterietyp, der für ein Gerät gilt (seit 2.263.0): der eigene Wert, sonst der von Battery Notes
+const devBatType = (d) => d?.battery_type_setting || d?.battery_type_bn || null;
 // Schwacher Empfang (wie die Ursachen-Regeln in docs/CONCEPT.md).
 const WEAK_DBM = -80;
 // Farben der Empfänger im Weg des Bluetooth-Empfangs (Fenster "Empfang"), nach erstem Auftreten.
@@ -404,7 +409,7 @@ const LOGO_SMALL = LOGO.replace('width="30" height="30"', 'width="14" height="14
 const OFFLINE_PRESETS = [1, 2, 5, 10, 15, 30, 60, 120, 360, 720, 1440];
 const NOTIFY_FIELDS = ["area", "integration", "connection", "since", "signal", "battery", "model"];
 // Inhalt der Batterie-Meldung (options_api.BATTERY_FIELDS, feste Reihenfolge).
-const BATTERY_FIELDS = ["battery", "area", "integration", "model"];
+const BATTERY_FIELDS = ["battery", "area", "integration", "model", "battery_type"];
 // Inhalt der Meldung bei neuen Geräten (seit 1.24.0, const.NEW_FIELDS).
 const NEW_FIELDS = ["area", "integration", "connection", "model"];
 const UPDATE_KINDS = ["core", "addons", "hacs", "devices"];
@@ -750,6 +755,8 @@ const defaultView = () => ({
   integs: [],
   // Filter "Label" (seit 2.155.0): IDs der Labels von Home Assistant, AREA_NONE = ohne Label.
   labels: [],
+  // Filter "Batterietyp" (seit 2.263.0): Typen wie "CR2032", AREA_NONE = ohne Batterietyp
+  bts: [],
 });
 
 // Pseudo-Bereich für Geräte ohne Bereich (eine echte Bereichs-ID beginnt nie
@@ -784,6 +791,7 @@ function sanitizeView(raw) {
     areas: Array.isArray(raw.areas) ? [...new Set(raw.areas.filter((x) => typeof x === "string" && x.length > 0 && x.length <= 64))].sort().slice(0, 500) : [],
     integs: Array.isArray(raw.integs) ? [...new Set(raw.integs.filter((x) => typeof x === "string" && x.length > 0 && x.length <= 64))].sort().slice(0, 500) : [],
     labels: Array.isArray(raw.labels) ? [...new Set(raw.labels.filter((x) => typeof x === "string" && x.length > 0 && x.length <= 64))].sort().slice(0, 500) : [],
+    bts: Array.isArray(raw.bts) ? [...new Set(raw.bts.filter((x) => typeof x === "string" && x.length > 0 && x.length <= 80))].sort().slice(0, 200) : [],
   };
 }
 
@@ -1715,6 +1723,10 @@ class DevicePanel extends HTMLElement {
         this._setLabels([]);
         return;
       }
+      if (ev.target.closest("[data-bt-clear]")) {
+        this._setBts([]);
+        return;
+      }
       if (ev.target.closest("[data-hc-heart]")) {
         ev.stopPropagation();
         this._openHealthHeart();
@@ -1729,10 +1741,10 @@ class DevicePanel extends HTMLElement {
         content.scrollTo({ top: 0, behavior: "smooth" });
         return;
       }
-      const pick = ev.target.closest("[data-area-open],[data-integ-open],[data-label-open]");
+      const pick = ev.target.closest("[data-area-open],[data-integ-open],[data-label-open],[data-bt-open]");
       if (pick) {
         // Gleiche Auswahl erneut: zu; die andere: erst zu, dann deren Auswahl auf.
-        const kind = pick.hasAttribute("data-label-open") ? "label" : pick.hasAttribute("data-integ-open") ? "integ" : "area";
+        const kind = pick.hasAttribute("data-bt-open") ? "bt" : pick.hasAttribute("data-label-open") ? "label" : pick.hasAttribute("data-integ-open") ? "integ" : "area";
         const same = this._areaOpen && this._pickKind === kind;
         if (this._areaOpen) this._closeAreas();
         if (!same) this._openAreas(kind);
@@ -1761,6 +1773,7 @@ class DevicePanel extends HTMLElement {
         this._view.areas = [];
         this._view.integs = [];
         this._view.labels = [];
+        this._view.bts = [];
       } else if (el.dataset.conn) this._conn = this._conn === el.dataset.conn ? "all" : el.dataset.conn;
       else if (el.dataset.problems !== undefined) this._problems = !this._problems;
       else if (el.dataset.offline !== undefined) this._offlineOnly = !this._offlineOnly;
@@ -1897,6 +1910,10 @@ class DevicePanel extends HTMLElement {
           this._chargeFullRangeError = null;
           this._setDeviceSettings(this._detailId, { charge_full: v });
         }
+      } else if (el.matches?.('input[data-dlg="dev-bat-type"]')) {
+        // Batterietyp (seit 2.263.0): leer = keiner (dann gilt Battery Notes)
+        const v = el.value.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 40);
+        this._setDeviceSettings(this._detailId, { battery_type: v || null });
       } else if (el.matches?.('input[data-dlg="dev-charge-wh"]')) {
         // Akku-Kapazität in Wh (seit 2.203.0): Punkt oder Komma, leer = nicht angegeben
         const raw = el.value.trim().replace(",", ".");
@@ -2574,13 +2591,81 @@ class DevicePanel extends HTMLElement {
     return mine.length ? mine.some((id) => sel.has(id)) : sel.has(AREA_NONE);
   }
 
-  // Bereich, Integration und Label zusammen bilden den Umfang von Liste und Kopf.
+  // Filter "Batterietyp" (seit 2.263.0, Issue #10): nur solange die Spalte (am Handy das Kartenfeld) "Batterietyp" an ist; sonst gilt er nicht und sein
+  // Chip fehlt. AREA_NONE = Geräte mit Batterie, aber ohne bekannten Typ.
+  _btActive() {
+    const list = this._narrowQuery?.matches ? this._view.fields : this._view.cols;
+    return (list || []).some(([k, on]) => k === "battype" && on);
+  }
+
+  _btSel() {
+    if (!this._btActive()) return null;
+    const picked = this._view.bts || [];
+    if (this._btSelFor?.[0] !== picked || this._btSelFor[1] !== this._devices) {
+      const known = new Set([AREA_NONE, ...this._devices.map((d) => devBatType(d)).filter(Boolean)]);
+      const sel = picked.filter((id) => known.has(id));
+      this._btSelFor = [picked, this._devices];
+      this._btSelSet = sel.length ? new Set(sel) : null;
+    }
+    return this._btSelSet;
+  }
+
+  _btPass(d) {
+    const sel = this._btSel();
+    if (!sel) return true;
+    const bt = devBatType(d);
+    return bt ? sel.has(bt) : Boolean(d.has_battery) && sel.has(AREA_NONE);
+  }
+
+  _setBts(list) {
+    this._setView({ bts: [...new Set(list)].sort() });
+  }
+
+  // Typen mit Geräten (oder gewählte) alphabetisch, zuletzt "Ohne Batterietyp" (Geräte mit Batterie ohne Typ); die Zahl zählt mit den übrigen Filtern
+  _btGroups() {
+    const total = new Set();
+    const count = new Map();
+    for (const d of this._devices) {
+      const id = devBatType(d) || (d.has_battery ? AREA_NONE : null);
+      if (!id) continue;
+      total.add(id);
+      if (this._areaPass(d) && this._integPass(d) && this._labelPass(d) && this._connPass(d) && this._problemPass(d) && this._hintPass(d, this._hint) && this._searchPass(d)) count.set(id, (count.get(id) || 0) + 1);
+    }
+    const picked = new Set(this._view.bts || []);
+    const items = [...new Set([...total, ...picked])]
+      .filter((id) => id !== AREA_NONE)
+      .map((id) => ({ id, name: id, n: count.get(id) || 0 }))
+      .sort((a, b) => a.name.localeCompare(b.name, this._locale(), { numeric: true }));
+    if (total.has(AREA_NONE) && items.length) items.push({ id: AREA_NONE, name: this._t("btFilterNone"), n: count.get(AREA_NONE) || 0 });
+    return items.length ? [{ key: "loose", name: null, items }] : [];
+  }
+
+  _btLabel(sel, groups) {
+    const names = groups.flatMap((g) => g.items).filter((x) => sel.has(x.id)).map((x) => x.name);
+    return names.length && names.length <= 2 && names.length === sel.size ? names.join(", ") : this._t("btMany", sel.size);
+  }
+
+  // Chip "Batterietyp": nur mit eingeschalteter Spalte und wenn mindestens ein Gerät einen Typ hat (oder der Filter aktiv ist)
+  _btChipHtml(all) {
+    if (!this._btActive()) return "";
+    const sel = this._btSel();
+    const open = this._areaOpen && this._pickKind === "bt";
+    if (!sel) {
+      if (!all.some((d) => devBatType(d))) return "";
+      return `<button type="button" class="chip area bt${open ? " open" : ""}" data-bt-open aria-haspopup="dialog" aria-expanded="${open}">${mdi("battery", 15)}<span>${escape(this._t("btChip"))}</span>${mdi("chevronDown", 15)}</button>`;
+    }
+    const label = this._btLabel(sel, this._btGroups());
+    const n = all.filter((d) => this._matches(d)).length;
+    return `<span class="chip area bt on"><button type="button" class="area-open" data-bt-open aria-haspopup="dialog" aria-expanded="${open}" title="${escape(`${this._t("btChip")}: ${label}`)}">${mdi("battery", 15)}<span class="al">${escape(label)}</span> <span class="n">${n}</span></button><button type="button" class="area-x" data-bt-clear title="${escape(this._t("btClear"))}" aria-label="${escape(this._t("btClear"))}">${mdi("close", 13)}</button></span>`;
+  }
+
+  // Bereich, Integration, Label und Batterietyp zusammen bilden den Umfang von Liste und Kopf.
   _scopePass(d) {
-    return this._areaPass(d) && this._integPass(d) && this._labelPass(d);
+    return this._areaPass(d) && this._integPass(d) && this._labelPass(d) && this._btPass(d);
   }
 
   _scoped() {
-    return Boolean(this._areaSel() || this._integSel() || this._labelSel());
+    return Boolean(this._areaSel() || this._integSel() || this._labelSel() || this._btSel());
   }
 
   // Einzelne Filter: Die Zahl auf einem Chip zählt mit allen übrigen Filtern
@@ -2670,6 +2755,8 @@ class DevicePanel extends HTMLElement {
       case "seen":
         // Aufsteigend steht zuoberst, wer am längsten nichts gemeldet hat
         return d.last_seen ? Date.parse(d.last_seen) || null : null;
+      case "battype":
+        return devBatType(d);
       case "via":
         // Auch bei einem Thread-Router (seit 2.234.0): sein stärkster Nachbar
         return d.via || d.thread_neighbor?.name || null;
@@ -2920,21 +3007,23 @@ class DevicePanel extends HTMLElement {
 
   // Die offene Auswahl: Gruppen, gewählte IDs, Setzen und Textschlüssel.
   _pickGroups() {
+    if (this._pickKind === "bt") return this._btGroups();
     return this._pickKind === "label" ? this._labelGroups() : this._pickKind === "integ" ? this._integGroups() : this._areaGroups();
   }
 
   _pickPicked() {
-    return new Set((this._pickKind === "label" ? this._view.labels : this._pickKind === "integ" ? this._view.integs : this._view.areas) || []);
+    return new Set((this._pickKind === "bt" ? this._view.bts : this._pickKind === "label" ? this._view.labels : this._pickKind === "integ" ? this._view.integs : this._view.areas) || []);
   }
 
   _setPick(list) {
-    if (this._pickKind === "label") this._setLabels(list);
+    if (this._pickKind === "bt") this._setBts(list);
+    else if (this._pickKind === "label") this._setLabels(list);
     else if (this._pickKind === "integ") this._setIntegs(list);
     else this._setAreas(list);
   }
 
   _pk(suffix) {
-    return this._t(`${this._pickKind === "label" ? "label" : this._pickKind === "integ" ? "integ" : "area"}${suffix}`);
+    return this._t(`${this._pickKind === "bt" ? "bt" : this._pickKind === "label" ? "label" : this._pickKind === "integ" ? "integ" : "area"}${suffix}`);
   }
 
   // Etagen mit ihren Bereichen in der Reihenfolge aus HA (Einstellungen →
@@ -2947,7 +3036,7 @@ class DevicePanel extends HTMLElement {
     for (const d of this._devices) {
       const id = d.area_id || AREA_NONE;
       total.set(id, (total.get(id) || 0) + 1);
-      if (this._integPass(d) && this._labelPass(d) && this._connPass(d) && this._problemPass(d) && this._hintPass(d, this._hint) && this._searchPass(d)) count.set(id, (count.get(id) || 0) + 1);
+      if (this._integPass(d) && this._labelPass(d) && this._btPass(d) && this._connPass(d) && this._problemPass(d) && this._hintPass(d, this._hint) && this._searchPass(d)) count.set(id, (count.get(id) || 0) + 1);
     }
     const picked = new Set(this._view.areas || []);
     const show = (id) => total.has(id) || picked.has(id);
@@ -2984,7 +3073,7 @@ class DevicePanel extends HTMLElement {
     for (const d of this._devices) {
       const id = this._integId(d);
       total.add(id);
-      if (this._areaPass(d) && this._labelPass(d) && this._connPass(d) && this._problemPass(d) && this._hintPass(d, this._hint) && this._searchPass(d)) count.set(id, (count.get(id) || 0) + 1);
+      if (this._areaPass(d) && this._labelPass(d) && this._btPass(d) && this._connPass(d) && this._problemPass(d) && this._hintPass(d, this._hint) && this._searchPass(d)) count.set(id, (count.get(id) || 0) + 1);
     }
     const picked = new Set(this._view.integs || []);
     const items = [...total, ...picked.keys()]
@@ -3021,7 +3110,7 @@ class DevicePanel extends HTMLElement {
     const count = new Map();
     for (const d of this._devices) {
       const ids = (d.labels || []).length ? d.labels : [AREA_NONE];
-      const pass = this._areaPass(d) && this._integPass(d) && this._connPass(d) && this._problemPass(d) && this._hintPass(d, this._hint) && this._searchPass(d);
+      const pass = this._areaPass(d) && this._integPass(d) && this._btPass(d) && this._connPass(d) && this._problemPass(d) && this._hintPass(d, this._hint) && this._searchPass(d);
       for (const id of ids) {
         total.add(id);
         if (pass) count.set(id, (count.get(id) || 0) + 1);
@@ -3075,7 +3164,7 @@ class DevicePanel extends HTMLElement {
     this._pickKind = kind;
     const mobile = this._narrowQuery.matches;
     const t = (k, ...a) => this._t(k, ...a);
-    const icon = kind === "label" ? "tag" : kind === "integ" ? "puzzle" : "home";
+    const icon = kind === "bt" ? "battery" : kind === "label" ? "tag" : kind === "integ" ? "puzzle" : "home";
     const many = this._pickGroups().reduce((a, g) => a + g.items.length, 0) > 8;
     const search = many
       ? `<label class="area-search">${mdi("search", 16)}<input type="search" data-area-search placeholder="${escape(this._pk("Search"))}" aria-label="${escape(this._pk("Search"))}">${this._fieldClearHtml("data-area-search-clear", "", "")}</label>`
@@ -3112,7 +3201,7 @@ class DevicePanel extends HTMLElement {
   // hinaus (der Chip steht nach dem Kopf oft weit unten); die Liste scrollt.
   _placeAreas() {
     const pop = this.shadowRoot.querySelector(".area-pop");
-    const chip = this.shadowRoot.querySelector(this._pickKind === "label" ? ".chips .chip.lab" : this._pickKind === "integ" ? ".chips .chip.integ" : ".chips .chip.area:not(.integ):not(.lab)");
+    const chip = this.shadowRoot.querySelector(this._pickKind === "bt" ? ".chips .chip.bt" : this._pickKind === "label" ? ".chips .chip.lab" : this._pickKind === "integ" ? ".chips .chip.integ" : ".chips .chip.area:not(.integ):not(.lab):not(.bt)");
     if (!pop || pop.hidden || !chip) return;
     const b = chip.getBoundingClientRect();
     const width = pop.offsetWidth;
@@ -3170,7 +3259,7 @@ class DevicePanel extends HTMLElement {
     const chosen = all.reduce((n, g) => n + g.items.filter((x) => picked.has(x.id)).length, 0);
     const foot = this.shadowRoot.querySelector(".area-pop .afoot");
     if (foot && !this._narrowQuery.matches) {
-      setHtml(foot, `<span>${escape(this._t(this._pickKind === "label" ? "labelCount" : this._pickKind === "integ" ? "integCount" : "areaCount", chosen, known))}</span><button type="button" class="vlink" data-area-clear ${chosen ? "" : "disabled"}>${escape(this._pk("ShowAll"))}</button>`);
+      setHtml(foot, `<span>${escape(this._t(this._pickKind === "bt" ? "btCount" : this._pickKind === "label" ? "labelCount" : this._pickKind === "integ" ? "integCount" : "areaCount", chosen, known))}</span><button type="button" class="vlink" data-area-clear ${chosen ? "" : "disabled"}>${escape(this._pk("ShowAll"))}</button>`);
     }
     const clear = this.shadowRoot.querySelector("dialog.area-sheet .dlg-actions [data-area-clear]");
     if (clear) clear.disabled = !chosen;
@@ -3245,7 +3334,7 @@ class DevicePanel extends HTMLElement {
     (this.ownerDocument?.defaultView || window).addEventListener("keydown", (ev) => {
       if (ev.key === "Escape" && this._areaOpen && !this._narrowQuery.matches) {
         this._closeAreas();
-        this.shadowRoot.querySelector(this._pickKind === "label" ? ".chips [data-label-open]" : this._pickKind === "integ" ? ".chips [data-integ-open]" : ".chips [data-area-open]")?.focus();
+        this.shadowRoot.querySelector(this._pickKind === "bt" ? ".chips [data-bt-open]" : this._pickKind === "label" ? ".chips [data-label-open]" : this._pickKind === "integ" ? ".chips [data-integ-open]" : ".chips [data-area-open]")?.focus();
       }
     });
   }
@@ -3788,7 +3877,8 @@ class DevicePanel extends HTMLElement {
     const parts = new Map();
     parts.set("area", this._areaChipHtml(all));
     parts.set("integration", this._integChipHtml(all));
-    parts.set("label", this._labelChipHtml(all));
+    // Batterietyp (seit 2.263.0) steht hinter dem Chip "Label" und kommt nur mit der Spalte
+    parts.set("label", this._labelChipHtml(all) + this._btChipHtml(all));
     // "Alle" ist nur ohne jeden Filter aktiv; die Zahl zeigt wie überall, was
     // nach dem Antippen erscheint: alle Geräte (mit der Suche).
     const none = this._conn === "all" && !this._problems && !this._offlineOnly && !this._hint && !this._scoped();
@@ -4168,6 +4258,7 @@ class DevicePanel extends HTMLElement {
       outages: (d) => (d.avail24 ? `<span class="${d.avail24.outages ? "nbad" : ""}">${d.avail24.outages || 0}</span>` : dash),
       via: (d) => (d.via || d.thread_neighbor?.name ? escape(d.via || d.thread_neighbor.name) : dash),
       seen: (d) => (d.last_seen ? `<span class="${d.silent ? "nbad" : ""}" title="${escape(this._fmtTime(Date.parse(d.last_seen) / 1000, true, true) + (d.last_seen_entity?.name ? ` · ${d.last_seen_entity.name}` : ""))}">${escape(this._seenText(d))}</span>` : dash),
+      battype: (d) => (devBatType(d) ? `<span title="${escape(this._t(d.battery_type_setting ? "btSrcOwn" : "btSrcBn"))}">${escape(devBatType(d))}</span>` : dash),
     };
     // Kopf: Klick sortiert (aufsteigend, absteigend, Standard).
     const th = (key) => {
@@ -4216,6 +4307,8 @@ class DevicePanel extends HTMLElement {
         return d.sw_version ? escape(this._t("fieldSw", d.sw_version)) : "";
       case "seen":
         return d.last_seen ? escape(this._t("fieldSeen", this._seenText(d))) : "";
+      case "battype":
+        return devBatType(d) ? escape(this._t("fieldBatType", devBatType(d))) : "";
       default:
         return "";
     }
@@ -5162,6 +5255,16 @@ class DevicePanel extends HTMLElement {
           : ""
       }${origin(sigMode !== "default", sdef.source === "integration" ? d.integration?.domain : sdef.source === "label" ? sdef.label : null, sigMode !== "default" ? t("originDefaultWould", std) : "", t("devSigShort", d.signal?.value != null ? sigText(d.signal) : null))}</div>`;
     }
+    // Batterietyp (seit 2.263.0, Issue #10): eigener Wert am Gerät; leer = der von Battery Notes (als Vorschlag im Feld) bzw. keiner
+    if (d.has_battery) {
+      const btSet = d.battery_type_setting || "";
+      const btOrigin = btSet
+        ? origin(true, null, d.battery_type_bn ? t("btWouldBn", d.battery_type_bn) : "", "")
+        : d.battery_type_bn
+          ? `<div class="opt-origin"><span class="origin integ">${escape(t("btSrcBnShort"))}</span><span>${escape(d.battery_type_bn)}</span></div>`
+          : `<div class="opt-origin"><span class="origin std">${escape(t("originStandard"))}</span><span>${escape(t("btNone"))}</span></div>`;
+      parts.bat += `<div class="opt${btSet ? " changed" : ""}"><div class="opt-line"><span class="opt-label">${escape(t("devBatType"))}</span><span class="opt-input bt-input"><input type="text" maxlength="40" autocomplete="off" spellcheck="false" data-dlg="dev-bat-type" value="${escape(btSet)}" placeholder="${escape(d.battery_type_bn || t("devBatTypePh"))}" aria-label="${escape(t("devBatType"))}"></span></div><div class="opt-short">${escape(t("devBatTypeNote"))}</div>${btOrigin}</div>`;
+    }
     // Akku-Kapazität in Wh (seit 2.203.0, nur am Gerät): sichtbar, sobald das Gerät geladen werden kann (Lademeldung an oder eigene Ladeanzeige);
     // mit ihr schätzt die Kachel "Lädt", mit wie viel Watt ins Akku geladen wird. Leeres Feld = nicht angegeben.
     if (d.rechargeable) {
@@ -5330,7 +5433,7 @@ class DevicePanel extends HTMLElement {
     };
     const ownTab = {
       out: d.offline_setting != null || d.monitor_pause_setting != null || d.notify_delay_setting != null || d.flaky_setting != null || d.liveness_conn_setting != null || d.silent_setting != null || silenced,
-      bat: d.battery_setting != null || d.charge_wh_setting != null,
+      bat: d.battery_setting != null || d.charge_wh_setting != null || Boolean(d.battery_type_setting),
       chg: [d.charge_setting, d.charge_full_setting, d.charge_rise_setting, d.charge_stall_setting, d.charge_stop_setting, d.charge_live_setting, d.charge_rec_setting].some((v) => v != null),
       sig: d.signal_setting != null,
     };
@@ -5403,12 +5506,20 @@ class DevicePanel extends HTMLElement {
     // Seit 2.256.1 steht hier nur das Gerüst: Zeit, Entität und Hinweis setzt _paintSeen nach jedem Aufbau in die Kachel. Sonst änderte sich das HTML des
     // ganzen Fensters jede Minute ("vor 4 Min." → "vor 5 Min.") und bei jeder Meldung des Geräts, und das Fenster baute sich jedes Mal komplett neu auf.
     // Safari zog dabei eine dunkle Linie durch die letzte Kachelreihe (Bilder des Nutzers vom iPhone, nur bei dieser Kachel).
+    // Seit 2.262.3 wieder mit Inhalt: ein leeres Gerüst, das erst danach gefüllt wurde, liess die Kachel nach dem ersten Zeichnen wachsen; WebKit übermalte den
+    // neuen unteren Teil nicht (dunkle Kante quer durch "gerade eben"). Seit 2.261.2 ändert ein neues "vor 5 Min." dank Abgleich (morph.js) nur den Text.
     const hasEnt = Boolean(d.last_seen && d.last_seen_entity?.entity_id);
+    const seenLabel = hasEnt ? this._t("seenOpen", d.last_seen_entity.name || d.last_seen_entity.entity_id) : "";
     tiles.push(
       hasEnt
-        ? `<button type="button" class="tile tile-link seen-tile" data-dlg="seen-ent"><div class="tile-k">${escape(this._t("lastSeen"))}</div><div class="tile-v" data-seen-v></div><span class="cbtn" aria-hidden="true">${mdi("chevronRight", 16)}</span></button>`
-        : `<div class="tile seen-tile"><div class="tile-k">${escape(this._t("lastSeen"))}</div><div class="tile-v" data-seen-v></div></div>`
+        ? `<button type="button" class="tile tile-link seen-tile" data-dlg="seen-ent" data-entity="${escape(d.last_seen_entity.entity_id)}" title="${escape(seenLabel)}" aria-label="${escape(seenLabel)}"><div class="tile-k">${escape(this._t("lastSeen"))}</div><div class="tile-v" data-seen-v>${this._seenInnerHtml(d)}</div><span class="cbtn" aria-hidden="true">${mdi("chevronRight", 16)}</span></button>`
+        : `<div class="tile seen-tile"><div class="tile-k">${escape(this._t("lastSeen"))}</div><div class="tile-v" data-seen-v>${this._seenInnerHtml(d)}</div></div>`
     );
+    // Batterietyp (seit 2.263.0, Issue #10): bei Geräten mit Batterie; woher er kommt, steht klein darunter
+    const bt = devBatType(d);
+    if (d.has_battery || bt) {
+      tiles.push(this._tile(this._t("tileBatType"), bt ? `${escape(bt)}<small>${escape(this._t(d.battery_type_setting ? "btSrcOwn" : "btSrcBn"))}</small>` : `<span class="t3">${escape(this._t("btNone"))}</span>`));
+    }
     return `<div class="tiles">${tiles.join("")}</div>`;
   }
 
@@ -5615,12 +5726,7 @@ class DevicePanel extends HTMLElement {
     const tile = d ? dlg.querySelector(".seen-tile") : null;
     const v = tile?.querySelector("[data-seen-v]");
     if (!v) return;
-    setHtml(
-      v,
-      d.last_seen
-        ? `${escape(this._seenText(d))}<small>${escape(this._fmtTime(Date.parse(d.last_seen) / 1000, true, true))}</small>${d.silent ? `<small class="seen-silent">${escape(this._t("seenSilent"))}</small>` : ""}`
-        : `<span class="t3">${escape(this._t("seenNone"))}</span>`
-    );
+    setHtml(v, this._seenInnerHtml(d));
     const ent = d.last_seen_entity;
     if (tile.tagName !== "BUTTON" || !ent?.entity_id) return;
     const label = this._t("seenOpen", ent.name || ent.entity_id);
@@ -5629,6 +5735,12 @@ class DevicePanel extends HTMLElement {
       tile.title = label;
       tile.setAttribute("aria-label", label);
     }
+  }
+
+  _seenInnerHtml(d) {
+    return d.last_seen
+      ? `${escape(this._seenText(d))}<small>${escape(this._fmtTime(Date.parse(d.last_seen) / 1000, true, true))}</small>${d.silent ? `<small class="seen-silent">${escape(this._t("seenSilent"))}</small>` : ""}`
+      : `<span class="t3">${escape(this._t("seenNone"))}</span>`;
   }
 
   _seenText(d) {
@@ -5883,6 +5995,7 @@ class DevicePanel extends HTMLElement {
     if (!this._devForce && d && typing?.dataset?.dlg === "dev-sig-val" && typing.value !== String(d.signal_setting)) return;
     if (!this._devForce && d && typing?.dataset?.dlg === "dev-charge-stall-val" && typing.value !== String(d.charge_stall_setting)) return;
     if (!this._devForce && d && typing?.dataset?.dlg === "dev-charge-wh") return;
+    if (!this._devForce && d && typing?.dataset?.dlg === "dev-bat-type" && typing.value.trim() !== (d.battery_type_setting || "")) return;
     if (!this._devForce && d && typing?.dataset?.dlg === "dev-charge-full-val" && typing.value !== String(d.charge_full_setting)) return;
     if (!this._devForce && d && typing?.dataset?.dlg === "dev-off-min" && typing.value !== String(d.offline_setting)) return;
     if (!this._devForce && d && typing?.dataset?.dlg === "dev-delay-min" && typing.value !== String(d.notify_delay_setting)) return;
@@ -9730,7 +9843,7 @@ class DevicePanel extends HTMLElement {
   _batteryFieldsHtml(d, changes) {
     const t = (k, ...a) => this._t(k, ...a);
     const on = new Set(d.battery_fields || []);
-    const labels = { battery: "bfBattery", area: "fieldArea", integration: "fieldIntegration", model: "fieldModel" };
+    const labels = { battery: "bfBattery", area: "fieldArea", integration: "fieldIntegration", model: "fieldModel", battery_type: "colBatType" };
     const grid = BATTERY_FIELDS.map(
       (f) => `<label class="nf-item"><span>${escape(t(labels[f]))}</span><span class="switch"><input type="checkbox" data-bfield="${f}" ${on.has(f) ? "checked" : ""} aria-label="${escape(t(labels[f]))}"><span></span></span></label>`
     ).join("");
@@ -9752,7 +9865,9 @@ class DevicePanel extends HTMLElement {
           ? sample(dev?.area || "", t("pvSampleArea"))
           : f === "integration"
             ? sample(dev?.integration ? this._integName(dev) : "", t("pvSampleInteg"))
-            : sample([dev?.manufacturer, dev?.model].filter(Boolean).join(" "), t("pvSampleModel"))
+            : f === "battery_type"
+              ? sample(devBatType(dev) || "", "CR2032")
+              : sample([dev?.manufacturer, dev?.model].filter(Boolean).join(" "), t("pvSampleModel"))
     );
     // Nichts gewählt: das Backend schickt den Stand.
     const text = parts.length ? parts.join(" · ") : level();

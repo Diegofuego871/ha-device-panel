@@ -359,6 +359,21 @@ async def test_battery_fields(hass: HomeAssistant, watch: BatteryWatch, hass_ws_
     hass.states.async_set(bat, "7")
     await watch.async_check()
     assert calls[-1].data["message"] == "7 % · Flur"
+    # Batterietyp (seit 2.263.0): eigener Wert vor Battery Notes; ohne Typ fällt die Angabe weg
+    from custom_components.device_panel.devices import async_set_device_settings  # noqa: PLC0415
+
+    await _options(hass, battery_fields=["battery", "battery_type"])
+    hass.states.async_set(bat, "100")
+    await watch.async_check()
+    hass.states.async_set(bat, "7")
+    await watch.async_check()
+    assert calls[-1].data["message"] == "7 %"
+    await async_set_device_settings(hass, smoke.id, battery_type="9V")
+    hass.states.async_set(bat, "100")
+    await watch.async_check()
+    hass.states.async_set(bat, "7")
+    await watch.async_check()
+    assert calls[-1].data["message"] == "7 % · 9V"
     # Nichts gewählt: der Stand, damit die Meldung nicht leer ist
     await _options(hass, battery_fields=[])
     hass.states.async_set(bat, "100")

@@ -1,0 +1,93 @@
+// Batterietyp (2.263.0, Issue #10): Spalte bzw. Kartenfeld standardmässig aus; der Filter-Chip erscheint erst mit der Spalte; Filter nach Typ;
+// Kachel in der Übersicht mit Herkunft; eigenes Feld im Reiter Einstellungen › Batterie (Battery-Notes-Wert als Platzhalter, eigener Wert gilt zuerst,
+// leer = zurück); Kachel "Zuletzt gemeldet" kommt gleich mit Inhalt (sonst wächst sie nachträglich, WebKit hinterlässt Linien). Deutsch und Englisch, Desktop und Handy.
+import { chromium } from "playwright-core";
+import { launchOptions, savePending } from "../lib.mjs";
+
+const b = await chromium.launch(launchOptions);
+let ok = true;
+const check = (l, c, i = "") => { ok &&= !!c; console.log(`${c ? "PASS" : "FAIL"} ${l}${i ? " - " + i : ""}`); };
+const R = `document.querySelector("device-panel").shadowRoot`;
+const T = {
+  de: { tile: "Batterietyp", own: "eigener Wert", bn: "aus Battery Notes", seen: "Zuletzt gemeldet", col: "Batterietyp" },
+  en: { tile: "Battery type", own: "own value", bn: "from Battery Notes", seen: "Last reported", col: "Battery type" },
+};
+for (const lang of ["de", "en"]) {
+  const L = T[lang];
+  for (const mobile of [false, true]) {
+    const tag = `${lang}/${mobile ? "mobile" : "desktop"}`;
+    const ctx = await b.newContext(mobile ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { viewport: { width: 1400, height: 900 } });
+    const p = await ctx.newPage();
+    const errors = [];
+    p.on("pageerror", (e) => errors.push(e.message));
+    await p.goto(`http://127.0.0.1:8950/ha-sim.html?lang=${lang}&theme=dark`);
+    const f = await (await p.waitForSelector("#panel-frame")).contentFrame();
+    await f.waitForFunction(new Function(`return ${R}?.querySelectorAll(".dev").length > 1`), null, { timeout: 15000 });
+    const ev = (c) => f.evaluate(new Function(`const r=${R};` + c));
+    const handle = async (sel) => (await f.evaluateHandle(new Function(`return ${R}.querySelector(${JSON.stringify(sel)})`))).asElement();
+    const tap = async (sel) => { const h = await handle(sel); if (!h) throw new Error("fehlt: " + sel); await h.scrollIntoViewIfNeeded(); if (mobile) await h.tap(); else await h.click(); };
+    const wait = (code, ms = 5000) => f.waitForFunction(new Function(`const r=${R};` + code), null, { timeout: ms }).then(() => true, () => false);
+    const text = (s) => ev(`return (r.querySelector(${JSON.stringify(s)})?.innerText || "").replace(/\\s+/g," ").trim()`);
+    const calls = async () => { await savePending(f, R); return p.evaluate(() => window.__wsCalls.filter((m) => m.type === "device_panel/set_device_settings").map(({ type, id, ...rest }) => rest)); };
+    const total = await ev(`return r.querySelectorAll(".dev").length`);
+
+    // Standard: keine Spalte, kein Chip
+    check(`[${tag}] Standard: kein Filter-Chip "Batterietyp"`, !(await ev(`return !!r.querySelector(".chips [data-bt-open]")`)));
+    if (!mobile) check(`[${tag}] Standard: keine Spalte "${L.col}"`, !(await ev(`return [...r.querySelectorAll("thead th")].some((t) => t.textContent.trim() === ${JSON.stringify(L.col)})`)));
+    // Spalte bzw. Kartenfeld einschalten (Dialog "Anpassen" bzw. Blatt "Ansicht")
+    const S = "dialog.settings";
+    await tap(mobile ? ".sort-btn" : ".view-btn");
+    await wait(`return r.querySelector("${S}").open`);
+    await tap(`${S} [data-vtoggle="${mobile ? "fields" : "cols"}"][data-key="battype"]`);
+    await tap(`${S} [data-set="save"]`);
+    await wait(`return r.querySelector("${S} .set-count.saved")`);
+    await tap(`${S} .dlg-actions [data-set="close"]`);
+    await wait(`return !r.querySelector("${S}").open`);
+    check(`[${tag}] mit ${mobile ? "Kartenfeld" : "Spalte"}: Chip "Batterietyp" erscheint`, await wait(`return !!r.querySelector(".chips [data-bt-open]")`));
+    if (!mobile) {
+      check(`[${tag}] Spalte "${L.col}" zeigt den Typ (b: CR2032, i: 4× AA)`, await wait(`const h = [...r.querySelectorAll("thead th")].findIndex((t) => t.textContent.trim() === ${JSON.stringify(L.col)}); if (h < 0) return false; const cell = (id) => r.querySelector('tr.dev[data-open="' + id + '"]')?.children[h]?.textContent.trim(); return cell("b") === "CR2032" && cell("i") === "4× AA"`));
+    } else {
+      check(`[${tag}] Karte zeigt den Typ`, await wait(`return [...r.querySelectorAll('.dev[data-open="i"] *')].some((x) => x.children.length === 0 && x.textContent.includes("4× AA"))`));
+    }
+    // Filter: CR2032
+    await tap(".chips [data-bt-open]");
+    check(`[${tag}] Auswahl der Batterietypen offen, mit CR2032 und 4× AA`, await wait(`return !!r.querySelector('[data-area="CR2032"]') && !!r.querySelector('[data-area="4× AA"]')`));
+    await tap('[data-area="CR2032"]');
+    await ev(`r.host._closeAreas()`);
+    check(`[${tag}] gefiltert: nur Geräte mit CR2032 (b, e)`, await wait(`const ids = [...r.querySelectorAll(".dev")].map((x) => x.dataset.open).sort().join(); return ids === "b,e"`), await ev(`return [...r.querySelectorAll(".dev")].map((x) => x.dataset.open).join()`));
+    check(`[${tag}] Chip zeigt den Typ und die Zahl`, /CR2032\s*2/.test(await text(".chips .chip.bt.on")), await text(".chips .chip.bt.on"));
+    await tap(".chips [data-bt-clear]");
+    check(`[${tag}] Filter aufgehoben: alle Geräte wieder da`, await wait(`return r.querySelectorAll(".dev").length === ${total}`));
+
+    // Gerät b: Kachel "Batterietyp" (Battery Notes), "Zuletzt gemeldet" sofort mit Inhalt
+    const D = "dialog.device";
+    await ev(`r.host._openDevice("b")`);
+    await wait(`return r.querySelector('${D} [data-tab="set"]')`);
+    const tile = (k) => `const t = [...r.querySelectorAll("${D} .tiles .tile")].find((x) => x.querySelector(".tile-k")?.textContent === ${JSON.stringify(k)});`;
+    check(`[${tag}] Kachel "${L.tile}": CR2032, ${L.bn}`, await wait(`${tile(L.tile)} return !!t && t.textContent.includes("CR2032") && t.textContent.includes(${JSON.stringify(L.bn)})`));
+    check(`[${tag}] Kachel "${L.seen}" mit Inhalt im ersten HTML`, await ev(`${tile(L.seen)} return !!t && t.querySelector("[data-seen-v]").textContent.trim().length > 0`));
+    // Feld im Reiter Einstellungen › Batterie
+    await tap(`${D} [data-tab="set"]`);
+    await tap(`${D} [data-stab="bat"]`);
+    const F = `${D} input[data-dlg="dev-bat-type"]`;
+    check(`[${tag}] Feld: leer, Platzhalter CR2032 (Battery Notes), Herkunft "Battery Notes"`, (await wait(`const i = r.querySelector('${F}'); return !!i && i.value === "" && i.placeholder === "CR2032"`)) && (await text(`${D} .opt:has(input[data-dlg=dev-bat-type]) .opt-origin`)).includes("Battery Notes"));
+    await (await handle(F)).fill("  CR2450 ");
+    await (await handle(F)).press("Tab");
+    const c1 = await calls();
+    check(`[${tag}] eigener Wert gespeichert (ohne Leerzeichen)`, c1.some((x) => x.battery_type === "CR2450"), JSON.stringify(c1));
+    check(`[${tag}] Herkunft: Pille "Gerät" (eigener Wert), daneben der Wert von Battery Notes`, await wait(`const o = r.querySelector("${D} .opt:has(input[data-dlg=dev-bat-type]) .opt-origin"); return !!o?.querySelector(".origin.own") && o.textContent.includes("CR2032")`));
+    await tap(`${D} [data-tab="ov"]`);
+    check(`[${tag}] Kachel: CR2450, ${L.own}`, await wait(`${tile(L.tile)} return !!t && t.textContent.includes("CR2450") && t.textContent.includes(${JSON.stringify(L.own)})`));
+    // Leer: zurück zu Battery Notes
+    await tap(`${D} [data-tab="set"]`);
+    await tap(`${D} [data-stab="bat"]`);
+    await (await handle(F)).fill("");
+    await (await handle(F)).press("Tab");
+    check(`[${tag}] leeres Feld: null gesendet, Kachel wieder CR2032 aus Battery Notes`, (await calls()).some((x) => x.battery_type === null) && (await (async () => { await tap(`${D} [data-tab="ov"]`); return wait(`${tile(L.tile)} return !!t && t.textContent.includes("CR2032") && t.textContent.includes(${JSON.stringify(L.bn)})`); })()));
+    check(`[${tag}] keine Fehler`, errors.length === 0, errors.join("|"));
+    await ctx.close();
+  }
+}
+await b.close();
+console.log(ok ? "ALL PASSED" : "SOME FAILED");
+process.exit(ok ? 0 : 1);

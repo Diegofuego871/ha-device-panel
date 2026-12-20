@@ -1421,6 +1421,13 @@
             out[key] = msg[key];
           }
         }
+        // Batterietyp (2.263.0): leer oder null = keiner
+        if ("battery_type" in msg) {
+          window.__devSettings.batType = window.__devSettings.batType || {};
+          if (!msg.battery_type) delete window.__devSettings.batType[msg.device_id];
+          else window.__devSettings.batType[msg.device_id] = msg.battery_type;
+          out.battery_type = msg.battery_type;
+        }
         if ("charge_wh" in msg) {
           if (!(msg.charge_wh === null || (typeof msg.charge_wh === "number" && msg.charge_wh >= 0.1 && msg.charge_wh <= 5000))) throw { code: "invalid_format", message: "charge_wh" };
           if (msg.charge_wh === null) delete window.__devSettings.chargeWh[msg.device_id];
@@ -2297,6 +2304,9 @@
             charge_full_setting: window.__devSettings.chargeFull[d.id] ?? null,
             // Akku-Kapazität (2.203.0): window.__devSettings.chargeWh; rechargeable: ladendes Gerät oder in window.__rechargeable
             charge_wh_setting: window.__devSettings.chargeWh[d.id] ?? null,
+            // Batterietyp (2.263.0): eigener Wert (window.__devSettings.batType) und Battery Notes (window.__batTypeBn, Standard: drei Geräte)
+            battery_type_setting: window.__devSettings.batType?.[d.id] ?? null,
+            battery_type_bn: (window.__batTypeBn || { b: "CR2032", e: "CR2032", i: "4× AA" })[d.id] ?? null,
             charge_rec_setting: window.__devSettings.chargeRec[d.id] ?? null,
             monitor_pause_setting: window.__devSettings.monitorPause[d.id] ?? null,
             rechargeable: Boolean(window.__charging?.[d.id]) || (window.__rechargeable || []).includes(d.id),

@@ -7,6 +7,21 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.263.0] - 2026-12-20
+
+Das Panel zeigt, welche Batterie ein Gerät braucht, aus Battery Notes oder als eigener Wert (Issue #10).
+
+### Hinzugefügt
+
+- **Batterietyp:** eine Kachel "Batterietyp" in der Übersicht des Geräte-Fensters, mit Herkunft ("aus Battery Notes" oder "eigener Wert"). Ist die Integration Battery Notes installiert, liest das Panel deren Batterietyp mit (nur lesend). Ein eigener Wert kommt ins neue Feld "Batterietyp" unter Geräte-Popup › Einstellungen › Batterie und gilt zuerst; der Wert von Battery Notes steht grau im leeren Feld, Leeren holt ihn zurück. Der eigene Wert gehört zur Sicherung.
+- **Spalte und Filter:** eine Spalte "Batterietyp" in der Liste (auf dem Handy eine Angabe der Karte), standardmässig aus. Solange sie eingeschaltet ist, erscheint ein Filter-Chip "Batterietyp", der nur Geräte mit den gewählten Typen zeigt.
+- **Batterie-Meldung:** "Batterietyp" lässt sich als Inhalt der Batterie-Meldung wählen.
+- **Tests:** `test_battery_type.py` (Battery Notes lesen, eigener Wert zuerst, Speichern und Leeren), `test_backup.py` (Sichern und Wiederherstellen, ungültiger Wert übersprungen), `test_battery.py` (Inhalt der Meldung) und die Suite `battype-e2e` (Spalte standardmässig aus, Chip nur mit Spalte, Filter, Kachel, Feld).
+
+### Behoben
+
+- **Linie in der Kachel "Zuletzt gemeldet":** Auf dem iPhone konnte in der Kachel eine dunkle Linie stehen bleiben. Die Kachel wurde leer gebaut und einen Moment später gefüllt, wuchs also nach dem ersten Zeichnen. Sie kommt jetzt gleich mit Inhalt.
+
 ## [2.262.2] - 2026-12-19
 
 Korrektur: drei Lücken in Anzeige und Überwachung der Backups, gefunden bei einer Code-Prüfung.
@@ -6964,6 +6979,7 @@ Erste Vorabversion.
   GitHub Actions für die Prüfungen von HACS und hassfest sowie die Tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.263.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.263.0
 [2.262.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.262.2
 [2.262.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.262.1
 [2.262.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.262.0

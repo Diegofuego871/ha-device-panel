@@ -52,6 +52,7 @@ from .const import (
     PUSH_DAILY,
     STORAGE_VERSION,
 )
+from .battery_type import battery_type_of
 from .devices import async_device_facts, battery, device_battery_threshold, device_settings, monitored_devices, primary_domain
 from .scope import listed
 from .options_api import notify_target, effective
@@ -282,11 +283,15 @@ class BatteryWatch:
             device = dr.async_get(self.hass).async_get(dev)
             facts = await async_device_facts(self.hass, device, opts) if device else {}
         level = self._level_text(item["level"]) if "battery" in fields else None
-        extra = [
-            value
-            for field in fields
-            if field != "battery" and (value := item.get("area") if field == "area" else facts.get(field))
-        ]
+        def value_of(field: str) -> Any:
+            if field == "area":
+                return item.get("area")
+            if field == "battery_type":
+                # Batterietyp (seit 2.263.0): der eigene Wert des Geräts, sonst Battery Notes
+                return battery_type_of(self.hass, dev, device_settings(self.hass).get("battery_type", {}))
+            return facts.get(field)
+
+        extra = [value for field in fields if field != "battery" and (value := value_of(field))]
         return level, extra
 
     def _pushable(self, opts: dict[str, Any], dev: str) -> bool:

@@ -238,7 +238,8 @@
         "battery": "Level",
         "area": "Area",
         "integration": "Integration",
-        "model": "Manufacturer / model"
+        "model": "Manufacturer / model",
+        "battery_type": "Battery type"
       }
     },
     "new_field": {

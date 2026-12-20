@@ -52,6 +52,7 @@ from .const import (
     DOMAIN,
     NOTIFY_NONE,
 )
+from .battery_type import valid_battery_type
 from .devices import (
     _in_range,
     _async_save_devices,
@@ -140,6 +141,7 @@ _DEVICE_SETTING_KEYS = (
     "charge_rec",
     "monitor_pause",
     "liveness_exclude",
+    "battery_type",
 )
 _ITEMS_MAX = 400
 _EXAMPLES_MAX = 3
@@ -449,6 +451,8 @@ def _valid_device_setting(key: str, value: Any) -> bool:
         return _in_range(value, CONF_CHARGE_STALL)
     if key == "charge_wh":
         return valid_charge_wh(value)
+    if key == "battery_type":
+        return valid_battery_type(value)
     return False
 
 

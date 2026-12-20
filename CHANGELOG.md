@@ -7,6 +7,21 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.263.0] - 2026-12-20
+
+The panel shows which battery a device needs, from Battery Notes or as an own value (issue #10).
+
+### Added
+
+- **Battery type:** a tile "Battery type" in the overview of the device window, with its source ("from Battery Notes" or "own value"). If the integration Battery Notes is installed, the panel reads its battery type (read only). An own value goes into the new field "Battery type" under device popup › Settings › Battery and comes first; the value from Battery Notes shows in grey in the empty field, clearing the field brings it back. The own value is part of the backup.
+- **Column and filter:** a column "Battery type" in the list (on the phone a field of the card), off by default. While it is on, a filter chip "Battery type" appears that shows only devices with the chosen types.
+- **Battery notification:** "Battery type" can be chosen as part of the content of the battery notification.
+- **Tests:** `test_battery_type.py` (reading Battery Notes, own value first, saving and clearing), `test_backup.py` (backup and restore, invalid value skipped), `test_battery.py` (content of the notification) and the suite `battype-e2e` (column off by default, chip only with the column, filter, tile, field).
+
+### Fixed
+
+- **Line in the tile "Last reported":** on iPhone a dark line could stay in the tile. The tile was built empty and filled a moment later, so it grew after the first paint. It now comes with its content right away.
+
 ## [2.262.2] - 2026-12-19
 
 Fix: three gaps in the backup display and monitoring found in a code review.
@@ -6863,6 +6878,7 @@ First pre-release.
   GitHub Actions for HACS/hassfest validation and tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.263.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.263.0
 [2.262.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.262.2
 [2.262.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.262.1
 [2.262.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.262.0

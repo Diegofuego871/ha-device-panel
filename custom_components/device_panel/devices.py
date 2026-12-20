@@ -111,6 +111,7 @@ from .const import (
     CONF_EXCLUDE_DEVICES,
     CONF_TYPE_INTEGRATIONS,
 )
+from .battery_type import battery_notes_types, valid_battery_type
 from .labels import strip_address
 from .scope import configured_labels, first, highest, is_label_key, label_list, listed, lowest, off_wins, pick, scope_of, strictest_time
 from .options_api import battery_threshold, effective, flaky_for, liveness_conn_for, notify_delay_for, notify_target, offline_after_for, signal_default, silent_for, silent_strictest, status_off_for
@@ -1504,6 +1505,8 @@ async def async_load_type_overrides(hass: HomeAssistant) -> None:
             "charge_rec": {str(k): v for k, v in (stored.get("charge_rec") or {}).items() if isinstance(v, bool)},
             # Akku-Kapazität des Geräts in Wh (seit 2.203.0): für die geschätzte Ladeleistung.
             "charge_wh": {str(k): float(v) for k, v in (stored.get("charge_wh") or {}).items() if valid_charge_wh(v)},
+            # Eigener Batterietyp des Geräts (seit 2.263.0), zum Beispiel "CR2032"; ohne Eintrag gilt Battery Notes.
+            "battery_type": {str(k): v.strip() for k, v in (stored.get("battery_type") or {}).items() if valid_battery_type(v)},
             # Eigenes "Ladung beendet nach" und eigener Push bei beendeter Ladung des Geräts (seit 1.41.0).
             "charge_stall": {str(k): v for k, v in (stored.get("charge_stall") or {}).items() if _in_range(v, CONF_CHARGE_STALL)},
             "charge_stop": {str(k): v for k, v in (stored.get("charge_stop") or {}).items() if isinstance(v, bool)},
@@ -1543,7 +1546,7 @@ async def _async_save_devices(hass: HomeAssistant) -> None:
         data["monitor_pause"] = pause
     if settings.get("charge"):
         data["charge"] = dict(settings["charge"])
-    for key in ("charge_full", "charge_rise", "charge_stall", "charge_stop", "charge_live", "charge_wh", "charge_rec", "liveness_exclude"):
+    for key in ("charge_full", "charge_rise", "charge_stall", "charge_stop", "charge_live", "charge_wh", "charge_rec", "liveness_exclude", "battery_type"):
         if settings.get(key):
             data[key] = dict(settings[key])
     await _types_store(hass).async_save(data)
@@ -1590,7 +1593,7 @@ def device_settings(hass: HomeAssistant) -> dict[str, Any]:
     "notify_mute": {Gerät: bis}, "signal": {Gerät: Schwelle | "off"},
     "offline": {Gerät: Minuten | "off"}, "charge": {Gerät: bool}}.
     """
-    return hass.data.get(DATA_DEVICE_SETTINGS) or {"battery": {}, "notify_off": set(), "notify_mute": {}, "signal": {}, "offline": {}, "monitor_pause": {}, "notify_delay": {}, "flaky": {}, "silent": {}, "liveness_conn": {}, "charge": {}, "charge_full": {}, "charge_rise": {}, "charge_stall": {}, "charge_stop": {}, "charge_live": {}, "charge_wh": {}, "charge_rec": {}, "liveness_exclude": {}}
+    return hass.data.get(DATA_DEVICE_SETTINGS) or {"battery": {}, "notify_off": set(), "notify_mute": {}, "signal": {}, "offline": {}, "monitor_pause": {}, "notify_delay": {}, "flaky": {}, "silent": {}, "liveness_conn": {}, "charge": {}, "charge_full": {}, "charge_rise": {}, "charge_stall": {}, "charge_stop": {}, "charge_live": {}, "charge_wh": {}, "charge_rec": {}, "battery_type": {}, "liveness_exclude": {}}
 
 
 def signal_limit(d: dict[str, Any]) -> Any:
@@ -1808,6 +1811,7 @@ async def async_set_device_settings(hass: HomeAssistant, device_id: str, **chang
     charge_stop=None (Integration bzw. global), True/False (Push bei beendeter Ladung, seit 1.41.0);
     charge_live=None (Integration bzw. global), True/False (Live-Aktivität beim Laden, seit 2.19.0);
     charge_wh=None (nicht angegeben) oder Akku-Kapazität in Wh (seit 2.203.0, nur am Gerät);
+    battery_type=None (Battery Notes bzw. keiner) oder eigener Batterietyp wie "CR2032" (seit 2.263.0, nur am Gerät);
     charge_rec=None (automatisch), True (Ladungen immer aufzeichnen) oder False (nie), seit 2.207.0, nur am Gerät;
     monitor_pause=None (keine), {"mode": "date", "until": Zeit} oder {"mode": "online"} (seit 2.214.0, nur am Gerät);
     liveness_exclude=Liste von Entitäten, die nicht als Lebenszeichen zählen (leer = alle zählen, seit 2.165.0).
@@ -1867,6 +1871,12 @@ async def async_set_device_settings(hass: HomeAssistant, device_id: str, **chang
                 settings.setdefault(key, {}).pop(device_id, None)
             else:
                 settings.setdefault(key, {})[device_id] = int(changes[key])
+    if "battery_type" in changes:
+        value = changes["battery_type"]
+        if value is None or not str(value).strip():
+            settings.setdefault("battery_type", {}).pop(device_id, None)
+        else:
+            settings.setdefault("battery_type", {})[device_id] = str(value).strip()
     if "charge_wh" in changes:
         if changes["charge_wh"] is None:
             settings.setdefault("charge_wh", {}).pop(device_id, None)
@@ -2247,6 +2257,9 @@ async def async_list_devices(hass: HomeAssistant, log: Any = None) -> dict[str, 
     flaky_own = device_settings(hass).get("flaky", {})
     lconn_own = device_settings(hass).get("liveness_conn", {})
     silent_own = device_settings(hass).get("silent", {})
+    # Batterietyp (seit 2.263.0): Battery Notes einmal für alle Geräte lesen
+    bn_types = battery_notes_types(hass)
+    bt_own = device_settings(hass).get("battery_type", {})
 
     raw: list[tuple[dr.DeviceEntry, list[er.RegistryEntry], list[str]]] = []
     all_domains: set[str] = set()
@@ -2410,6 +2423,9 @@ async def async_list_devices(hass: HomeAssistant, log: Any = None) -> dict[str, 
                 "charge_live_setting": device_settings(hass).get("charge_live", {}).get(device.id),
                 # Akku-Kapazität in Wh (seit 2.203.0, nur am Gerät) und ob das Gerät geladen werden kann (Feld im Reiter Batterie)
                 "charge_wh_setting": device_settings(hass).get("charge_wh", {}).get(device.id),
+                # Batterietyp (seit 2.263.0): eigener Wert (None = keiner) und der von Battery Notes; das Panel zeigt den eigenen zuerst
+                "battery_type_setting": bt_own.get(device.id),
+                "battery_type_bn": bn_types.get(device.id),
                 # Ladungen aufzeichnen (seit 2.207.0): None = automatisch, True = ein, False = aus
                 "charge_rec_setting": device_settings(hass).get("charge_rec", {}).get(device.id),
                 "rechargeable": _rechargeable(hass, opts, device),
