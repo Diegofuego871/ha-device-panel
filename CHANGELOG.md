@@ -7,6 +7,17 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.266.0] - 2026-12-20
+
+The low-battery notification names the battery type by default.
+
+### Changed
+
+- **Battery type in the battery notification by default:** the content of the notification is now level, area and battery type, for example "8 % · Hallway · battery CR2032". Existing installations that have already saved the content get the battery type added once; it can be deselected under Settings › Monitoring and notifications › Battery › "Content of the notification", and that choice stays. Without a known type the item is left out.
+- **Clearer wording:** the type shows with the word "battery" in front ("battery 2× AAA"); a rechargeable battery shows as "Rechargeable" (German: "Akku"). The preview in the settings shows the same.
+- **README and manual:** the battery type and the public library are described.
+- **Tests:** `test_init.py` (one-time addition, deselected stays deselected, new default), `test_battery.py` (wording in English and German) and the suite `notify-e2e` (default and preview).
+
 ## [2.265.0] - 2026-12-20
 
 The public library of battery types now comes from a checked copy in this repository.
@@ -6902,6 +6913,7 @@ First pre-release.
   GitHub Actions for HACS/hassfest validation and tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.266.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.266.0
 [2.265.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.265.0
 [2.264.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.264.0
 [2.263.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.263.0

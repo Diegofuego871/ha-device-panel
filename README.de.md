@@ -34,6 +34,7 @@
 - 🔔 **Meldungen ohne Automation:** eine Vorgabe für alle Geräte, Ausnahmen pro Integration, Label oder Gerät, mit Ruhezeit und Sammelmeldung
 - 📈 **Verlauf pro Gerät:** jeder Ausfall mit Dauer, bis zu 12 Monate, dazu die vermutete Ursache, wenn mehrere Geräte zusammen ausfallen
 - 🔋 **Batterie und Empfang:** Warnschwellen, Batterie-Verlauf mit Prognose, Empfangsverlauf und der Funkweg bei Bluetooth und Thread
+- 🪫 **Welche Batterie hinein muss:** der Batterietyp jedes Geräts (zum Beispiel CR2032 oder 2× AAA), aus einer eingebauten öffentlichen Bibliothek mit über 2400 Geräten, aus Battery Notes oder von dir eingetragen; als Spalte und Filter und gleich in der Meldung bei schwacher Batterie
 - ⏱️ **Routinen und Magic Push:** eigene Schaltzeiten und eigene Meldungen, direkt am Gerät eingerichtet
 - ⬆️ **Updates an einem Ort:** Geräte, Apps, Integrationen und Home Assistant in einem Fenster starten
 - 🛟 **Auch wenn Home Assistant selbst ausfällt:** HealthCheck-Dienste wie Healthchecks.io melden, wenn Home Assistant, das Netz oder der Strom weg ist

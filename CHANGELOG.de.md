@@ -7,6 +7,17 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.266.0] - 2026-12-20
+
+Die Meldung bei schwacher Batterie nennt ab Werk den Batterietyp.
+
+### Geändert
+
+- **Batterietyp ab Werk in der Batterie-Meldung:** Der Inhalt der Meldung ist jetzt Stand, Bereich und Batterietyp, zum Beispiel "8 % · Flur · Batterie CR2032". Bestehende Installationen, die den Inhalt schon gespeichert haben, bekommen den Batterietyp einmal dazu; abwählen lässt er sich unter Einstellungen › Überwachung und Meldungen › Batterie › "Inhalt der Meldung", und diese Wahl bleibt. Ohne bekannten Typ fällt die Angabe weg.
+- **Klarere Formulierung:** Der Typ steht mit dem Wort "Batterie" davor ("Batterie 2× AAA"); ein Akku erscheint als "Akku". Die Vorschau in den Einstellungen zeigt dasselbe.
+- **README und Handbuch:** Batterietyp und öffentliche Bibliothek sind beschrieben.
+- **Tests:** `test_init.py` (einmal dazu, abgewählt bleibt abgewählt, neuer Standard), `test_battery.py` (Formulierung Englisch und Deutsch) und die Suite `notify-e2e` (Standard und Vorschau).
+
 ## [2.265.0] - 2026-12-20
 
 Die öffentliche Bibliothek der Batterietypen kommt jetzt aus einer geprüften Kopie in diesem Repository.
@@ -7003,6 +7014,7 @@ Erste Vorabversion.
   GitHub Actions für die Prüfungen von HACS und hassfest sowie die Tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.266.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.266.0
 [2.265.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.265.0
 [2.264.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.264.0
 [2.263.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.263.0

@@ -32,6 +32,9 @@ TEXTS: dict[str, dict[str, str]] = {
         "battery_title": "Batterie schwach: {name}",
         "battery_title_many": "Batterie schwach: {count} Geräte",
         "battery_low": "schwach",
+        # Batterietyp in der Meldung (2.266.0): "Batterie CR2032", "Batterie 2× AAA"; ein Akku nur als "Akku" ("2× Akku")
+        "battery_type_text": "Batterie {type}",
+        "battery_rechargeable": "Akku",
         "persistent_title": "🪫 Device Panel: Batterie schwach",
         "persistent_intro": "Diese Geräte haben eine schwache Batterie (bis {threshold} %):",
         "persistent_intro_own": "Diese Geräte haben eine schwache Batterie (Schwelle je nach Integration oder Gerät):",
@@ -199,6 +202,8 @@ TEXTS: dict[str, dict[str, str]] = {
         "battery_title": "Low battery: {name}",
         "battery_title_many": "Low battery: {count} devices",
         "battery_low": "low",
+        "battery_type_text": "battery {type}",
+        "battery_rechargeable": "Rechargeable",
         "persistent_title": "🪫 Device Panel: low battery",
         "persistent_intro": "These devices have a low battery (up to {threshold} %):",
         "persistent_intro_own": "These devices have a low battery (threshold per integration or device):",

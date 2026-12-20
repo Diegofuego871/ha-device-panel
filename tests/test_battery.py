@@ -341,7 +341,8 @@ async def test_battery_fields(hass: HomeAssistant, watch: BatteryWatch, hass_ws_
     bat = _battery(hass, smoke, "50")
     client = await hass_ws_client(hass)
     await client.send_json({"id": 1, "type": f"{DOMAIN}/get_options"})
-    assert (await client.receive_json())["result"]["values"]["battery_fields"] == ["battery", "area"]
+    # Standard seit 2.266.0: Stand, Bereich und Batterietyp
+    assert (await client.receive_json())["result"]["values"]["battery_fields"] == ["battery", "area", "battery_type"]
     await client.send_json({"id": 2, "type": f"{DOMAIN}/set_options", "values": {
         "battery_push": True, "notify_service": "notify.handy", "battery_fields": ["model", "battery", "integration"],
     }})
@@ -373,7 +374,27 @@ async def test_battery_fields(hass: HomeAssistant, watch: BatteryWatch, hass_ws_
     await watch.async_check()
     hass.states.async_set(bat, "7")
     await watch.async_check()
-    assert calls[-1].data["message"] == "7 % · 9V"
+    # Mit Wort davor (2.266.0), ein Akku nur als "Rechargeable"/"Akku"
+    assert calls[-1].data["message"] == "7 % · battery 9V"
+    await async_set_device_settings(hass, smoke.id, battery_type="2× Rechargeable")
+    hass.states.async_set(bat, "100")
+    await watch.async_check()
+    hass.states.async_set(bat, "7")
+    await watch.async_check()
+    assert calls[-1].data["message"] == "7 % · 2× Rechargeable"
+    hass.config.language = "de"
+    hass.states.async_set(bat, "100")
+    await watch.async_check()
+    hass.states.async_set(bat, "7")
+    await watch.async_check()
+    assert calls[-1].data["message"] == "7 % · 2× Akku"
+    await async_set_device_settings(hass, smoke.id, battery_type="CR2032")
+    hass.states.async_set(bat, "100")
+    await watch.async_check()
+    hass.states.async_set(bat, "7")
+    await watch.async_check()
+    assert calls[-1].data["message"] == "7 % · Batterie CR2032"
+    hass.config.language = "en"
     # Nichts gewählt: der Stand, damit die Meldung nicht leer ist
     await _options(hass, battery_fields=[])
     hass.states.async_set(bat, "100")

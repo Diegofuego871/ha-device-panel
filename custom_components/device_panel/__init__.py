@@ -68,6 +68,7 @@ from .status import StatusWatch
 from .ai_assessment import ASK_ANSWER_MAX, ASK_MAX, ASK_QUESTION_MAX, AiError, async_ask, async_assess, async_clear, async_last, async_preview
 from .ai_prompt import DEFAULT_PROMPT
 from .const import (
+    CONF_BATTERY_FIELDS,
     CONF_NOTIFY_SERVICE_MAGIC,
     CONF_SHOW_TAB_MAGIC,
     CONF_SHOW_TAB_SWITCHES,
@@ -193,6 +194,22 @@ def _migrate_options(hass: HomeAssistant, entry: ConfigEntry) -> None:
         for key in (CONF_STATUS_CPU_MINUTES, CONF_STATUS_RAM_MINUTES, CONF_STATUS_DISK_MINUTES):
             options.setdefault(key, entry.options[LEGACY_STATUS_LOAD_MINUTES])
     hass.config_entries.async_update_entry(entry, options=options)
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """
+    Einmalige Umstellung bestehender Einträge. 1.2 (2.266.0): Der Batterietyp gehört zum Inhalt der Batterie-Meldung; wer den Inhalt
+    schon gespeichert hat, bekommt ihn einmal dazu (abwählbar wie jede Angabe). Danach bleibt die Wahl des Nutzers unangetastet.
+    """
+    if entry.version > 1:
+        return False
+    if entry.minor_version < 2:
+        options = dict(entry.options)
+        fields = options.get(CONF_BATTERY_FIELDS)
+        if isinstance(fields, list) and "battery_type" not in fields:
+            options[CONF_BATTERY_FIELDS] = [*fields, "battery_type"]
+        hass.config_entries.async_update_entry(entry, options=options, minor_version=2)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

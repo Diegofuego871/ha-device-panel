@@ -74,7 +74,7 @@ async def test_new_install_starts_with_start_values(hass: HomeAssistant, hass_ws
     await client.send_json({"id": 1, "type": f"{DOMAIN}/get_options"})
     values = (await client.receive_json())["result"]["values"]
     assert values["notify_fields"] == ["area", "integration", "connection", "since", "battery"]
-    assert values["battery_fields"] == ["battery", "area", "integration"]
+    assert values["battery_fields"] == ["battery", "area", "integration", "battery_type"]
     assert values["hide_chips"] == ["override"]
     assert values["hide_connections"] == []
     # Tägliche Suche nach Panel-Updates (seit 2.251.0): bei einer neuen Installation aus, damit niemand mit Meldungen unter Reparaturen genervt wird
@@ -89,6 +89,30 @@ async def test_new_install_starts_with_start_values(hass: HomeAssistant, hass_ws
     assert values_from(other.options)["hide_chips"] == []
     # ... auch bei der täglichen Suche nach Updates: bestehende Installationen ohne gespeicherten Wert behalten "an" (nur neue starten mit "aus")
     assert values_from(other.options)["update_check"] is True
+
+
+async def test_migration_adds_battery_type_once(hass: HomeAssistant) -> None:
+    """1.2 (2.266.0): Ein gespeicherter Inhalt der Batterie-Meldung bekommt den Batterietyp einmal dazu; danach bleibt die Wahl."""
+    entry = MockConfigEntry(domain=DOMAIN, title="Device Panel", version=1, minor_version=1, options={"status_notify": False, "battery_fields": ["battery", "model"]})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.minor_version == 2 and entry.options["battery_fields"] == ["battery", "model", "battery_type"]
+    # Abgewählt bleibt abgewählt (keine zweite Umstellung)
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "battery_fields": ["battery"]})
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.options["battery_fields"] == ["battery"]
+
+
+async def test_migration_without_stored_fields(hass: HomeAssistant) -> None:
+    """Ohne gespeicherten Inhalt gilt der neue Standard (mit Batterietyp); die Umstellung schreibt nichts dazu."""
+    entry = MockConfigEntry(domain=DOMAIN, title="Device Panel", version=1, minor_version=1, options={"status_notify": False})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.minor_version == 2 and "battery_fields" not in entry.options
+    assert values_from(entry.options)["battery_fields"] == ["battery", "area", "battery_type"]
 
 
 async def test_remove_deletes_own_files(hass: HomeAssistant, hass_ws_client, hass_storage, freezer) -> None:

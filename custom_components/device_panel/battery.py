@@ -271,6 +271,12 @@ class BatteryWatch:
         # Schwächste zuerst; nur "schwach" ohne Prozent ganz vorne.
         return sorted(ids, key=lambda d: (low[d]["level"] if low[d]["level"] is not None else -1, str(low[d]["name"]).lower()))
 
+    def _type_text(self, value: str) -> str:
+        """Batterietyp für die Meldung: "Batterie CR2032"; "Rechargeable" (so steht es in der öffentlichen Bibliothek) als "Akku"."""
+        if value.rsplit(" ", 1)[-1] == "Rechargeable":
+            return value[: -len("Rechargeable")] + push.text(self.hass, "battery_rechargeable")
+        return push.text(self.hass, "battery_type_text", type=value)
+
     def _level_text(self, level: int | None) -> str:
         return f"{level} %" if level is not None else push.text(self.hass, "battery_low")
 
@@ -288,7 +294,8 @@ class BatteryWatch:
                 return item.get("area")
             if field == "battery_type":
                 # Batterietyp (seit 2.263.0): der eigene Wert des Geräts, sonst Battery Notes
-                return battery_type_of(self.hass, dev, device_settings(self.hass).get("battery_type", {}))
+                value = battery_type_of(self.hass, dev, device_settings(self.hass).get("battery_type", {}))
+                return self._type_text(value) if value else None
             return facts.get(field)
 
         extra = [value for field in fields if field != "battery" and (value := value_of(field))]

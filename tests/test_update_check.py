@@ -182,7 +182,7 @@ async def test_options_from_panel_and_issue_follows(hass: HomeAssistant, entry, 
         "notify_exclude_integrations": [],
         "persistent_exclude_integrations": [],
         "battery_push_exclude_integrations": [],
-        "battery_fields": ["battery", "area"],
+        "battery_fields": ["battery", "area", "battery_type"],
         "notify_new": False,
         "new_window": 5,
         "new_persistent": False,
@@ -375,7 +375,7 @@ async def test_options_flow(hass: HomeAssistant, entry) -> None:
     )
     assert entry.options["notify_delay"] == 15 and entry.options["notify_fields"] == ["area", "model"]
     # Batterie (0.34.0): Inhalt in fester Reihenfolge, Push pro Integration.
-    assert entry.options["battery_fields"] == ["battery", "area"] and entry.options["battery_push_exclude_integrations"] == []
+    assert entry.options["battery_fields"] == ["battery", "area", "battery_type"] and entry.options["battery_push_exclude_integrations"] == []
     result = await hass.config_entries.options.async_init(entry.entry_id)
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"battery_fields": ["model", "battery"]})
     assert entry.options["battery_fields"] == ["battery", "model"]

@@ -13,7 +13,7 @@ PANEL_HTML_FILE = "panel.html"
 STATIC_URL_PATH = f"/{DOMAIN}"
 PANEL_STATIC_URL_PATH = f"{STATIC_URL_PATH}/panel"
 # Cache-Buster: bei jeder Änderung unter panel/ von Hand erhöhen.
-PANEL_VERSION = "592"
+PANEL_VERSION = "593"
 PANEL_PAGE_URL = f"{PANEL_STATIC_URL_PATH}/{PANEL_HTML_FILE}?v={PANEL_VERSION}"
 # Einstieg des eigenen Panels (seit 2.259.0, Home Assistant ab 2026.9)
 PANEL_ENTRY_FILE = "entry.js"
@@ -263,7 +263,8 @@ CONF_BATTERY_PUSH_EXCLUDE = "battery_push_exclude_integrations"
 CONF_BATTERY_FIELDS = "battery_fields"
 # battery_type: Batterietyp wie "CR2032" (seit 2.263.0, eigener Wert oder Battery Notes; ohne Typ entfällt die Angabe)
 BATTERY_FIELDS = ("battery", "area", "integration", "model", "battery_type")
-DEFAULT_BATTERY_FIELDS = ("battery", "area")
+# Batterietyp seit 2.266.0 ab Werk dabei: wer eine Batterie kaufen muss, sieht gleich welche (fehlt der Typ, fällt die Angabe weg)
+DEFAULT_BATTERY_FIELDS = ("battery", "area", "battery_type")
 # Erst wieder melden, wenn die Batterie zwischendurch so viele Prozentpunkte
 # über der Schwelle war (Batteriewechsel), sonst meldet ein Wert, der um die
 # Schwelle pendelt, immer wieder.
@@ -602,7 +603,7 @@ NEW_INSTALL_OPTIONS = {
     # schaltet sie ein (Einstellungen › Panel › Updates). Bestehende Installationen behalten den Standard "an" (DEFAULT_UPDATE_CHECK).
     CONF_UPDATE_CHECK: False,
     CONF_NOTIFY_FIELDS: ["area", "integration", "connection", "since", "battery"],
-    CONF_BATTERY_FIELDS: ["battery", "area", "integration"],
+    CONF_BATTERY_FIELDS: ["battery", "area", "integration", "battery_type"],
     CONF_HIDE_CHIPS: ["override"],
     # Bluetooth-Tracker legen laufend Geräte an (Handys in der Nähe): kein Push bei neuen Geräten.
     CONF_NEW_EXCLUDE: ["ibeacon"],

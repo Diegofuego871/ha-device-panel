@@ -34,6 +34,7 @@
 - 🔔 **Notifications without automations:** one default for all devices, exceptions per integration, label or device, with quiet hours and a summary
 - 📈 **History per device:** every outage with its duration, up to 12 months, plus the likely cause when several devices fail together
 - 🔋 **Battery and signal:** warning thresholds, battery history with a forecast, signal history and the radio path for Bluetooth and Thread
+- 🪫 **Which battery it takes:** the battery type of each device (e.g. CR2032 or 2× AAA), from a built-in public library of more than 2400 devices, from Battery Notes or entered by you; as a column and filter, and right in the low-battery notification
 - ⏱️ **Routines and Magic Push:** your own switching times and your own notifications, set up right at the device
 - ⬆️ **Updates in one place:** start devices, apps, integrations and Home Assistant from one window
 - 🛟 **Even when Home Assistant itself fails:** HealthCheck services such as Healthchecks.io tell you when Home Assistant, the network or the power is gone

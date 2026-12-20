@@ -127,6 +127,8 @@ _UNITS = {CONF_OFFLINE_AFTER: "min", CONF_STARTUP_GRACE: "min", CONF_BATTERY_LOW
 
 class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 1
+    # 2: Batterietyp in der Batterie-Meldung (2.266.0), einmal für bestehende Einträge nachgetragen (__init__.async_migrate_entry)
+    MINOR_VERSION = 2
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None

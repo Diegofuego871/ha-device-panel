@@ -2648,6 +2648,12 @@ class DevicePanel extends HTMLElement {
     return String(v ?? "").replace(/\bRechargeable\b/, this._t("btRechargeable"));
   }
 
+  // Batterietyp in der Meldung (wie battery.py _type_text): "Batterie CR2032", ein Akku nur "Akku" ("2× Akku")
+  _btPushText(v) {
+    const s = String(v ?? "");
+    return /(^|\s)Rechargeable$/.test(s) ? this._btText(s) : this._t("fieldBatType", s);
+  }
+
   _btLabel(sel, groups) {
     const names = groups.flatMap((g) => g.items).filter((x) => sel.has(x.id)).map((x) => x.name);
     return names.length && names.length <= 2 && names.length === sel.size ? names.join(", ") : this._t("btMany", sel.size);
@@ -9896,7 +9902,7 @@ class DevicePanel extends HTMLElement {
           : f === "integration"
             ? sample(dev?.integration ? this._integName(dev) : "", t("pvSampleInteg"))
             : f === "battery_type"
-              ? sample(devBatType(dev) ? this._btText(devBatType(dev)) : "", "CR2032")
+              ? sample(devBatType(dev) ? this._btPushText(devBatType(dev)) : "", this._btPushText("CR2032"))
               : sample([dev?.manufacturer, dev?.model].filter(Boolean).join(" "), t("pvSampleModel"))
     );
     // Nichts gewählt: das Backend schickt den Stand.

@@ -11,6 +11,10 @@ Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 
 - `charge.py` `known_rechargeable`: Lademeldung gilt (global + Gerät/Integration), oder am Gerät ausdrücklich "Ein", oder Live-Aktivität für das Gerät an; `rechargeable()` und `charging_of()` nutzen sie (vorher nur `enabled()` mit globalem Schalter). Test `test_rechargeable_by_device_charge_or_live`.
 
+## Stand (2.266.0, Batterietyp ab Werk in der Batterie-Meldung)
+
+- Nutzer: Batterietyp gleich in die Push-Mitteilung. `DEFAULT_BATTERY_FIELDS` und `NEW_INSTALL_OPTIONS` mit `battery_type`; einmalige Umstellung über `ConfigFlow.MINOR_VERSION = 2` und `async_migrate_entry` (gespeicherte Liste bekommt `battery_type` dazu, danach nie wieder). Text `battery.py` `_type_text` ("Batterie CR2032", Akku als "Akku"), Vorschau `_btPushText`. README DE/EN mit eigener Zeile zum Batterietyp.
+
 ## Stand (2.265.0, eigene Kopie der öffentlichen Bibliothek)
 
 - Nutzer: Bibliothek im eigenen Repository führen, täglich abgleichen, Nutzer sollen nur diesem Repository vertrauen. Workflow `.github/workflows/battery-library.yml` (täglich 02:41 UTC, `workflow_dispatch`), Prüfung `.github/scripts/battery_library_sync.py` (nur Standardbibliothek; Exit 1 = nicht übernommen), Ablage `data/battery_library.json` (ein Gerät pro Zeile) mit `data/LICENSE-battery-library` (MIT, nicht ändern). Bremse: weniger als 500 Geräte oder mehr als 20 % weniger als bisher. `battery_library.URL` zeigt auf die eigene Datei.

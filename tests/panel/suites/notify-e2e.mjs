@@ -23,7 +23,7 @@ const TEXT = {
     fields: "Bereich|Integration|Verbindungsart|Offline seit|Empfang zuletzt|Batterie zuletzt|Hersteller / Modell", title: "🔴 Ausgefallen: Temperatur Keller", fieldsLabel: "Inhalt der Ausfall-Meldung", noteBattery: "eigenen Inhalt im Reiter \"Batterie\"",
     since: /^seit \d\d:\d\d$/, battery: "Batterie 0 %", actions: "Öffnen|24 Std. stumm", invented: "-72 dBm|64 %", exampleNote: "Kursiv: Beispielwert", range: "Erlaubt: 1 bis 1440",
     outageShort: "Sobald \"Erst melden nach\" um ist, an das Ziel im Reiter \"Allgemein\".",
-    bFields: "Stand|Bereich|Integration|Hersteller / Modell|Batterietyp", bTitle: "🪫 Batterie schwach: Temperatur Keller", bText: "0 % · Keller", bTextInteg: "0 % · Keller · BTHome",
+    bFields: "Stand|Bereich|Integration|Hersteller / Modell|Batterietyp", bTitle: "🪫 Batterie schwach: Temperatur Keller", bText: "0 % · Keller · Batterie CR2032", bTextInteg: "0 % · Keller · BTHome · Batterie CR2032",
     popBatPushOff: "Push für die Integration aus", muted: /^Stumm bis /, notifyOn: "Globale Einstellung",
     stdTarget: "Standard (mobile_app_testhandy)", stdTargetNone: "Standard (kein Ziel)", recipient: "Empfänger",
   },
@@ -37,7 +37,7 @@ const TEXT = {
     fields: "Area|Integration|Connection type|Offline since|Last signal|Last battery level|Manufacturer / model", title: "🔴 Offline: Temperatur Keller", fieldsLabel: "Content of the outage notification", noteBattery: "own content in the tab \"Battery\"",
     since: /^since \d\d:\d\d( [AP]M)?$/, battery: "battery 0 %", actions: "Open|Mute 24 h", invented: "-72 dBm|64 %", exampleNote: "Italic: example value", range: "Allowed: 1 to 1440",
     outageShort: "Once \"Report only after\" has passed, to the target in the tab \"General\".",
-    bFields: "Level|Area|Integration|Manufacturer / model|Battery type", bTitle: "🪫 Low battery: Temperatur Keller", bText: "0 % · Keller", bTextInteg: "0 % · Keller · BTHome",
+    bFields: "Level|Area|Integration|Manufacturer / model|Battery type", bTitle: "🪫 Low battery: Temperatur Keller", bText: "0 % · Keller · battery CR2032", bTextInteg: "0 % · Keller · BTHome · battery CR2032",
     popBatPushOff: "Push off for the integration", muted: /^Muted until /, notifyOn: "Global setting",
     stdTarget: "Default (mobile_app_testhandy)", stdTargetNone: "Default (no target)", recipient: "Recipient",
   },
@@ -172,15 +172,16 @@ for (const lang of ["de", "en"]) {
 
     // Batterie: Inhalt der Meldung mit Vorschau (seit 0.34.0 anpassbar)
     await tab("battery");
-    check(`[${tag}] Batterie: 5 Schalter, Standard Stand und Bereich`, (await ev(`return [...r.querySelectorAll('input[data-bfield]')].map(i=>i.closest(".nf-item").firstElementChild.textContent).join("|")`)) === T.bFields && (await ev(`return [...r.querySelectorAll("input[data-bfield]:checked")].map(i=>i.dataset.bfield).join()`)) === "battery,area");
+    check(`[${tag}] Batterie: 5 Schalter, Standard Stand, Bereich und Batterietyp (seit 2.266.0)`, (await ev(`return [...r.querySelectorAll('input[data-bfield]')].map(i=>i.closest(".nf-item").firstElementChild.textContent).join("|")`)) === T.bFields && (await ev(`return [...r.querySelectorAll("input[data-bfield]:checked")].map(i=>i.dataset.bfield).join()`)) === "battery,area,battery_type");
     check(`[${tag}] Vorschau erst mit Push`, !(await ev(`return !!r.querySelector(".pv")`)));
     await tap('.switch input[data-opt="battery_push"]');
-    check(`[${tag}] Vorschau: schwächstes Gerät, Stand · Bereich`, await wait(`return !!r.querySelector(".pv-card")`) && (await text(".pv-title")) === T.bTitle && (await pvText()) === T.bText, `${await text(".pv-title")} / ${await pvText()}`);
+    check(`[${tag}] Vorschau: schwächstes Gerät, Stand · Bereich · Batterietyp`, await wait(`return !!r.querySelector(".pv-card")`) && (await text(".pv-title")) === T.bTitle && (await pvText()) === T.bText, `${await text(".pv-title")} / ${await pvText()}`);
     await tap('input[data-bfield="integration"]');
     check(`[${tag}] Vorschau mit Integration`, (await pvText()) === T.bTextInteg, await pvText());
     await tap('input[data-bfield="battery"]');
     await tap('input[data-bfield="area"]');
     await tap('input[data-bfield="integration"]');
+    await tap('input[data-bfield="battery_type"]');
     check(`[${tag}] nichts gewählt: der Stand`, (await pvText()) === "0 %", await pvText());
     await tap('input[data-bfield="model"]');
     await tap('input[data-bfield="battery"]');
