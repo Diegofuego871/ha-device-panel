@@ -318,6 +318,7 @@
     {"manufacturer": "Aqara", "model": "Presence sensor FP300 (PS-S04D)", "hw_version": "lumi.sensor_occupy.agl8", "battery_type": "CR2450", "battery_quantity": 2},
     {"manufacturer": "Aqara", "model": "PS-S04D", "battery_type": "CR2450", "battery_quantity": 2},
     {"manufacturer": "Aqara", "model": "Radiator Thermostat E1", "model_id": "SRTS-A01", "battery_type": "AA", "battery_quantity": 2},
+    {"manufacturer": "Aqara", "model": "Radiator Thermostat W600", "model_id": "18437", "battery_type": "AA", "battery_quantity": 2},
     {"manufacturer": "Aqara", "model": "Radiator thermostat W600", "model_id": "WT-A03E", "battery_type": "AA", "battery_quantity": 2},
     {"manufacturer": "Aqara", "model": "Roller shade driver E1", "model_id": "ZNJLBL01LM", "battery_type": "Rechargeable"},
     {"manufacturer": "Aqara", "model": "Roller shade driver E1 (ZNJLBL01LM)", "battery_type": "Rechargeable"},
