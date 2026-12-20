@@ -1,10 +1,13 @@
 """
-Batterietyp aus der Bibliothek (seit 2.264.0): die offene Gerätebibliothek von Battery Notes (andrew-codechimp/HA-Battery-Notes,
+Batterietyp aus der öffentlichen Bibliothek (seit 2.264.0): die Gerätebibliothek von Battery Notes (andrew-codechimp/HA-Battery-Notes,
 MIT-Lizenz, Copyright Andrew Jackson) als dritte Quelle nach dem eigenen Wert und Battery Notes selbst.
 
+Seit 2.265.0 lädt die Integration nur noch die eigene, geprüfte Kopie in diesem Repository (data/battery_library.json); der Workflow
+battery-library.yml gleicht sie täglich mit der Quelle ab (.github/scripts/battery_library_sync.py). Die Nutzer vertrauen so nur diesem
+Repository, und verschwindet die Quelle, bleibt der letzte Stand und lässt sich hier weiterführen.
+
 Nur ohne installiertes Battery Notes: Battery Notes nutzt dieselbe Bibliothek, was es nicht findet, findet das Panel auch nicht. Geladen wird
-die Datei einmal am Tag von GitHub (nicht vom Server des Autors, den er selbst bezahlt), nur solange die Option "battery_library" an ist
-(Standard). Gesendet wird nichts, die Anfrage holt nur die öffentliche Datei. Die letzte gelungene Fassung liegt in .storage, damit die Werte
+die Datei einmal am Tag, nur solange die Option "battery_library" an ist (Standard). Gesendet wird nichts, die Anfrage holt nur die öffentliche Datei. Die letzte gelungene Fassung liegt in .storage, damit die Werte
 auch ohne Netz und gleich nach einem Neustart gelten.
 
 Die Zuordnung folgt Battery Notes (library.py, get_device_battery_details): Hersteller und Modell wie im Geräteregister (Gross- und
@@ -33,8 +36,8 @@ from .http_limit import read_limited
 
 _LOGGER = logging.getLogger(__name__)
 
-URL = "https://raw.githubusercontent.com/andrew-codechimp/HA-Battery-Notes/main/library/library.json"
-SOURCE_URL = "https://github.com/andrew-codechimp/HA-Battery-Notes"
+URL = "https://raw.githubusercontent.com/Diegofuego871/ha-device-panel/main/data/battery_library.json"
+SOURCE_URL = "https://github.com/Diegofuego871/ha-device-panel/tree/main/data"
 BN_DOMAIN = "battery_notes"
 DATA_KEY = f"{DOMAIN}_battery_library"
 STORE_KEY = f"{DOMAIN}.battery_library"

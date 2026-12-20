@@ -7,6 +7,15 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.265.0] - 2026-12-20
+
+The public library of battery types now comes from a checked copy in this repository.
+
+### Changed
+
+- **Own copy of the public library:** the panel no longer loads the library of battery types from the Battery Notes project, but from `data/battery_library.json` in this repository. A GitHub workflow syncs it with the source every day and only takes over what passes a check: valid JSON, known fields, short texts without control characters, at most 5 MB, at least 500 devices and not more than 20 % fewer than before. Otherwise the run fails and the previous file stays. So users only rely on this repository, and if the source disappears, the last version stays and can be continued here. The licence of the library (MIT, Andrew Jackson) is next to it in `data/LICENSE-battery-library`. The version already loaded stays in use until the first download from the new address.
+- **Tests:** `test_library_sync.py` (check of the sync, rejected files, brake on shrinking, file in the repository valid for the integration).
+
 ## [2.264.0] - 2026-12-20
 
 The battery type also comes from a public library of battery types, without installing another integration.
@@ -6893,6 +6902,7 @@ First pre-release.
   GitHub Actions for HACS/hassfest validation and tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.265.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.265.0
 [2.264.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.264.0
 [2.263.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.263.0
 [2.262.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.262.2

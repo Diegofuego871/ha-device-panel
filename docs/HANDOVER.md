@@ -11,6 +11,12 @@ Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 
 - `charge.py` `known_rechargeable`: Lademeldung gilt (global + Gerät/Integration), oder am Gerät ausdrücklich "Ein", oder Live-Aktivität für das Gerät an; `rechargeable()` und `charging_of()` nutzen sie (vorher nur `enabled()` mit globalem Schalter). Test `test_rechargeable_by_device_charge_or_live`.
 
+## Stand (2.265.0, eigene Kopie der öffentlichen Bibliothek)
+
+- Nutzer: Bibliothek im eigenen Repository führen, täglich abgleichen, Nutzer sollen nur diesem Repository vertrauen. Workflow `.github/workflows/battery-library.yml` (täglich 02:41 UTC, `workflow_dispatch`), Prüfung `.github/scripts/battery_library_sync.py` (nur Standardbibliothek; Exit 1 = nicht übernommen), Ablage `data/battery_library.json` (ein Gerät pro Zeile) mit `data/LICENSE-battery-library` (MIT, nicht ändern). Bremse: weniger als 500 Geräte oder mehr als 20 % weniger als bisher. `battery_library.URL` zeigt auf die eigene Datei.
+- Fällt die Quelle weg: Datei hier von Hand weiterführen (Prüfskript lokal: `python3 .github/scripts/battery_library_sync.py QUELLE data/battery_library.json`); die Prüfung auf scharfes S in `tests/check.sh` nimmt die fremden Dateien aus.
+- Schlägt der Workflow an der Bremse an: Quelle ansehen; ist die Schrumpfung echt, die Datei einmal von Hand übernehmen (Bremse gilt gegen den bisherigen Stand).
+
 ## Stand (2.264.0, Batterietyp aus der öffentlichen Bibliothek)
 
 - Nutzer: dritte Quelle ohne installiertes Battery Notes, mit Schalter (Standard an). `battery_library.py`: `library.json` von raw.githubusercontent.com (nicht vom Server des Autors), alle 24 h, nach Fehlern 1, 2, 4 … h (höchstens 24 h, `retry_after`), erste Prüfung 90 s nach dem Start; gespeichert in `.storage/device_panel.battery_library`; Zuordnung wie Battery Notes (`library.py` `get_device_battery_details`), `MANUAL` weg, `ignored_domains` beachtet. Option `battery_library` (BOOL_OPTIONS, Sicherung über das Schema). Feld `battery_type_lib` in `list_devices`, `battery_type_of` mit Rückfall, `get_options` liefert `battery_library` (Stand).

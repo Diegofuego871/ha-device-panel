@@ -1,0 +1,51 @@
+name: Battery library
+
+# Öffentliche Bibliothek der Batterietypen (seit 2.265.0): täglicher Abgleich der eigenen, geprüften Kopie in data/battery_library.json
+# mit der Gerätebibliothek von Battery Notes (MIT, siehe data/LICENSE-battery-library). Die Integration lädt nur diese Kopie.
+# Was nicht durch die Prüfung kommt (kaputt, zu gross, stark geschrumpft), wird nicht übernommen: der Lauf schlägt fehl und die
+# bisherige Datei bleibt. Die Prüfung steht in .github/scripts/battery_library_sync.py.
+on:
+  schedule:
+    - cron: "41 2 * * *"
+  workflow_dispatch:
+
+# Schreibrecht nur für diesen Lauf, damit er die Datei auf main ablegen kann. Ein Push mit dem Standard-Token
+# löst keine weiteren Läufe (Tests, Prüfungen) aus.
+permissions:
+  contents: write
+
+concurrency:
+  group: battery-library
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sync battery library
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Download
+        run: |
+          # Höchstens 5 MB (die Prüfung lehnt Grösseres ohnehin ab)
+          curl -fsS --retry 3 --max-time 120 --max-filesize 5000000 -o /tmp/upstream.json \
+            https://raw.githubusercontent.com/andrew-codechimp/HA-Battery-Notes/main/library/library.json
+
+      - name: Check and copy
+        run: python3 .github/scripts/battery_library_sync.py /tmp/upstream.json data/battery_library.json
+
+      - name: Commit if changed
+        run: |
+          git diff --quiet -- data/battery_library.json && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/battery_library.json
+          git commit -m "Battery library: update from upstream"
+          # main kann sich während des Laufs bewegt haben (anderer Lauf, Push): erst nachziehen, dann pushen
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep 10
+          done
+          exit 1

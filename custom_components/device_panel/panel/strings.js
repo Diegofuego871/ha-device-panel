@@ -144,7 +144,7 @@ export const STRINGS = {
     optBatLibOn: "Das Panel lädt einmal am Tag die öffentliche Bibliothek der Batterietypen und ergänzt den Typ, wo er fehlt.",
     optBatLibOff: "Aus: kein Abruf. Der Batterietyp kommt nur aus Battery Notes oder deinem eigenen Wert.",
     optBatLibInfo:
-      "Die öffentliche Bibliothek nennt für über 2000 Geräte den Batterietyp; die Community pflegt sie im Projekt Battery Notes (github.com/andrew-codechimp/HA-Battery-Notes, MIT-Lizenz). Das Panel lädt die Datei einmal am Tag von GitHub und ordnet die Geräte über Hersteller und Modell zu; gesendet wird nichts. Ist der Abruf gestört, gilt der zuletzt geladene Stand weiter. Ist Battery Notes installiert, gelten dessen Werte und die Bibliothek ruht. Ein eigener Wert am Gerät geht immer vor.",
+      "Die öffentliche Bibliothek nennt für über 2000 Geräte den Batterietyp; die Community pflegt sie im Projekt Battery Notes (github.com/andrew-codechimp/HA-Battery-Notes, MIT-Lizenz). Device Panel führt eine geprüfte Kopie im eigenen Repository und gleicht sie täglich ab. Das Panel lädt die Datei einmal am Tag von dort und ordnet die Geräte über Hersteller und Modell zu; gesendet wird nichts. Ist der Abruf gestört, gilt der zuletzt geladene Stand weiter. Ist Battery Notes installiert, gelten dessen Werte und die Bibliothek ruht. Ein eigener Wert am Gerät geht immer vor.",
     batLibBn: "Battery Notes ist installiert: es liefert den Batterietyp, die öffentliche Bibliothek ruht.",
     batLibLoaded: (n, when) => `Kennt ${n} Geräte, geladen ${when}.`,
     batLibWaiting: "Noch nicht geladen; das geschieht kurz nach dem Start, danach einmal am Tag.",
@@ -3658,7 +3658,7 @@ export const STRINGS = {
     optBatLibOn: "The panel loads the public library of battery types once a day and fills in the type where it is missing.",
     optBatLibOff: "Off: nothing is downloaded. The battery type only comes from Battery Notes or your own value.",
     optBatLibInfo:
-      "The public library lists the battery type of more than 2000 devices; the community maintains it in the Battery Notes project (github.com/andrew-codechimp/HA-Battery-Notes, MIT licence). The panel loads the file once a day from GitHub and matches devices by manufacturer and model; nothing is sent. If the download fails, the last loaded version stays in use. If Battery Notes is installed, its values apply and the library rests. An own value on the device always comes first.",
+      "The public library lists the battery type of more than 2000 devices; the community maintains it in the Battery Notes project (github.com/andrew-codechimp/HA-Battery-Notes, MIT licence). Device Panel keeps a checked copy in its own repository and syncs it daily. The panel loads the file once a day from there and matches devices by manufacturer and model; nothing is sent. If the download fails, the last loaded version stays in use. If Battery Notes is installed, its values apply and the library rests. An own value on the device always comes first.",
     batLibBn: "Battery Notes is installed: it provides the battery type, the public library rests.",
     batLibLoaded: (n, when) => `Knows ${n} devices, loaded ${when}.`,
     batLibWaiting: "Not loaded yet; this happens shortly after the start, then once a day.",

@@ -7,6 +7,15 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.265.0] - 2026-12-20
+
+Die öffentliche Bibliothek der Batterietypen kommt jetzt aus einer geprüften Kopie in diesem Repository.
+
+### Geändert
+
+- **Eigene Kopie der öffentlichen Bibliothek:** Das Panel lädt die Bibliothek der Batterietypen nicht mehr aus dem Projekt Battery Notes, sondern aus `data/battery_library.json` in diesem Repository. Ein GitHub-Workflow gleicht sie jeden Tag mit der Quelle ab und übernimmt nur, was eine Prüfung besteht: gültiges JSON, bekannte Felder, kurze Texte ohne Steuerzeichen, höchstens 5 MB, mindestens 500 Geräte und nicht mehr als 20 % weniger als bisher. Sonst schlägt der Lauf fehl und die bisherige Datei bleibt. So vertrauen die Nutzer nur diesem Repository, und verschwindet die Quelle, bleibt der letzte Stand und lässt sich hier weiterführen. Die Lizenz der Bibliothek (MIT, Andrew Jackson) liegt daneben in `data/LICENSE-battery-library`. Die schon geladene Fassung gilt bis zum ersten Abruf von der neuen Adresse weiter.
+- **Tests:** `test_library_sync.py` (Prüfung des Abgleichs, abgelehnte Dateien, Bremse beim Schrumpfen, Datei im Repository gültig für die Integration).
+
 ## [2.264.0] - 2026-12-20
 
 Der Batterietyp kommt auch aus einer öffentlichen Bibliothek der Batterietypen, ohne eine weitere Integration zu installieren.
@@ -6994,6 +7003,7 @@ Erste Vorabversion.
   GitHub Actions für die Prüfungen von HACS und hassfest sowie die Tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.265.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.265.0
 [2.264.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.264.0
 [2.263.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.263.0
 [2.262.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.262.2

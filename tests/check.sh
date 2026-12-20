@@ -25,9 +25,10 @@ static() {
   for f in custom_components/device_panel/panel/*.js; do
     node --input-type=module --check < "$f" || { echo "Syntax: $f"; bad=1; }
   done
-  # Schweizer Rechtschreibung: kein scharfes S in Textdateien (CLAUDE.md nennt das Zeichen in der Regel selbst, der Nachbau braucht es in einem Suchmuster, ein Test prüft damit eine Datei)
+  # Schweizer Rechtschreibung: kein scharfes S in Textdateien (CLAUDE.md nennt das Zeichen in der Regel selbst, der Nachbau braucht es in einem Suchmuster, ein Test prüft damit eine Datei;
+  # die Kopie der öffentlichen Bibliothek und ihre Lizenz sind fremde Texte, die unverändert bleiben)
   local hits
-  hits=$(git grep -lI "$(printf '\xc3\x9f')" -- . ':!CLAUDE.md' ':!tests/panel/sim/ha-sim.html' ':!tests/check.sh' ':!tests/test_dashboard_card.py' || true)
+  hits=$(git grep -lI "$(printf '\xc3\x9f')" -- . ':!CLAUDE.md' ':!tests/panel/sim/ha-sim.html' ':!tests/check.sh' ':!tests/test_dashboard_card.py' ':!data/battery_library.json' ':!data/LICENSE-battery-library' || true)
   [ -z "$hits" ] || { echo "Scharfes S in: $hits"; bad=1; }
   return $bad
 }
