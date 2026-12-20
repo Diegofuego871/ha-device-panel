@@ -9,7 +9,7 @@ import pytest
 
 # Beim Sammeln importieren wie die Testmodule: später ist custom_components
 # je nach Reihenfolge schon das Testpaket von Home Assistant.
-from custom_components.device_panel import battery_guard, update_check
+from custom_components.device_panel import battery_guard, battery_library, update_check
 
 # Echte Abfrage (vor dem Patch), für Tests mit aioclient_mock.
 REAL_GET_JSON = update_check._async_get_json
@@ -49,6 +49,22 @@ def github_offline():
 
     with patch.object(update_check, "_async_get_json", fake):
         yield GITHUB
+
+
+@pytest.fixture(autouse=True)
+def battery_library_offline():
+    """
+    Kein echter Abruf der Bibliothek der Batterietypen (seit 2.264.0): Tests mit Zeitsprüngen lösen die Stunden-Prüfung aus.
+    Tests setzen den Inhalt über das zurückgegebene Wörterbuch ({"raw": bytes} oder {"error": "..."}) und zählen die Abrufe.
+    """
+    state: dict[str, Any] = {"raw": None, "error": "offline", "calls": 0}
+
+    async def fake(_hass):
+        state["calls"] += 1
+        return (state["raw"], None) if state["raw"] is not None else (None, state["error"])
+
+    with patch.object(battery_library, "_async_download", fake):
+        yield state
 
 
 @pytest.fixture(autouse=True)

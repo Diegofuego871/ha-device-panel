@@ -7,6 +7,21 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.264.0] - 2026-12-20
+
+Der Batterietyp kommt auch aus einer öffentlichen Bibliothek der Batterietypen, ohne eine weitere Integration zu installieren.
+
+### Hinzugefügt
+
+- **Batterietyp aus der öffentlichen Bibliothek:** Ohne Battery Notes lädt das Panel einmal am Tag die öffentliche Bibliothek der Batterietypen (über 2000 Geräte, gepflegt von der Community im Projekt Battery Notes, github.com/andrew-codechimp/HA-Battery-Notes, MIT-Lizenz) von GitHub und ordnet die Geräte über Hersteller und Modell zu; widersprechen sich mehrere Einträge, gilt keiner. Reihenfolge: eigener Wert, dann Battery Notes, dann die öffentliche Bibliothek. Gesendet wird nichts. Kachel, Spalte, Filter und Batterie-Meldung nutzen den Wert; die Kachel nennt die Herkunft "aus der öffentlichen Bibliothek", in den Einstellungen des Geräts die Pille "Öffentliche Bibliothek", grau steht er im leeren Feld. "Rechargeable" zeigt das Panel als "Akku".
+- **Störungen beim Abruf:** Die zuletzt geladene Fassung wird gespeichert und gilt weiter: ohne Netz, wenn die Datei nicht erreichbar oder kaputt ist, und nach einem Neustart. Das Panel versucht es nach einer Stunde wieder, bei anhaltender Störung in sich verdoppelnden Abständen bis einmal am Tag.
+- **Schalter "Öffentliche Bibliothek":** Einstellungen › Überwachung und Meldungen › Batterie, Abschnitt "Batterietyp", standardmässig an. Aus: kein Abruf. Darunter steht, wie viele Geräte die Bibliothek kennt und wann sie geladen wurde, nach einer Störung der Grund und der Stand, der weiter gilt, oder dass Battery Notes installiert ist und die Bibliothek ruht. Der Schalter gehört zur Sicherung.
+- **Tests:** `test_battery_library.py` (Datei lesen, Zuordnung wie Battery Notes, Abruf einmal am Tag, ein Fehler behält die alte Fassung, wachsende Pause nach Fehlschlägen, aus oder mit Battery Notes kein Abruf, gespeicherte Fassung nach einem Neustart) und die Suite `battype-e2e` (Herkunft "Öffentliche Bibliothek", Battery Notes zuerst, Schalter, Hinweis bei Störung).
+
+### Behoben
+
+- **Platzhalter abgeschnitten:** Auf schmalen Handys war der Platzhalter "z. B. CR2032 oder 2× AAA" im Feld "Batterietyp" abgeschnitten. Er heisst jetzt "z. B. CR2032".
+
 ## [2.263.0] - 2026-12-20
 
 Das Panel zeigt, welche Batterie ein Gerät braucht, aus Battery Notes oder als eigener Wert (Issue #10).
@@ -6979,6 +6994,7 @@ Erste Vorabversion.
   GitHub Actions für die Prüfungen von HACS und hassfest sowie die Tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.264.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.264.0
 [2.263.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.263.0
 [2.262.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.262.2
 [2.262.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.262.1

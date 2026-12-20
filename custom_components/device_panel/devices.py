@@ -111,6 +111,7 @@ from .const import (
     CONF_EXCLUDE_DEVICES,
     CONF_TYPE_INTEGRATIONS,
 )
+from . import battery_library
 from .battery_type import battery_notes_types, valid_battery_type
 from .labels import strip_address
 from .scope import configured_labels, first, highest, is_label_key, label_list, listed, lowest, off_wins, pick, scope_of, strictest_time
@@ -2260,6 +2261,10 @@ async def async_list_devices(hass: HomeAssistant, log: Any = None) -> dict[str, 
     # Batterietyp (seit 2.263.0): Battery Notes einmal für alle Geräte lesen
     bn_types = battery_notes_types(hass)
     bt_own = device_settings(hass).get("battery_type", {})
+    # Bibliothek (seit 2.264.0): nur ohne Battery Notes und mit eingeschalteter Option; einmal prüfen, nicht je Gerät
+    bt_lib = battery_library.get(hass)
+    if bt_lib is not None and not bt_lib.active():
+        bt_lib = None
 
     raw: list[tuple[dr.DeviceEntry, list[er.RegistryEntry], list[str]]] = []
     all_domains: set[str] = set()
@@ -2426,6 +2431,7 @@ async def async_list_devices(hass: HomeAssistant, log: Any = None) -> dict[str, 
                 # Batterietyp (seit 2.263.0): eigener Wert (None = keiner) und der von Battery Notes; das Panel zeigt den eigenen zuerst
                 "battery_type_setting": bt_own.get(device.id),
                 "battery_type_bn": bn_types.get(device.id),
+                "battery_type_lib": bt_lib.lookup(device, scope) if bt_lib is not None else None,
                 # Ladungen aufzeichnen (seit 2.207.0): None = automatisch, True = ein, False = aus
                 "charge_rec_setting": device_settings(hass).get("charge_rec", {}).get(device.id),
                 "rechargeable": _rechargeable(hass, opts, device),

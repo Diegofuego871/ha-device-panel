@@ -11,6 +11,13 @@ Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 
 - `charge.py` `known_rechargeable`: Lademeldung gilt (global + Gerät/Integration), oder am Gerät ausdrücklich "Ein", oder Live-Aktivität für das Gerät an; `rechargeable()` und `charging_of()` nutzen sie (vorher nur `enabled()` mit globalem Schalter). Test `test_rechargeable_by_device_charge_or_live`.
 
+## Stand (2.264.0, Batterietyp aus der öffentlichen Bibliothek)
+
+- Nutzer: dritte Quelle ohne installiertes Battery Notes, mit Schalter (Standard an). `battery_library.py`: `library.json` von raw.githubusercontent.com (nicht vom Server des Autors), alle 24 h, nach Fehlern 1, 2, 4 … h (höchstens 24 h, `retry_after`), erste Prüfung 90 s nach dem Start; gespeichert in `.storage/device_panel.battery_library`; Zuordnung wie Battery Notes (`library.py` `get_device_battery_details`), `MANUAL` weg, `ignored_domains` beachtet. Option `battery_library` (BOOL_OPTIONS, Sicherung über das Schema). Feld `battery_type_lib` in `list_devices`, `battery_type_of` mit Rückfall, `get_options` liefert `battery_library` (Stand).
+- Tests: Abruf über `battery_library._async_download`, in `tests/conftest.py` standardmässig ersetzt (Fixture `battery_library_offline`). Simulator: `window.__batTypeLib`, `window.__batLib`.
+- Benennung (Nutzer): in der Oberfläche einheitlich "Öffentliche Bibliothek" / "Public library"; Battery Notes nur nennen, wo es nötig ist (ⓘ-Hinweis, Handbuch, CHANGELOG als Quelle; Pille "Battery Notes", wenn es installiert ist). Störung: alte Fassung gilt weiter, Hinweis `batLibStale` unter dem Schalter.
+- Panel: `devBatType`/`devBatSrc`, `_btText` ("Rechargeable" → "Akku"), Schalter in `_batteryHtml` über "Meldung"; Platzhalter "z. B. CR2032".
+
 ## Stand (2.263.0, Batterietyp, Issue #10)
 
 - Nutzer: Batterietyp aus Battery Notes oder eigenem Wert; Spalte/Kartenfeld `battype` standardmässig aus, Filter-Chip nur mit eingeschalteter Spalte (`_btActive`), Kachel in der Übersicht, Feld unter Einstellungen › Batterie, Angabe in der Batterie-Meldung (`BATTERY_FIELDS` + `battery_type`). Kein Schalter für Battery Notes: nur lesend, BN-Wert als Platzhalter (nicht als Feldwert, sonst eingefroren).

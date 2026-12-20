@@ -752,7 +752,7 @@
   };
   window.__statusSum = () => { const s = window.__statusSnap(Date.now() / 1000); return { problems: s.problems, down: s.down }; };
   window.__opts = {
-    labels: [], offline_after: 2, flaky_outages: 3, startup_grace: 5, battery_low: 15, battery_low_integrations: {}, offline_after_integrations: {}, notify_delay_integrations: {}, flaky_outages_integrations: {}, silent_after: 0, silent_after_integrations: {}, liveness_connectivity: true, liveness_connectivity_integrations: {}, battery_push: false, battery_persistent: false,
+    labels: [], offline_after: 2, flaky_outages: 3, startup_grace: 5, battery_low: 15, battery_low_integrations: {}, offline_after_integrations: {}, notify_delay_integrations: {}, flaky_outages_integrations: {}, silent_after: 0, silent_after_integrations: {}, liveness_connectivity: true, liveness_connectivity_integrations: {}, battery_push: false, battery_persistent: false, battery_library: true,
     battery_push_mode: "instant", battery_push_time: "08:00", battery_push_daily: "new",
     exclude_integrations: [], exclude_types: [], exclude_devices: [], notify_service: "none", notify_service_outage: "", notify_service_battery: "", notify_service_charge: "", notify_service_new: "", notify_service_updates: "", notify_service_routines: "", notify_service_magic: "", show_tab_routines: true, show_tab_switches: new URLSearchParams(location.search).get("tabsw") === "1", show_tab_magic: true, tab_routines_only_used: true, tab_magic_only_used: true, notify_service_panelupdate: "", update_check_time: "", update_notify: false, notify_click_target: "panel",
     quiet_enabled: false, quiet_mode: "summary", quiet_topics: ["outage", "online", "battery", "charge", "new", "updates", "panelupdate"], quiet_days: Array.from({ length: 7 }, () => ({ on: true, from: "22:00", to: "07:00" })),
@@ -1035,7 +1035,7 @@
         const values = JSON.parse(JSON.stringify(window.__opts));
         // Wie options_api.values_from (seit 0.34.0): "Erst melden nach" nie kürzer als "Ausgefallen nach".
         values.notify_delay = Math.max(Number.isInteger(values.notify_delay) && values.notify_delay >= 1 ? values.notify_delay : 2, values.offline_after);
-        return { values, panel: { ...window.__panelSettings }, catalog: catalog(), limits: LIMITS, notify_targets: [...NOTIFY_TARGETS, ...((window.__rg?.own) || []).map((g) => ({ value: g.service, kind: "service", group: "own" })), ...((window.__rg?.ha) || []).map((g) => ({ value: g.service, kind: "service", group: "ha" }))], overrides: overrides(), ai_prompt_default: AI_PROMPT_DEFAULT, emoji_defaults: EMOJI_DEFAULTS, emoji_max: 3 };
+        return { values, panel: { ...window.__panelSettings }, catalog: catalog(), limits: LIMITS, notify_targets: [...NOTIFY_TARGETS, ...((window.__rg?.own) || []).map((g) => ({ value: g.service, kind: "service", group: "own" })), ...((window.__rg?.ha) || []).map((g) => ({ value: g.service, kind: "service", group: "ha" }))], overrides: overrides(), ai_prompt_default: AI_PROMPT_DEFAULT, emoji_defaults: EMOJI_DEFAULTS, emoji_max: 3, battery_library: window.__batLib === undefined ? { enabled: values.battery_library !== false, bn_installed: false, count: 2425, fetched: Date.now() / 1000 - 3600, error: null, source: "https://github.com/andrew-codechimp/HA-Battery-Notes" } : window.__batLib };
       }
       if (msg.type === "brands/access_token") {
         // Wie HA ab 2026.3; ältere HA kennen den Befehl nicht (?nobrands=1).
@@ -2307,6 +2307,8 @@
             // Batterietyp (2.263.0): eigener Wert (window.__devSettings.batType) und Battery Notes (window.__batTypeBn, Standard: drei Geräte)
             battery_type_setting: window.__devSettings.batType?.[d.id] ?? null,
             battery_type_bn: (window.__batTypeBn || { b: "CR2032", e: "CR2032", i: "4× AA" })[d.id] ?? null,
+            // Bibliothek von Battery Notes (seit 2.264.0): nur mit eingeschalteter Option, wie das Backend
+            battery_type_lib: window.__opts.battery_library === false ? null : ((window.__batTypeLib || {})[d.id] ?? null),
             charge_rec_setting: window.__devSettings.chargeRec[d.id] ?? null,
             monitor_pause_setting: window.__devSettings.monitorPause[d.id] ?? null,
             rechargeable: Boolean(window.__charging?.[d.id]) || (window.__rechargeable || []).includes(d.id),

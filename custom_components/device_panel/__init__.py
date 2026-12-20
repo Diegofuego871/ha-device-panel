@@ -24,6 +24,7 @@ from . import activity, backup, options_api, update_check, updates
 from .availability import RANGES, AvailabilityLog
 from .availability import STORAGE_KEY as AVAILABILITY_STORE_KEY
 from .ai_memory import DATA_KEY as AI_MEMORY_DATA_KEY, STORE_KEY as AI_MEMORY_STORE_KEY
+from . import battery_library
 from .battery_type import MAX_LEN as BATTERY_TYPE_MAX
 from .battery import STORE_KEY as BATTERY_STORE_KEY
 from .battery import BatteryWatch
@@ -279,6 +280,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         status_watch = StatusWatch(hass)
         await status_watch.async_start()
         hass.data[DATA_STATUS] = status_watch
+    # Batterietyp aus der Bibliothek (seit 2.264.0): lädt erst nach dem Start und nur bei Bedarf; ein Fehler darf das Panel nicht verhindern
+    if battery_library.DATA_KEY not in hass.data:
+        try:
+            library = battery_library.BatteryLibrary(hass)
+            await library.async_start()
+            hass.data[battery_library.DATA_KEY] = library
+        except Exception:  # noqa: BLE001 - Zusatz: das Panel läuft auch ohne die Bibliothek
+            _LOGGER.exception("Starting the battery library failed; the panel runs without it")
     if DATA_BACKUP_ALERT not in hass.data:
         backup_alert = BackupAlert(hass)
         await backup_alert.async_start()
@@ -312,6 +321,9 @@ async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> Non
     # Tägliche Prüfung ein-/ausgeschaltet: Meldung sofort nachführen.
     update_check.async_reschedule_daily(hass)
     await update_check.async_refresh_issue(hass)
+    # Bibliothek der Batterietypen: eingeschaltet lädt sie gleich (seit 2.264.0)
+    if (library := battery_library.get(hass)) is not None:
+        library.options_changed()
     # Batterie: Schwelle oder Meldungsart geändert, sofort neu prüfen.
     if (watch := hass.data.get(DATA_BATTERY)) is not None:
         await watch.async_options_changed()
@@ -392,6 +404,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if (routine_manager := hass.data.pop(DATA_ROUTINES, None)) is not None:
         await routine_manager.async_stop()
     update_check.async_stop_daily(hass)
+    if (library := hass.data.pop(battery_library.DATA_KEY, None)) is not None:
+        await library.async_stop()
     activity.record(hass, "debug", "system", "sys_stop", "Device Panel")
     # Das Protokoll (und der Debug-Schalter) bleibt beim Entladen stehen: Jedes Speichern der Einstellungen lädt die
     # Integration neu und hätte sonst den Debug-Modus ausgeschaltet. Der Schalter gilt 48 Stunden, auch über Neustarts
@@ -415,6 +429,8 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     await protocol_log.async_remove_all()
     for key in (AVAILABILITY_STORE_KEY, SILENCE_STORE_KEY, NET_PEAKS_STORE_KEY, DEVICES_STORE_KEY, NOTIFY_STORE_KEY, BATTERY_STORE_KEY, NEW_STORE_KEY, UPDATES_STORE_KEY, CHARGE_STORE_KEY, SIGNAL_STORE_KEY, MAGIC_STORE_KEY, RECIPIENT_GROUPS_STORE_KEY, ROUTINES_STORE_KEY, AI_MEMORY_STORE_KEY, SUMMARY_STORE_KEY, PUSH_STORE_KEY, update_check.PANEL_STORE_KEY):
         await Store(hass, STORAGE_VERSION, key).async_remove()
+    # Gespeicherte Bibliothek der Batterietypen (seit 2.264.0)
+    await Store(hass, battery_library.STORE_VERSION, battery_library.STORE_KEY).async_remove()
     # Heruntergeladene Icons der Meldungen; der statische Pfad bleibt bis zum
     # Neustart angemeldet, der Ordner wird bei Bedarf neu angelegt.
     await hass.async_add_executor_job(lambda: shutil.rmtree(_icon_dir(hass), ignore_errors=True))
@@ -1144,6 +1160,8 @@ async def _ws_get_options(
             # Emoji der Push-Meldungen: Standard und Höchstzahl der Zeichen (seit 2.2.0).
             "emoji_defaults": EMOJI_DEFAULTS,
             "emoji_max": EMOJI_MAX,
+            # Bibliothek der Batterietypen (seit 2.264.0): Stand für den Schalter im Reiter "Batterie"
+            "battery_library": library.info() if (library := battery_library.get(hass)) is not None else None,
         },
     )
 

@@ -9,8 +9,8 @@ let ok = true;
 const check = (l, c, i = "") => { ok &&= !!c; console.log(`${c ? "PASS" : "FAIL"} ${l}${i ? " - " + i : ""}`); };
 const R = `document.querySelector("device-panel").shadowRoot`;
 const T = {
-  de: { tile: "Batterietyp", own: "eigener Wert", bn: "aus Battery Notes", seen: "Zuletzt gemeldet", col: "Batterietyp" },
-  en: { tile: "Battery type", own: "own value", bn: "from Battery Notes", seen: "Last reported", col: "Battery type" },
+  de: { tile: "Batterietyp", own: "eigener Wert", bn: "aus Battery Notes", seen: "Zuletzt gemeldet", col: "Batterietyp", lib: "aus der öffentlichen Bibliothek", libPill: "Öffentliche Bibliothek", akku: "2× Akku", sw: "Öffentliche Bibliothek", stale: "Letzter Abruf fehlgeschlagen (HTTP 404); es gilt der Stand vom", off: "Aus: kein Abruf" },
+  en: { tile: "Battery type", own: "own value", bn: "from Battery Notes", seen: "Last reported", col: "Battery type", lib: "from the public library", libPill: "Public library", akku: "2× Rechargeable", sw: "Public library", stale: "Last download failed (HTTP 404); the version of", off: "Off: nothing is downloaded" },
 };
 for (const lang of ["de", "en"]) {
   const L = T[lang];
@@ -84,6 +84,50 @@ for (const lang of ["de", "en"]) {
     await (await handle(F)).fill("");
     await (await handle(F)).press("Tab");
     check(`[${tag}] leeres Feld: null gesendet, Kachel wieder CR2032 aus Battery Notes`, (await calls()).some((x) => x.battery_type === null) && (await (async () => { await tap(`${D} [data-tab="ov"]`); return wait(`${tile(L.tile)} return !!t && t.textContent.includes("CR2032") && t.textContent.includes(${JSON.stringify(L.bn)})`); })()));
+    await ev(`r.host._closeDevice?.()`);
+
+    // Bibliothek von Battery Notes (2.264.0): dritte Quelle, nur ohne Battery Notes; "Rechargeable" heisst "Akku"
+    await p.evaluate(() => { window.__batTypeLib = { a: "2× Rechargeable", b: "CR2450" }; });
+    await ev(`return r.host._fetch(true)`);
+    await ev(`r.host._openDevice("a")`);
+    await wait(`return r.querySelector('${D} [data-tab="set"]')`);
+    check(`[${tag}] Kachel aus der Bibliothek: "${L.akku}", ${L.lib}`, await wait(`${tile(L.tile)} return !!t && t.textContent.includes(${JSON.stringify(L.akku)}) && t.textContent.includes(${JSON.stringify(L.lib)})`));
+    await tap(`${D} [data-tab="set"]`);
+    await tap(`${D} [data-stab="bat"]`);
+    check(`[${tag}] Feld: Platzhalter aus der Bibliothek, Pille "${L.libPill}"`, (await wait(`const i = r.querySelector('${F}'); return !!i && i.value === "" && i.placeholder === ${JSON.stringify(L.akku)}`)) && (await text(`${D} .opt:has(input[data-dlg=dev-bat-type]) .opt-origin`)).startsWith(L.libPill));
+    await ev(`r.host._closeDevice?.()`);
+    // Battery Notes geht vor (Gerät b: CR2032 aus Battery Notes, CR2450 in der Bibliothek)
+    await ev(`r.host._openDevice("b")`);
+    check(`[${tag}] Battery Notes vor der Bibliothek`, await wait(`${tile(L.tile)} return !!t && t.textContent.includes("CR2032") && t.textContent.includes(${JSON.stringify(L.bn)})`));
+    await ev(`r.host._closeDevice?.()`);
+    // Schalter in Überwachung und Meldungen › Batterie, über "Meldung"
+    await tap(".gear-btn");
+    await wait(`return !!r.querySelector("dialog.settings .set-sec")`);
+    await tap('[data-set="section"][data-id="monitor"]');
+    await tap('[data-set="tab"][data-key="battery"]');
+    const SW = 'dialog.settings input[data-opt="battery_library"]';
+    const short = () => ev(`return (r.querySelector('${SW}')?.closest(".opt")?.querySelector(".opt-short")?.textContent || "").replace(/\\s+/g, " ")`);
+    check(`[${tag}] Schalter "${L.sw}" an (Standard), mit Stand der Bibliothek`, (await wait(`return r.querySelector('${SW}')?.checked === true`)) && /2[’',. ]?425/.test(await short()), await short());
+    check(`[${tag}] Name des Schalters "${L.sw}"`, (await ev(`return r.querySelector('${SW}').closest(".opt").querySelector(".opt-label")?.textContent.trim()`)) === L.sw);
+    check(`[${tag}] Schalter steht vor "Meldung"`, await ev(`const grps = [...r.querySelectorAll("dialog.settings .mon-grp")].map((g) => g.textContent); const o = r.querySelector('${SW}').closest(".opt"); const next = [...r.querySelectorAll("dialog.settings .mon-grp")].find((g) => o.compareDocumentPosition(g) & Node.DOCUMENT_POSITION_FOLLOWING); return grps.length > 1 && !!next && next.previousElementSibling === o`));
+    // Störung mit altem Stand: Fehler und Datum, das weiter gilt (Einstellungen neu öffnen, damit der Stand neu kommt)
+    await p.evaluate(() => { window.__batLib = { enabled: true, bn_installed: false, count: 2425, fetched: Date.now() / 1000 - 5 * 86400, error: "HTTP 404", failed_at: Date.now() / 1000 - 600 }; });
+    await tap('dialog.settings .dlg-actions [data-set="close"]');
+    await wait(`return !r.querySelector("dialog.settings").open`);
+    await tap(".gear-btn");
+    await wait(`return !!r.querySelector("dialog.settings .set-sec")`);
+    if (!(await ev(`return r.querySelector('[data-set="section"][data-id="monitor"]').getAttribute("aria-expanded") === "true"`))) await tap('[data-set="section"][data-id="monitor"]');
+    await tap('[data-set="tab"][data-key="battery"]');
+    check(`[${tag}] Störung: "${L.stale} …"`, await wait(`return (r.querySelector('${SW}')?.closest(".opt")?.querySelector(".opt-short")?.textContent || "").includes(${JSON.stringify(L.stale)})`), await short());
+    await p.evaluate(() => { window.__batLib = undefined; });
+    await tap(SW);
+    check(`[${tag}] ausgeschaltet: Hinweis "${L.off}"`, (await short()).startsWith(L.off), await short());
+    await tap('dialog.settings [data-set="save"]');
+    check(`[${tag}] gespeichert: battery_library false`, await (async () => { for (let i = 0; i < 30; i++) { const c = await p.evaluate(() => window.__wsCalls.filter((m) => m.type === "device_panel/set_options").map((m) => m.values.battery_library)); if (c.includes(false)) return true; await p.waitForTimeout(100); } return false; })());
+    await tap('dialog.settings .dlg-actions [data-set="close"]');
+    await ev(`return r.host._fetch(true)`);
+    await ev(`r.host._openDevice("a")`);
+    check(`[${tag}] ohne Bibliothek: Kachel "nicht angegeben"`, await wait(`${tile(L.tile)} return !!t && !t.textContent.includes(${JSON.stringify(L.akku)})`));
     check(`[${tag}] keine Fehler`, errors.length === 0, errors.join("|"));
     await ctx.close();
   }

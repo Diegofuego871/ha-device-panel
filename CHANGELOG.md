@@ -7,6 +7,21 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.264.0] - 2026-12-20
+
+The battery type also comes from a public library of battery types, without installing another integration.
+
+### Added
+
+- **Battery type from the public library:** without Battery Notes, the panel loads the public library of battery types (more than 2000 devices, maintained by the community in the Battery Notes project, github.com/andrew-codechimp/HA-Battery-Notes, MIT licence) from GitHub once a day and matches devices by manufacturer and model; if several entries disagree, none applies. Order: own value, then Battery Notes, then the public library. Nothing is sent. Tile, column, filter and battery notification use the value; the tile names the source "from the public library", in the device settings the pill "Public library" names it and the value shows in grey in the empty field.
+- **Download failures:** the last loaded version is stored and stays in use without network, if the file is unreachable or broken, and after a restart. The panel tries again after an hour, and while the failure lasts at doubling intervals up to once a day.
+- **Switch "Public library":** Settings › Monitoring and notifications › Battery, section "Battery type", on by default. Off, nothing is downloaded. Below it the panel shows how many devices the library knows and when it was loaded, after a failure the reason and the version that stays in use, or that Battery Notes is installed and the library rests. The switch is part of the backup.
+- **Tests:** `test_battery_library.py` (reading the file, matching like Battery Notes, daily download, errors keep the old version, doubling pause after failures, off or Battery Notes installed means no download, stored version after a restart) and the suite `battype-e2e` (source "Public library", Battery Notes first, switch, failure note).
+
+### Fixed
+
+- **Placeholder cut off:** on narrow phones the placeholder "e.g. CR2032 or 2× AAA" of the field "Battery type" was cut off. It is now "e.g. CR2032".
+
 ## [2.263.0] - 2026-12-20
 
 The panel shows which battery a device needs, from Battery Notes or as an own value (issue #10).
@@ -6878,6 +6893,7 @@ First pre-release.
   GitHub Actions for HACS/hassfest validation and tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.264.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.264.0
 [2.263.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.263.0
 [2.262.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.262.2
 [2.262.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.262.1

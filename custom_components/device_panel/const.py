@@ -13,7 +13,7 @@ PANEL_HTML_FILE = "panel.html"
 STATIC_URL_PATH = f"/{DOMAIN}"
 PANEL_STATIC_URL_PATH = f"{STATIC_URL_PATH}/panel"
 # Cache-Buster: bei jeder Änderung unter panel/ von Hand erhöhen.
-PANEL_VERSION = "590"
+PANEL_VERSION = "591"
 PANEL_PAGE_URL = f"{PANEL_STATIC_URL_PATH}/{PANEL_HTML_FILE}?v={PANEL_VERSION}"
 # Einstieg des eigenen Panels (seit 2.259.0, Home Assistant ab 2026.9)
 PANEL_ENTRY_FILE = "entry.js"
@@ -89,6 +89,8 @@ CONF_BATTERY_LOW = "battery_low"
 DEFAULT_BATTERY_LOW = 15
 CONF_BATTERY_PUSH = "battery_push"
 CONF_BATTERY_PERSISTENT = "battery_persistent"
+# Batterietyp aus der offenen Bibliothek von Battery Notes laden (seit 2.264.0, Standard an; nur ohne installiertes Battery Notes)
+CONF_BATTERY_LIBRARY = "battery_library"
 # Eigene Schwelle pro Integration {Domain: Prozent}, gleicher Bereich wie
 # "Schwach ab"; ohne Eintrag gilt der globale Wert. Massgebend ist
 # die primäre Integration des Geräts.

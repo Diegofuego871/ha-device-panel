@@ -1,7 +1,8 @@
 """
 Batterietyp eines Geräts (seit 2.263.0, Issue #10): welche Batterie das Gerät braucht, zum Beispiel "CR2032" oder "2× AAA".
 
-Zwei Quellen: ein eigener Wert am Gerät (Reiter "Einstellungen" › "Batterie", gilt zuerst) und die Integration Battery Notes. Diese legt je Gerät einen
+Drei Quellen: ein eigener Wert am Gerät (Reiter "Einstellungen" › "Batterie", gilt zuerst), die Integration Battery Notes und, ohne Battery
+Notes, deren offene Bibliothek (battery_library.py, seit 2.264.0). Diese legt je Gerät einen
 Sensor an (Plattform "battery_notes", eindeutige Kennung mit der Endung "_battery_type", am Gerät selbst); sein Zustand ist Typ und Anzahl in einem Text
 ("2× AAA", bei einer Batterie nur "CR2032"). Das Panel liest ihn nur; an Battery Notes ändert es nichts.
 """
@@ -40,7 +41,11 @@ def battery_notes_types(hass: HomeAssistant) -> dict[str, str]:
 
 
 def battery_type_of(hass: HomeAssistant, device_id: str, own: dict[str, str] | None = None) -> str | None:
-    """Der Batterietyp, der für das Gerät gilt: der eigene Wert, sonst der von Battery Notes, sonst keiner."""
+    """Der Batterietyp, der für das Gerät gilt: der eigene Wert, sonst der von Battery Notes, sonst der aus der Bibliothek (seit 2.264.0), sonst keiner."""
     if own and (value := own.get(device_id)):
         return value
-    return battery_notes_types(hass).get(device_id)
+    if value := battery_notes_types(hass).get(device_id):
+        return value
+    from .battery_library import library_type  # noqa: PLC0415 - Bibliothek nur, wenn die ersten zwei nichts haben
+
+    return library_type(hass, device_id)

@@ -108,7 +108,10 @@ const SORT_KEYS = ["default", "name", "signal", ...COLUMNS.map(([k]) => k)];
 // Auf dem Handy wählbar, in dieser Reihenfolge.
 const SORT_MOBILE = ["default", "name", "status", "avail", "battery", "signal", "integration", "type", "area", "seen", "battype"];
 // Batterietyp, der für ein Gerät gilt (seit 2.263.0): der eigene Wert, sonst der von Battery Notes
-const devBatType = (d) => d?.battery_type_setting || d?.battery_type_bn || null;
+// Reihenfolge der Quellen: eigener Wert, Battery Notes, öffentliche Bibliothek (seit 2.264.0, nur ohne Battery Notes)
+const devBatType = (d) => d?.battery_type_setting || d?.battery_type_bn || d?.battery_type_lib || null;
+// Herkunft des wirksamen Batterietyps: Schlüssel der kleinen Angabe darunter
+const devBatSrc = (d) => (d?.battery_type_setting ? "btSrcOwn" : d?.battery_type_bn ? "btSrcBn" : "btSrcLib");
 // Schwacher Empfang (wie die Ursachen-Regeln in docs/CONCEPT.md).
 const WEAK_DBM = -80;
 // Farben der Empfänger im Weg des Bluetooth-Empfangs (Fenster "Empfang"), nach erstem Auftreten.
@@ -2634,10 +2637,15 @@ class DevicePanel extends HTMLElement {
     const picked = new Set(this._view.bts || []);
     const items = [...new Set([...total, ...picked])]
       .filter((id) => id !== AREA_NONE)
-      .map((id) => ({ id, name: id, n: count.get(id) || 0 }))
+      .map((id) => ({ id, name: this._btText(id), n: count.get(id) || 0 }))
       .sort((a, b) => a.name.localeCompare(b.name, this._locale(), { numeric: true }));
     if (total.has(AREA_NONE) && items.length) items.push({ id: AREA_NONE, name: this._t("btFilterNone"), n: count.get(AREA_NONE) || 0 });
     return items.length ? [{ key: "loose", name: null, items }] : [];
+  }
+
+  // Anzeige eines Batterietyps: "Rechargeable" (so steht es in der Bibliothek von Battery Notes) in der Sprache des Panels, "2× Rechargeable" ebenso
+  _btText(v) {
+    return String(v ?? "").replace(/\bRechargeable\b/, this._t("btRechargeable"));
   }
 
   _btLabel(sel, groups) {
@@ -4258,7 +4266,7 @@ class DevicePanel extends HTMLElement {
       outages: (d) => (d.avail24 ? `<span class="${d.avail24.outages ? "nbad" : ""}">${d.avail24.outages || 0}</span>` : dash),
       via: (d) => (d.via || d.thread_neighbor?.name ? escape(d.via || d.thread_neighbor.name) : dash),
       seen: (d) => (d.last_seen ? `<span class="${d.silent ? "nbad" : ""}" title="${escape(this._fmtTime(Date.parse(d.last_seen) / 1000, true, true) + (d.last_seen_entity?.name ? ` · ${d.last_seen_entity.name}` : ""))}">${escape(this._seenText(d))}</span>` : dash),
-      battype: (d) => (devBatType(d) ? `<span title="${escape(this._t(d.battery_type_setting ? "btSrcOwn" : "btSrcBn"))}">${escape(devBatType(d))}</span>` : dash),
+      battype: (d) => (devBatType(d) ? `<span title="${escape(this._t(devBatSrc(d)))}">${escape(this._btText(devBatType(d)))}</span>` : dash),
     };
     // Kopf: Klick sortiert (aufsteigend, absteigend, Standard).
     const th = (key) => {
@@ -4308,7 +4316,7 @@ class DevicePanel extends HTMLElement {
       case "seen":
         return d.last_seen ? escape(this._t("fieldSeen", this._seenText(d))) : "";
       case "battype":
-        return devBatType(d) ? escape(this._t("fieldBatType", devBatType(d))) : "";
+        return devBatType(d) ? escape(this._t("fieldBatType", this._btText(devBatType(d)))) : "";
       default:
         return "";
     }
@@ -5255,15 +5263,18 @@ class DevicePanel extends HTMLElement {
           : ""
       }${origin(sigMode !== "default", sdef.source === "integration" ? d.integration?.domain : sdef.source === "label" ? sdef.label : null, sigMode !== "default" ? t("originDefaultWould", std) : "", t("devSigShort", d.signal?.value != null ? sigText(d.signal) : null))}</div>`;
     }
-    // Batterietyp (seit 2.263.0, Issue #10): eigener Wert am Gerät; leer = der von Battery Notes (als Vorschlag im Feld) bzw. keiner
+    // Batterietyp (seit 2.263.0, Issue #10): eigener Wert am Gerät; leer = der von Battery Notes bzw. aus der Bibliothek (seit 2.264.0,
+    // als Vorschlag im Feld) oder keiner. Die Herkunft nennt die Quelle, ein eigener Wert zeigt, was ohne ihn gälte.
     if (d.has_battery) {
       const btSet = d.battery_type_setting || "";
+      const inherit = d.battery_type_bn || d.battery_type_lib || "";
+      const inheritKey = d.battery_type_bn ? "btSrcBnShort" : "btSrcLibShort";
       const btOrigin = btSet
-        ? origin(true, null, d.battery_type_bn ? t("btWouldBn", d.battery_type_bn) : "", "")
-        : d.battery_type_bn
-          ? `<div class="opt-origin"><span class="origin integ">${escape(t("btSrcBnShort"))}</span><span>${escape(d.battery_type_bn)}</span></div>`
+        ? origin(true, null, inherit ? t("btWould", this._btText(inherit), t(inheritKey)) : "", "")
+        : inherit
+          ? `<div class="opt-origin"><span class="origin integ">${escape(t(inheritKey))}</span><span>${escape(this._btText(inherit))}</span></div>`
           : `<div class="opt-origin"><span class="origin std">${escape(t("originStandard"))}</span><span>${escape(t("btNone"))}</span></div>`;
-      parts.bat += `<div class="opt${btSet ? " changed" : ""}"><div class="opt-line"><span class="opt-label">${escape(t("devBatType"))}</span><span class="opt-input bt-input"><input type="text" maxlength="40" autocomplete="off" spellcheck="false" data-dlg="dev-bat-type" value="${escape(btSet)}" placeholder="${escape(d.battery_type_bn || t("devBatTypePh"))}" aria-label="${escape(t("devBatType"))}"></span></div><div class="opt-short">${escape(t("devBatTypeNote"))}</div>${btOrigin}</div>`;
+      parts.bat += `<div class="opt${btSet ? " changed" : ""}"><div class="opt-line"><span class="opt-label">${escape(t("devBatType"))}</span><span class="opt-input bt-input"><input type="text" maxlength="40" autocomplete="off" spellcheck="false" data-dlg="dev-bat-type" value="${escape(btSet)}" placeholder="${escape(inherit ? this._btText(inherit) : t("devBatTypePh"))}" aria-label="${escape(t("devBatType"))}"></span></div><div class="opt-short">${escape(t("devBatTypeNote"))}</div>${btOrigin}</div>`;
     }
     // Akku-Kapazität in Wh (seit 2.203.0, nur am Gerät): sichtbar, sobald das Gerät geladen werden kann (Lademeldung an oder eigene Ladeanzeige);
     // mit ihr schätzt die Kachel "Lädt", mit wie viel Watt ins Akku geladen wird. Leeres Feld = nicht angegeben.
@@ -5518,7 +5529,7 @@ class DevicePanel extends HTMLElement {
     // Batterietyp (seit 2.263.0, Issue #10): bei Geräten mit Batterie; woher er kommt, steht klein darunter
     const bt = devBatType(d);
     if (d.has_battery || bt) {
-      tiles.push(this._tile(this._t("tileBatType"), bt ? `${escape(bt)}<small>${escape(this._t(d.battery_type_setting ? "btSrcOwn" : "btSrcBn"))}</small>` : `<span class="t3">${escape(this._t("btNone"))}</span>`));
+      tiles.push(this._tile(this._t("tileBatType"), bt ? `${escape(this._btText(bt))}<small>${escape(this._t(devBatSrc(d)))}</small>` : `<span class="t3">${escape(this._t("btNone"))}</span>`));
     }
     return `<div class="tiles">${tiles.join("")}</div>`;
   }
@@ -9748,7 +9759,26 @@ class DevicePanel extends HTMLElement {
     const noTarget = d.battery_push && !target;
     const lane = `${tl}<div class="opt-error mtl-err" data-tl-error="battery_low" ${errors.battery_low ? "" : "hidden"}>${escape(errors.battery_low || "")}</div>
       <div class="opt-short mtl-note">${escape(t("tlBatNote"))}</div>`;
+    // Bibliothek der Batterietypen (seit 2.264.0): Schalter, darunter der Stand (geladen, Battery Notes installiert, Fehler)
+    const lib = this._settings?.data?.battery_library;
+    let libShort = t(d.battery_library ? "optBatLibOn" : "optBatLibOff");
+    if (d.battery_library && lib) {
+      // Störung: ohne Stand nur der Fehler; mit altem Stand der Fehler und das Datum, das weiter gilt
+      libShort +=
+        " " +
+        (lib.bn_installed
+          ? t("batLibBn")
+          : lib.error && !lib.count
+            ? t("batLibError", lib.error)
+            : lib.error && lib.fetched
+              ? t("batLibStale", lib.error, this._fmtTime(lib.fetched, true))
+              : lib.count
+                ? t("batLibLoaded", lib.count.toLocaleString(this._locale()), this._fmtTime(lib.fetched, true))
+                : t("batLibWaiting"));
+    }
     return `${this._laneCard("battery", "battery", "bat", "laneBattery", lane, this._laneChip(d, "battery_push", t("chipPush")) + this._laneChip(d, "battery_persistent", t("chipPersistent")))}
+      <div class="mon-grp">${escape(t("grpBatType"))}</div>
+      ${ui.row("battery_library", t("optBatLib"), ui.sw("battery_library", t("optBatLib")), libShort, t("optBatLibInfo"))}
       <div class="mon-grp">${escape(t("grpNotify"))}</div>
       ${ui.targetRow("battery")}
       ${ui.row("battery_push", t("optBatteryPush"), ui.sw("battery_push", t("optBatteryPush")), noTarget ? null : t("optBatteryPushShort"), t("optBatteryPushInfo"), noTarget ? t("noTargetWarn") : null)}
@@ -9866,7 +9896,7 @@ class DevicePanel extends HTMLElement {
           : f === "integration"
             ? sample(dev?.integration ? this._integName(dev) : "", t("pvSampleInteg"))
             : f === "battery_type"
-              ? sample(devBatType(dev) || "", "CR2032")
+              ? sample(devBatType(dev) ? this._btText(devBatType(dev)) : "", "CR2032")
               : sample([dev?.manufacturer, dev?.model].filter(Boolean).join(" "), t("pvSampleModel"))
     );
     // Nichts gewählt: das Backend schickt den Stand.
