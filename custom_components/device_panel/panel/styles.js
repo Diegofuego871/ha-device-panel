@@ -820,6 +820,27 @@ button.ai-head:focus-visible { outline: 2px solid #7c4dff; outline-offset: -2px;
 /* Batterietyp (seit 2.263.0): Text wie "2× AAA", breiter als die Zahlenfelder; links ausgerichtet */
 .opt-input.bt-input { flex: 0 1 190px; min-width: 120px; }
 .opt-input.bt-input input { width: 100%; text-align: left; }
+.bt-lib-bar { margin-top: 10px; }
+/* Bibliothek durchsuchen (seit 2.267.0): Knopf wie die Schnellknöpfe oben im Fenster, darunter das Dropdown mit Suchfeld und Treffern */
+.bt-lib-btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 99px; border: 1px solid var(--dp-divider);
+  background: var(--dp-card); color: var(--dp-text); font: inherit; font-size: 13.5px; cursor: pointer; }
+.bt-lib-btn svg { color: var(--dp-text2); flex: none; }
+.bt-lib-btn svg:last-child { transition: transform .2s ease; }
+.bt-lib-btn.open svg:last-child { transform: rotate(180deg); }
+.bt-lib-btn:hover { background: var(--dp-hover); }
+.bt-lib { margin-top: 8px; padding: 4px 10px 10px; border: 1px solid var(--dp-divider); border-radius: 14px; background: var(--dp-card); }
+.bt-lib .list-search { margin: 6px 0 8px; }
+.bt-lib-res { min-height: 44px; }
+.bt-lib-res .pl-ldwrap.empty { min-height: 60px; }
+.bt-lib-list { max-height: 300px; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 2px; }
+.bt-lib-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; padding: 6px 10px; border: 0;
+  border-radius: 10px; background: none; color: var(--dp-text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.bt-lib-row:hover, .bt-lib-row:focus-visible { background: var(--dp-hover); }
+.bt-lib-name { display: flex; flex-direction: column; min-width: 0; }
+.bt-lib-name > span { overflow-wrap: anywhere; }
+.bt-lib-name small { color: var(--dp-text2); font-size: 12px; }
+.bt-lib-type { flex: none; padding: 2px 9px; border-radius: 10px; font-size: 12.5px; font-weight: 600; background: var(--dp-subtle); color: var(--dp-text); }
+.bt-lib-note, .bt-lib-more { padding: 8px 4px 2px; color: var(--dp-text2); font-size: 13px; }
 .sl-unit.sub-tabs { display: inline-flex; width: auto; min-width: 0; margin: 0; flex: none; }
 .sl-unit .sub-tab { flex: none; padding: 6px 10px; font-size: 13px; }
 .tile-v small.seen-silent { color: var(--dp-error); }

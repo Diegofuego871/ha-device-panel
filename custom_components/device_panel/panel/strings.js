@@ -138,6 +138,16 @@ export const STRINGS = {
     // Kurz, damit er auch auf schmalen Handys ganz ins Feld passt
     devBatTypePh: "z. B. CR2032",
     devBatTypeNote: "Welche Batterie das Gerät braucht. Leer lassen: es gilt der Wert von Battery Notes oder aus der öffentlichen Bibliothek, falls bekannt.",
+    // Bibliothek durchsuchen (seit 2.267.0): Dropdown unter dem Feld "Batterietyp"
+    btLibSearch: "Bibliothek durchsuchen",
+    btLibPh: "Hersteller, Modell oder Typ",
+    btLibHint: "Hersteller, Modell oder Batterietyp eingeben.",
+    btLibNone: "Kein Eintrag gefunden. Weniger oder andere Wörter versuchen.",
+    btLibMore: (n, total) => `${n} von ${total} Treffern; genauer suchen, um alle zu sehen.`,
+    btLibHw: (v) => `Hardware ${v}`,
+    btLibOff: "Die öffentliche Bibliothek ist ausgeschaltet (Einstellungen › Überwachung und Meldungen › Batterie).",
+    btLibEmpty: "Die öffentliche Bibliothek ist noch nicht geladen. Bitte später nochmals versuchen.",
+    btLibError: (e) => `Die öffentliche Bibliothek ist nicht erreichbar (${e}).`,
     // Bibliothek der Batterietypen (seit 2.264.0): Schalter in Überwachung und Meldungen › Batterie
     grpBatType: "Batterietyp",
     optBatLib: "Öffentliche Bibliothek",
@@ -3652,6 +3662,16 @@ export const STRINGS = {
     // Short, so it fits the field on narrow phones too
     devBatTypePh: "e.g. CR2032",
     devBatTypeNote: "Which battery the device takes. Leave empty: the value of Battery Notes or of the public library applies, if known.",
+    // Search the library (since 2.267.0): dropdown below the field "Battery type"
+    btLibSearch: "Search the library",
+    btLibPh: "Manufacturer, model or type",
+    btLibHint: "Enter a manufacturer, model or battery type.",
+    btLibNone: "No entry found. Try fewer or other words.",
+    btLibMore: (n, total) => `${n} of ${total} matches; search more precisely to see all.`,
+    btLibHw: (v) => `hardware ${v}`,
+    btLibOff: "The public library is switched off (Settings › Monitoring and notifications › Battery).",
+    btLibEmpty: "The public library is not loaded yet. Please try again later.",
+    btLibError: (e) => `The public library cannot be reached (${e}).`,
     // Battery type library (since 2.264.0): switch in Monitoring and notifications › Battery
     grpBatType: "Battery type",
     optBatLib: "Public library",

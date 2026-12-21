@@ -11,6 +11,10 @@ Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 
 - `charge.py` `known_rechargeable`: Lademeldung gilt (global + Gerät/Integration), oder am Gerät ausdrücklich "Ein", oder Live-Aktivität für das Gerät an; `rechargeable()` und `charging_of()` nutzen sie (vorher nur `enabled()` mit globalem Schalter). Test `test_rechargeable_by_device_charge_or_live`.
 
+## Stand (2.267.0, Bibliothek durchsuchen im Geräte-Fenster)
+
+- Nutzer: im Geräte-Fenster die Bibliothek durchsuchen und einen Eintrag als Typ setzen. WS `device_panel/battery_library_search` (Admin; `BatteryLibrary.search`, `async_ensure_loaded` lädt einmal bei Bedarf auch mit Battery Notes, höchstens ein Versuch pro Minute). Panel: `_btLibHtml`/`_btLibResHtml`/`_btLibSearch` (Zustand `this._btLib`, 250 ms warten, überholte Antworten verwerfen, 60 s Zwischenspeicher), Auswahl = eigener Wert über `_setDeviceSettings`. Simulator: `window.__btLibEntries`, `__btLibDelay`, `__btLibCalls`.
+
 ## Stand (eigene Einträge der öffentlichen Bibliothek, ohne neue Version)
 
 - Nutzer: eigene Batterietypen ergänzen und mit der Kopie zusammenführen. `data/battery_library_own.json` (von Hand, `devices` wie die Quelle); `battery_library_sync.py` nimmt sie als drittes Argument: gleicher Schlüssel (Hersteller, Modell, Modell-ID, Hardware-Version, Zuordnung; Gross- und Kleinschreibung egal) ersetzt, sonst ergänzt; ein ungültiger oder doppelter eigener Eintrag lässt den Lauf fehlschlagen. Der Workflow läuft auch bei einem Push auf diese Datei. Die Integration selbst ist unverändert (lädt dieselbe Datei), darum keine neue Version.

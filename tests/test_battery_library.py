@@ -160,3 +160,38 @@ async def test_stored_library_after_restart(hass: HomeAssistant, setup, battery_
         assert again.lookup(device, "test") == "2× AA"
     finally:
         await again.async_stop()
+
+
+async def test_search(hass: HomeAssistant, setup, battery_library_offline, hass_ws_client) -> None:  # noqa: F811
+    """Suche im Geräte-Fenster (2.267.0): alle Wörter, Hersteller des Geräts zuerst, lädt bei Bedarf einmal (auch mit Battery Notes)."""
+    battery_library_offline["raw"] = json.dumps(LIBRARY).encode()
+    hass.config.components.add("battery_notes")
+    lib = _lib(hass)
+    assert lib.count == 0 and not lib.active()
+    client = await hass_ws_client(hass)
+    await client.send_json({"id": 1, "type": f"{DOMAIN}/battery_library_search", "query": "thermostat aaa", "manufacturer": "Beispiel AG"})
+    result = (await client.receive_json())["result"]
+    assert result["enabled"] is True and result["count"] == 7 and result["total"] == 1
+    assert result["items"] == [{"manufacturer": "Beispiel AG", "model": "Thermostat", "model_id": "T2", "hw_version": None, "type": "3× AAA"}]
+    # Battery Notes installiert: geladen für die Suche, für die Geräte gilt sie trotzdem nicht
+    contact = _device(hass, "Kontakt", manufacturer="Beispiel AG", model="Fensterkontakt FK1")
+    assert battery_type_of(hass, contact.id, {}) is None
+    # Leere Suche: nichts; Grenze der Treffer
+    assert lib.search("  ") == ([], 0)
+    items, total = lib.search("beispiel", limit=2)
+    assert len(items) == 2 and total == 7
+    # Schalter aus: keine Suche, kein Abruf
+    calls = battery_library_offline["calls"]
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "battery_library": False})
+    await hass.async_block_till_done()
+    await client.send_json({"id": 2, "type": f"{DOMAIN}/battery_library_search", "query": "thermostat"})
+    result = (await client.receive_json())["result"]
+    assert result["enabled"] is False and result["items"] == [] and battery_library_offline["calls"] == calls
+
+
+async def test_search_failure_does_not_retry_each_key(hass: HomeAssistant, setup, battery_library_offline) -> None:  # noqa: F811
+    lib = _lib(hass)
+    await lib.async_ensure_loaded()
+    await lib.async_ensure_loaded()
+    assert battery_library_offline["calls"] == 1 and lib.count == 0 and lib.error == "offline"

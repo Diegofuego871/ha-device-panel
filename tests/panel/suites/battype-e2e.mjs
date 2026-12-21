@@ -9,8 +9,8 @@ let ok = true;
 const check = (l, c, i = "") => { ok &&= !!c; console.log(`${c ? "PASS" : "FAIL"} ${l}${i ? " - " + i : ""}`); };
 const R = `document.querySelector("device-panel").shadowRoot`;
 const T = {
-  de: { tile: "Batterietyp", own: "eigener Wert", bn: "aus Battery Notes", seen: "Zuletzt gemeldet", col: "Batterietyp", lib: "aus der öffentlichen Bibliothek", libPill: "Öffentliche Bibliothek", akku: "2× Akku", sw: "Öffentliche Bibliothek", stale: "Letzter Abruf fehlgeschlagen (HTTP 404); es gilt der Stand vom", off: "Aus: kein Abruf" },
-  en: { tile: "Battery type", own: "own value", bn: "from Battery Notes", seen: "Last reported", col: "Battery type", lib: "from the public library", libPill: "Public library", akku: "2× Rechargeable", sw: "Public library", stale: "Last download failed (HTTP 404); the version of", off: "Off: nothing is downloaded" },
+  de: { tile: "Batterietyp", own: "eigener Wert", bn: "aus Battery Notes", seen: "Zuletzt gemeldet", col: "Batterietyp", lib: "aus der öffentlichen Bibliothek", libPill: "Öffentliche Bibliothek", akku: "2× Akku", akkuOne: "Akku", libBtn: "Bibliothek durchsuchen", sw: "Öffentliche Bibliothek", stale: "Letzter Abruf fehlgeschlagen (HTTP 404); es gilt der Stand vom", off: "Aus: kein Abruf" },
+  en: { tile: "Battery type", own: "own value", bn: "from Battery Notes", seen: "Last reported", col: "Battery type", lib: "from the public library", libPill: "Public library", akku: "2× Rechargeable", akkuOne: "Rechargeable", libBtn: "Search the library", sw: "Public library", stale: "Last download failed (HTTP 404); the version of", off: "Off: nothing is downloaded" },
 };
 for (const lang of ["de", "en"]) {
   const L = T[lang];
@@ -99,6 +99,29 @@ for (const lang of ["de", "en"]) {
     // Battery Notes geht vor (Gerät b: CR2032 aus Battery Notes, CR2450 in der Bibliothek)
     await ev(`r.host._openDevice("b")`);
     check(`[${tag}] Battery Notes vor der Bibliothek`, await wait(`${tile(L.tile)} return !!t && t.textContent.includes("CR2032") && t.textContent.includes(${JSON.stringify(L.bn)})`));
+    await ev(`r.host._closeDevice?.()`);
+    // Bibliothek durchsuchen (2.267.0): Dropdown unter dem Feld, vorbelegt mit dem Hersteller, Auswahl setzt den eigenen Wert
+    await ev(`r.host._openDevice("a")`);
+    await wait(`return r.querySelector('${D} [data-tab="set"]')`);
+    await tap(`${D} [data-tab="set"]`);
+    await tap(`${D} [data-stab="bat"]`);
+    const Q = `${D} input[data-dlg="bt-lib-q"]`;
+    const rows = () => ev(`return [...r.querySelectorAll("${D} .bt-lib-row")].map((x) => x.textContent.replace(/\\s+/g, " ").trim())`);
+    check(`[${tag}] Knopf "${L.libBtn}" unter dem Feld, zu`, (await text(`${D} [data-dlg="bt-lib-toggle"]`)) === L.libBtn && !(await ev(`return !!r.querySelector('${Q}')`)));
+    await tap(`${D} [data-dlg="bt-lib-toggle"]`);
+    check(`[${tag}] aufgeklappt: Suchfeld mit Hersteller "Beispiel AG", Treffer des Herstellers`, (await wait(`return r.querySelector('${Q}')?.value === "Beispiel AG" && r.querySelectorAll("${D} .bt-lib-row").length === 2`)), JSON.stringify(await rows()));
+    check(`[${tag}] Suchfeld nach Regel (list-search, X zum Leeren)`, await ev(`const l = r.querySelector('${Q}').closest("label"); return l.classList.contains("list-search") && !!l.querySelector("[data-fc]") && !l.querySelector("[data-fc]").hidden`));
+    await (await handle(Q)).fill("thermo");
+    check(`[${tag}] Suche "thermo": ein Treffer, 2× AA, Modell-ID und Hardware`, await wait(`const x = [...r.querySelectorAll("${D} .bt-lib-row")]; return x.length === 1 && x[0].textContent.includes("2× AA") && x[0].textContent.includes("BT-T2")`), JSON.stringify(await rows()));
+    await (await handle(Q)).fill("gibtsnicht");
+    check(`[${tag}] nichts gefunden: Hinweis`, await wait(`return !r.querySelector("${D} .bt-lib-row") && !!r.querySelector("${D} .bt-lib-note")`));
+    await (await handle(Q)).fill("saugroboter");
+    check(`[${tag}] Akku-Eintrag zeigt "${L.akkuOne}"`, await wait(`return (r.querySelector("${D} .bt-lib-type")?.textContent || "") === ${JSON.stringify(L.akkuOne)}`));
+    await (await handle(Q)).fill("thermo");
+    await wait(`return r.querySelectorAll("${D} .bt-lib-row").length === 1 && r.querySelector("${D} .bt-lib-row").textContent.includes("2× AA")`);
+    await tap(`${D} .bt-lib-row`);
+    const c2 = await calls();
+    check(`[${tag}] Auswahl: eigener Wert "2× AA" gespeichert, Dropdown zu, Feld zeigt ihn`, c2.some((x) => x.battery_type === "2× AA") && (await wait(`return !r.querySelector('${Q}') && r.querySelector('${F}')?.value === "2× AA"`)), JSON.stringify(c2.slice(-2)));
     await ev(`r.host._closeDevice?.()`);
     // Schalter in Überwachung und Meldungen › Batterie, über "Meldung"
     await tap(".gear-btn");

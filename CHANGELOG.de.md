@@ -7,6 +7,15 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.267.0] - 2026-12-21
+
+Die öffentliche Bibliothek gleich im Geräte-Fenster durchsuchen und einen Batterietyp mit einem Tipp übernehmen.
+
+### Hinzugefügt
+
+- **Bibliothek durchsuchen:** Unter Geräte-Fenster › Einstellungen › Batterie, unter dem Feld "Batterietyp", öffnet der Knopf "Bibliothek durchsuchen" ein Dropdown mit Suchfeld und Treffern. Die Suche geht über Hersteller, Modell, Modell-ID, Hardware und Typ (alle Wörter müssen passen), ist mit dem Hersteller des Geräts vorbelegt und zeigt dessen Einträge zuerst; jeder Treffer nennt Hersteller und Modell, darunter Modell-ID und Hardware, rechts den Typ. Ein Tipp auf einen Treffer übernimmt dessen Typ als eigenen Wert des Geräts (gilt mit "Speichern"). Hilft, wenn ein Gerät nicht von selbst zugeordnet wird, zum Beispiel weil es über Matter anders heisst. Ist Battery Notes installiert, lädt die Suche die Bibliothek bei Bedarf einmal, solange der Schalter "Öffentliche Bibliothek" an ist; ist er aus, sagt das Dropdown das.
+- **Tests:** `test_battery_library.py` (Suche, Hersteller zuerst, Laden bei Bedarf auch mit Battery Notes, nach einem Fehlschlag kein Versuch bei jedem Tastendruck, Schalter aus) und die Suite `battype-e2e` (Knopf, vorbelegte Suche, Treffer, kein Treffer, Akku, Typ übernehmen).
+
 ## [2.266.1] - 2026-12-20
 
 Korrektur: Die anhaltende Benachrichtigung bei schwacher Batterie nennt auch den Batterietyp.
@@ -7023,6 +7032,7 @@ Erste Vorabversion.
   GitHub Actions für die Prüfungen von HACS und hassfest sowie die Tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.267.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.267.0
 [2.266.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.266.1
 [2.266.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.266.0
 [2.265.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.265.0

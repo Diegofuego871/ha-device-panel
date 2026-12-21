@@ -57,6 +57,11 @@ MAX_BYTES = 5_000_000
 SKIP_TYPES = frozenset({"manual"})
 MAX_TYPE_LEN = 40
 MATCH_METHODS = frozenset({"startswith", "endswith", "contains"})
+# Suche im Geräte-Fenster: höchstens so viele Treffer zeigen, höchstens so viele Wörter auswerten
+SEARCH_LIMIT = 60
+SEARCH_WORDS = 6
+# Suche ohne geladene Bibliothek: höchstens ein Versuch pro Minute
+ON_DEMAND_PAUSE_S = 60
 
 
 class LibDevice(NamedTuple):
@@ -268,9 +273,12 @@ class BatteryLibrary:
         """Pause nach dem letzten Fehlschlag: 1, 2, 4 … Stunden, höchstens ein Tag."""
         return float(min(RETRY_S * 2 ** max(self.fails - 1, 0), REFRESH_S))
 
-    async def async_refresh(self, force: bool = False) -> bool:
-        """Laden, wenn nötig (an, kein Battery Notes, älter als ein Tag, letzter Fehler länger als eine Stunde her)."""
-        if not self.active():
+    async def async_refresh(self, force: bool = False, on_demand: bool = False) -> bool:
+        """
+        Laden, wenn nötig (an, kein Battery Notes, älter als ein Tag, letzter Fehler länger als eine Stunde her). on_demand: die Suche im
+        Geräte-Fenster (seit 2.267.0) lädt auch mit Battery Notes, solange der Schalter an ist; die Werte für die Geräte gelten dann trotzdem nicht.
+        """
+        if not (self.enabled() if on_demand else self.active()):
             return False
         now = time.time()
         if not force:
@@ -305,6 +313,38 @@ class BatteryLibrary:
     async def async_forget(self) -> None:
         """Integration entfernt: gespeicherte Datei löschen."""
         await self._store.async_remove()
+
+    # -- Suche (seit 2.267.0) ---------------------------------------------------------------------------------------
+
+    async def async_ensure_loaded(self) -> None:
+        """Für die Suche: ist nichts geladen, einmal laden (auch mit Battery Notes); nach einem Fehlschlag nicht bei jedem Tastendruck."""
+        if not self.enabled() or self.count:
+            return
+        if self._attempt is not None and time.time() - self._attempt < ON_DEMAND_PAUSE_S:
+            return
+        await self.async_refresh(force=True, on_demand=True)
+
+    def search(self, query: str, prefer: str | None = None, limit: int = SEARCH_LIMIT) -> tuple[list[dict[str, Any]], int]:
+        """
+        Einträge, in denen alle Wörter vorkommen (Hersteller, Modell, Modell-ID, Hardware, Typ; Gross- und Kleinschreibung egal).
+        Einträge des Herstellers prefer zuerst, sonst nach Hersteller und Modell. Gibt (höchstens limit Treffer, Zahl aller Treffer) zurück.
+        """
+        words = [w for w in str(query or "").casefold().split() if w][:SEARCH_WORDS]
+        if not words or not self._by_manufacturer:
+            return [], 0
+        found: list[LibDevice] = []
+        for devices in self._by_manufacturer.values():
+            for device in devices:
+                hay = " ".join(x for x in (device.manufacturer, device.model, device.model_id, device.hw_version, device.text) if x).casefold()
+                if all(w in hay for w in words):
+                    found.append(device)
+        own = (prefer or "").casefold()
+        found.sort(key=lambda x: (x.manufacturer.casefold() != own, x.manufacturer.casefold(), x.model.casefold(), x.model_id or "", x.hw_version or ""))
+        items = [
+            {"manufacturer": x.manufacturer, "model": x.model, "model_id": x.model_id or None, "hw_version": x.hw_version or None, "type": x.text}
+            for x in found[:limit]
+        ]
+        return items, len(found)
 
     # -- Zuordnung -------------------------------------------------------------------------------------------------
 

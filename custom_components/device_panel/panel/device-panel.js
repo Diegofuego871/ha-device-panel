@@ -1863,6 +1863,12 @@ class DevicePanel extends HTMLElement {
       if (this._rename && ev.target.matches?.('input[data-dlg="rename-input"]')) this._rename.value = ev.target.value;
       if (ev.target.matches?.('input[data-dlg="ai-q"]')) this._aiDraft.set(this._detailId, ev.target.value);
       if (ev.target.matches?.('input[data-dlg="dev-search"]')) this._devSearchInput(ev.target);
+      // Bibliothek durchsuchen (seit 2.267.0): kurz warten, dann suchen; die Trefferliste wird ohne Neuaufbau des Fensters ersetzt
+      if (ev.target.matches?.('input[data-dlg="bt-lib-q"]') && this._btLib) {
+        this._btLib.q = ev.target.value;
+        clearTimeout(this._btLibTimer);
+        this._btLibTimer = setTimeout(() => this._btLibSearch(), 250);
+      }
       // Zeit von "Ausfall bei Stille": der Entwurf folgt beim Tippen, ohne Neuaufbau
       if (ev.target.matches?.("input[data-silent-n]")) this._silentInput(ev.target);
     });
@@ -5280,7 +5286,7 @@ class DevicePanel extends HTMLElement {
         : inherit
           ? `<div class="opt-origin"><span class="origin integ">${escape(t(inheritKey))}</span><span>${escape(this._btText(inherit))}</span></div>`
           : `<div class="opt-origin"><span class="origin std">${escape(t("originStandard"))}</span><span>${escape(t("btNone"))}</span></div>`;
-      parts.bat += `<div class="opt${btSet ? " changed" : ""}"><div class="opt-line"><span class="opt-label">${escape(t("devBatType"))}</span><span class="opt-input bt-input"><input type="text" maxlength="40" autocomplete="off" spellcheck="false" data-dlg="dev-bat-type" value="${escape(btSet)}" placeholder="${escape(inherit ? this._btText(inherit) : t("devBatTypePh"))}" aria-label="${escape(t("devBatType"))}"></span></div><div class="opt-short">${escape(t("devBatTypeNote"))}</div>${btOrigin}</div>`;
+      parts.bat += `<div class="opt${btSet ? " changed" : ""}"><div class="opt-line"><span class="opt-label">${escape(t("devBatType"))}</span><span class="opt-input bt-input"><input type="text" maxlength="40" autocomplete="off" spellcheck="false" data-dlg="dev-bat-type" value="${escape(btSet)}" placeholder="${escape(inherit ? this._btText(inherit) : t("devBatTypePh"))}" aria-label="${escape(t("devBatType"))}"></span></div><div class="opt-short">${escape(t("devBatTypeNote"))}</div>${btOrigin}${this._btLibHtml(d)}</div>`;
     }
     // Akku-Kapazität in Wh (seit 2.203.0, nur am Gerät): sichtbar, sobald das Gerät geladen werden kann (Lademeldung an oder eigene Ladeanzeige);
     // mit ihr schätzt die Kachel "Lädt", mit wie viel Watt ins Akku geladen wird. Leeres Feld = nicht angegeben.
@@ -5605,6 +5611,76 @@ class DevicePanel extends HTMLElement {
     if (n) n.textContent = this._devSearchCount(key, all.length);
     // Der Zwischenspeicher von setHtml kennt diese Änderung nicht
     lastHtml.delete(dlg);
+  }
+
+  // Bibliothek durchsuchen (seit 2.267.0): Knopf unter dem Feld "Batterietyp", darunter aufgeklappt Suchfeld und Treffer
+  _btLibHtml(d) {
+    const t = (k, ...a) => this._t(k, ...a);
+    const st = this._btLib?.dev === d.id && this._btLib.open ? this._btLib : null;
+    const btn = `<button type="button" class="bt-lib-btn${st ? " open" : ""}" data-dlg="bt-lib-toggle" aria-expanded="${st ? "true" : "false"}">${mdi("search", 16)}<span>${escape(t("btLibSearch"))}</span>${mdi("chevronDown", 15)}</button>`;
+    if (!st) return `<div class="bt-lib-bar">${btn}</div>`;
+    const ph = t("btLibPh");
+    const field = `<label class="list-search">${mdi("search", 18)}<input type="search" data-dlg="bt-lib-q" value="${escape(st.q)}" placeholder="${escape(ph)}" aria-label="${escape(ph)}" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false">${this._fieldClearHtml("data-fc", "", st.q)}</label>`;
+    return `<div class="bt-lib-bar">${btn}</div><div class="bt-lib">${field}<div class="bt-lib-res" data-bt-lib-res>${this._btLibResHtml()}</div></div>`;
+  }
+
+  _btLibResHtml() {
+    const t = (k, ...a) => this._t(k, ...a);
+    const st = this._btLib;
+    if (!st) return "";
+    const note = (text) => `<div class="bt-lib-note">${escape(text)}</div>`;
+    if (!st.enabled) return note(t("btLibOff"));
+    if (st.loading && !st.items.length) return `<div class="pl-ldwrap empty">${this._loaderHtml()}</div>`;
+    if (!st.q.trim()) return note(t("btLibHint"));
+    if (!st.done) return "";
+    if (!st.count) return note(st.error ? t("btLibError", st.error) : t("btLibEmpty"));
+    if (!st.items.length) return note(t("btLibNone"));
+    const rows = st.items
+      .map((x) => {
+        const sub = [x.model_id, x.hw_version ? t("btLibHw", x.hw_version) : ""].filter(Boolean).join(" · ");
+        return `<button type="button" class="bt-lib-row" data-dlg="bt-lib-pick" data-type="${escape(x.type)}"><span class="bt-lib-name"><span><b>${escape(x.manufacturer)}</b> ${escape(x.model)}</span>${sub ? `<small>${escape(sub)}</small>` : ""}</span><span class="bt-lib-type">${escape(this._btText(x.type))}</span></button>`;
+      })
+      .join("");
+    const more = st.total > st.items.length ? `<div class="bt-lib-more">${escape(t("btLibMore", st.items.length, st.total))}</div>` : "";
+    const list = `<div class="bt-lib-list">${rows}</div>${more}`;
+    return st.loading ? `<div class="pl-ldwrap">${list}${this._loaderHtml()}</div>` : list;
+  }
+
+  _btLibPaint() {
+    const box = this.shadowRoot.querySelector("dialog.device [data-bt-lib-res]");
+    if (box) setHtml(box, this._btLibResHtml());
+  }
+
+  // Suche im Backend; überholte Antworten verwerfen, gleiche Suchen eine Minute zwischenspeichern
+  async _btLibSearch() {
+    const st = this._btLib;
+    if (!st?.open) return;
+    const q = st.q.trim();
+    const seq = ++st.seq;
+    if (!q) {
+      st.items = [];
+      st.loading = false;
+      this._btLibPaint();
+      return;
+    }
+    const d = this._devices.find((x) => x.id === st.dev);
+    const key = `${(d?.manufacturer || "").toLowerCase()}|${q.toLowerCase()}`;
+    this._btLibCache ??= new Map();
+    const hit = this._btLibCache.get(key);
+    let res = hit && Date.now() - hit.at < 60000 ? hit.res : null;
+    if (!res) {
+      st.loading = true;
+      this._btLibPaint();
+      try {
+        res = await this._hass.callWS({ type: "device_panel/battery_library_search", query: q.slice(0, 100), manufacturer: d?.manufacturer || null });
+        this._btLibCache.set(key, { at: Date.now(), res });
+      } catch (err) {
+        res = { enabled: true, count: 0, items: [], total: 0, error: errText(err) };
+      }
+    }
+    if (this._btLib !== st || st.seq !== seq) return;
+    Object.assign(st, { items: res.items || [], total: res.total || 0, enabled: res.enabled !== false, count: res.count || 0, error: res.error || null, loading: false, done: true });
+    this._btLibPaint();
   }
 
   _switchesHtml(list) {
@@ -6008,6 +6084,7 @@ class DevicePanel extends HTMLElement {
     if (!this._devForce && this._rename && typing?.dataset?.dlg === "rename-input") return;
     if (!this._devForce && typing?.dataset?.dlg === "ai-q" && typing.value) return;
     if (!this._devForce && typing?.dataset?.dlg === "dev-search") return;
+    if (!this._devForce && typing?.dataset?.dlg === "bt-lib-q") return;
     if (!this._devForce && d && typing?.dataset?.dlg === "dev-bat-pct" && typing.value !== String(d.battery_setting)) return;
     if (!this._devForce && d && typing?.dataset?.dlg === "dev-sig-val" && typing.value !== String(d.signal_setting)) return;
     if (!this._devForce && d && typing?.dataset?.dlg === "dev-charge-stall-val" && typing.value !== String(d.charge_stall_setting)) return;
@@ -6194,6 +6271,24 @@ class DevicePanel extends HTMLElement {
       // HA-Seite der Integration dieses Geräts (seit 2.84.0); der Domainname kommt aus dem Registry-Eintrag, nicht aus freier Eingabe
       const domain = btn.dataset.domain;
       if (/^[a-z0-9_]+$/.test(domain || "")) this._requestCloseDevice(() => this._navigate(`/config/integrations/integration/${domain}`));
+    } else if (action === "bt-lib-toggle") {
+      // Bibliothek durchsuchen (seit 2.267.0): auf- und zuklappen; beim Öffnen mit dem Hersteller des Geräts vorbelegt
+      const d = this._devices.find((x) => x.id === this._detailId);
+      if (this._btLib?.dev === this._detailId && this._btLib.open) this._btLib.open = false;
+      else {
+        this._btLib = { dev: this._detailId, open: true, q: d?.manufacturer || "", items: [], total: 0, loading: false, done: false, enabled: true, count: 0, error: null, seq: 0 };
+        this._btLibSearch();
+      }
+      this._devForce = true;
+      this._renderDevice();
+      if (this._btLib?.open && !window.matchMedia?.(TOUCH_QUERY).matches) this.shadowRoot.querySelector('dialog.device input[data-dlg="bt-lib-q"]')?.focus({ preventScroll: true });
+    } else if (action === "bt-lib-pick") {
+      // Eintrag gewählt: sein Typ wird der eigene Wert des Geräts (Entwurf, gilt mit "Speichern"), das Dropdown schliesst
+      const type = String(btn.dataset.type || "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 40);
+      if (type) this._setDeviceSettings(this._detailId, { battery_type: type });
+      if (this._btLib) this._btLib.open = false;
+      this._devForce = true;
+      this._renderDevice();
     } else if (action === "seen-ent") {
       // Von der Kachel "Zuletzt gemeldet" zur Entität, die zuletzt gemeldet hat (seit 2.256.0): Reiter "Entitäten" ohne Suche und Filter, die Zeile
       // rückt in die Mitte und leuchtet zweimal ruhig auf

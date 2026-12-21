@@ -7,6 +7,15 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.267.0] - 2026-12-21
+
+Search the public library right in the device window and take over a battery type with one tap.
+
+### Added
+
+- **Search the library:** under device window › Settings › Battery, below the field "Battery type", a button "Search the library" opens a dropdown with a search field and the matches. The search covers manufacturer, model, model ID, hardware and type (all words must match), is prefilled with the manufacturer of the device and lists its entries first; each match shows manufacturer and model, below them model ID and hardware, and the type on the right. Tapping a match takes over its type as own value of the device (applies with "Save"). Useful when a device is not matched by itself, for example because Matter names it differently. If Battery Notes is installed, the search loads the library once when needed, as long as the switch "Public library" is on; switched off, the dropdown says so.
+- **Tests:** `test_battery_library.py` (search, prefer the manufacturer, loading on demand also with Battery Notes, no new attempt on every key after a failure, switch off) and the suite `battype-e2e` (button, prefilled search, matches, no match, rechargeable, taking over the type).
+
 ## [2.266.1] - 2026-12-20
 
 Fix: the persistent notification about low batteries also names the battery type.
@@ -6922,6 +6931,7 @@ First pre-release.
   GitHub Actions for HACS/hassfest validation and tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.267.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.267.0
 [2.266.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.266.1
 [2.266.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.266.0
 [2.265.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.265.0

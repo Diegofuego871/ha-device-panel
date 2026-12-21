@@ -1183,6 +1183,34 @@ async def _ws_get_options(
     )
 
 
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/battery_library_search",
+        vol.Required("query"): vol.All(str, vol.Length(max=100)),
+        vol.Optional("manufacturer"): vol.Any(None, vol.All(str, vol.Length(max=200))),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def _ws_battery_library_search(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """
+    Öffentliche Bibliothek durchsuchen (seit 2.267.0, Geräte-Fenster › Einstellungen › Batterie): passt Hersteller oder Modell eines Geräts
+    nicht, wählt man den Eintrag selbst; das Panel setzt dessen Typ als eigenen Wert. Ist noch nichts geladen (zum Beispiel weil Battery Notes
+    installiert ist), lädt die Suche die Bibliothek einmal, solange der Schalter an ist.
+    """
+    library = battery_library.get(hass)
+    if library is None:
+        connection.send_result(msg["id"], {"enabled": False, "count": 0, "items": [], "total": 0, "error": None})
+        return
+    await library.async_ensure_loaded()
+    items, total = library.search(msg["query"], msg.get("manufacturer")) if library.enabled() else ([], 0)
+    connection.send_result(
+        msg["id"], {"enabled": library.enabled(), "count": library.count, "items": items, "total": total, "error": library.error}
+    )
+
+
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/set_options", vol.Required("values"): dict})
 @websocket_api.require_admin
 @callback
@@ -1613,6 +1641,7 @@ def _async_register_websocket_commands(hass: HomeAssistant) -> None:
         return
     hass.data[DATA_WS_REGISTERED] = True
     websocket_api.async_register_command(hass, _ws_list_devices)
+    websocket_api.async_register_command(hass, _ws_battery_library_search)
     websocket_api.async_register_command(hass, _ws_quick_state)
     websocket_api.async_register_command(hass, _ws_ai_assess)
     websocket_api.async_register_command(hass, _ws_ai_ask)

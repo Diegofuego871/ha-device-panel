@@ -1029,6 +1029,23 @@
         for (const r of Object.values(report)) { totals.changed += r.changed; totals.unchanged += r.unchanged; totals.skipped += r.skipped.length; totals.notes += r.notes.length; }
         return { sections: report, totals, file_version: d.integration_version, exported_at: d.exported_at };
       }
+      if (msg.type === "device_panel/battery_library_search") {
+        // Bibliothek durchsuchen (seit 2.267.0): wie battery_library.search (alle Wörter, Hersteller des Geräts zuerst); erfundene Einträge
+        window.__btLibCalls = (window.__btLibCalls || 0) + 1;
+        await new Promise((r) => setTimeout(r, window.__btLibDelay ?? 60));
+        if (window.__opts.battery_library === false) return { enabled: false, count: 0, items: [], total: 0, error: null };
+        const lib = window.__btLibEntries || [
+          { manufacturer: "Beispiel AG", model: "Fensterkontakt FK1", model_id: null, hw_version: null, type: "CR2032" },
+          { manufacturer: "Beispiel AG", model: "Thermostat T2", model_id: "BT-T2", hw_version: "1", type: "2× AA" },
+          { manufacturer: "Muster GmbH", model: "Rauchmelder RM", model_id: null, hw_version: null, type: "CR123A" },
+          { manufacturer: "Muster GmbH", model: "Saugroboter S1", model_id: null, hw_version: "PS/9", type: "Rechargeable" },
+        ];
+        const words = String(msg.query || "").toLowerCase().split(/\s+/).filter(Boolean);
+        const own = String(msg.manufacturer || "").toLowerCase();
+        const found = words.length ? lib.filter((x) => words.every((w) => [x.manufacturer, x.model, x.model_id, x.hw_version, x.type].filter(Boolean).join(" ").toLowerCase().includes(w))) : [];
+        found.sort((a, b) => (a.manufacturer.toLowerCase() !== own) - (b.manufacturer.toLowerCase() !== own) || a.manufacturer.localeCompare(b.manufacturer) || a.model.localeCompare(b.model));
+        return { enabled: true, count: lib.length, items: found.slice(0, 60), total: found.length, error: null };
+      }
       if (msg.type === "device_panel/get_options") {
         if (window.__getOptsFails) throw new Error("boom");
         await new Promise((r) => setTimeout(r, 40));
