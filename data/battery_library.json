@@ -1,6 +1,11 @@
 {
   "source": "https://raw.githubusercontent.com/andrew-codechimp/HA-Battery-Notes/main/library/library.json",
   "license": "MIT, Copyright (c) Andrew Jackson, see LICENSE-battery-library",
+  "own": {
+    "file": "battery_library_own.json",
+    "replaced": 0,
+    "added": 3
+  },
   "ignored_domains": [
     "music_assistant",
     "unifi"
@@ -2431,6 +2436,9 @@
     {"manufacturer": "Zooz", "model": "ZSE44", "battery_type": "CR2450"},
     {"manufacturer": "Zooz", "model": "ZSE70", "battery_type": "CR123A", "battery_quantity": 2},
     {"manufacturer": "Zooz", "model": "ZSE70 800LR", "hw_version": "1.20.1", "battery_type": "CR123A", "battery_quantity": 2},
-    {"manufacturer": "ZVIDAR", "model": "Z-CM-V01", "battery_type": "Rechargeable"}
+    {"manufacturer": "ZVIDAR", "model": "Z-CM-V01", "battery_type": "Rechargeable"},
+    {"manufacturer": "Aqara", "model": "Aqara Vibration Sensor T1", "battery_type": "CR2032"},
+    {"manufacturer": "Dyson", "model": "LEC floor-care vacuum", "hw_version": "PS/50", "battery_type": "SV53"},
+    {"manufacturer": "Shelly", "model": "BLU H&T", "battery_type": "CR2032"}
   ]
 }

@@ -11,6 +11,12 @@ Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 
 - `charge.py` `known_rechargeable`: Lademeldung gilt (global + Gerät/Integration), oder am Gerät ausdrücklich "Ein", oder Live-Aktivität für das Gerät an; `rechargeable()` und `charging_of()` nutzen sie (vorher nur `enabled()` mit globalem Schalter). Test `test_rechargeable_by_device_charge_or_live`.
 
+## Stand (eigene Einträge der öffentlichen Bibliothek, ohne neue Version)
+
+- Nutzer: eigene Batterietypen ergänzen und mit der Kopie zusammenführen. `data/battery_library_own.json` (von Hand, `devices` wie die Quelle); `battery_library_sync.py` nimmt sie als drittes Argument: gleicher Schlüssel (Hersteller, Modell, Modell-ID, Hardware-Version, Zuordnung; Gross- und Kleinschreibung egal) ersetzt, sonst ergänzt; ein ungültiger oder doppelter eigener Eintrag lässt den Lauf fehlschlagen. Der Workflow läuft auch bei einem Push auf diese Datei. Die Integration selbst ist unverändert (lädt dieselbe Datei), darum keine neue Version.
+- Neuen Eintrag aufnehmen: in `battery_library_own.json` eintragen (Hersteller und Modell genau wie im Geräte-Fenster), lokal `python3 .github/scripts/battery_library_sync.py QUELLE data/battery_library.json data/battery_library_own.json` (QUELLE = frisch geladene library.json von Battery Notes), Gegenprobe mit `battery_library.match`, `tests/test_library_sync.py`.
+- Eigene Einträge bisher: Shelly "BLU H&T" (CR2032), Aqara "Aqara Vibration Sensor T1" über Matter (CR2032), Dyson "LEC floor-care vacuum" nur mit Hardware "PS/50" (V16 Piston, Akku SV53; das Modell melden wohl mehrere Dyson-Sauger, darum an die Hardware gebunden).
+
 ## Stand (2.266.1, Batterietyp in der anhaltenden Benachrichtigung)
 
 - Nutzer: anhaltende Benachrichtigung (Seitenleiste) ohne Typ. `battery.py` `_update_persistent` hängt `_type_text` an, wenn ein Typ bekannt ist, unabhängig von `battery_fields`.

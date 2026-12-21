@@ -10,7 +10,11 @@ Prüfung: gültiges JSON, Geräteliste, jeder Eintrag mit bekannten Feldern und 
 Einträge fallen weg; sind es zu viele, ist die Datei kaputt und nichts wird übernommen. Bremse: schrumpft die Liste stark gegenüber
 dem bisherigen Stand (oder liegt sie unter einer Mindestzahl), wird nichts übernommen und der Lauf schlägt fehl, damit jemand nachsieht.
 
-Aufruf: battery_library_sync.py QUELLE ZIEL   (Exit 0: übernommen oder unverändert, Exit 1: abgelehnt)
+Eigene Einträge (seit 2.267.0): data/battery_library_own.json, gleicher Aufbau ({"devices": [...]}), von Hand gepflegt. Sie werden mit der
+Kopie zusammengeführt: ein eigener Eintrag mit gleichem Hersteller, Modell, Modell-ID, Hardware-Version und Zuordnung ersetzt den der Quelle
+(Korrektur), sonst kommt er dazu (Ergänzung). Eigene Einträge müssen alle gültig sein; ein Fehler darin lässt den Lauf fehlschlagen.
+
+Aufruf: battery_library_sync.py QUELLE ZIEL [EIGENE]   (Exit 0: übernommen oder unverändert, Exit 1: abgelehnt)
 Nur Standardbibliothek: der Workflow läuft ohne Home Assistant.
 """
 
@@ -63,8 +67,50 @@ def clean_device(item: Any) -> dict[str, Any] | None:
     return {key: item[key] for key in FIELDS if item.get(key) is not None}
 
 
-def build(raw: bytes, previous: dict[str, Any] | None) -> dict[str, Any]:
-    """Die geprüfte Fassung aus der geladenen Datei; Rejected, wenn sie nicht übernommen werden darf."""
+def _key(device: dict[str, Any]) -> tuple[str, ...]:
+    """Was einen Eintrag ausmacht (wie die Zuordnung von Battery Notes: Gross- und Kleinschreibung egal)."""
+    return tuple(str(device.get(field) or "").casefold() for field in ("manufacturer", "model", "model_id", "hw_version", "model_match_method"))
+
+
+def own_devices(raw: bytes | None) -> list[dict[str, Any]]:
+    """Eigene Einträge; Rejected bei einem ungültigen (die Datei pflegen wir selbst, da soll nichts still wegfallen)."""
+    if raw is None:
+        return []
+    try:
+        data = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as err:
+        raise Rejected(f"eigene Einträge: kein gültiges JSON: {err}") from err
+    if not isinstance(data, dict) or not isinstance(data.get("devices"), list):
+        raise Rejected("eigene Einträge: keine Geräteliste")
+    out = []
+    for index, item in enumerate(data["devices"]):
+        device = clean_device(item)
+        if device is None:
+            raise Rejected(f"eigene Einträge: Eintrag {index + 1} ungültig: {item!r}")
+        out.append(device)
+    keys = [_key(x) for x in out]
+    if len(set(keys)) != len(keys):
+        raise Rejected("eigene Einträge: doppelt")
+    return out
+
+
+def merge(upstream: list[dict[str, Any]], own: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int, int]:
+    """Kopie und eigene Einträge zusammen: (Liste, ersetzt, ergänzt). Ersetzte bleiben an ihrer Stelle, ergänzte kommen sortiert dazu."""
+    by_key = {_key(x): x for x in own}
+    replaced = 0
+    merged = []
+    for device in upstream:
+        if (mine := by_key.pop(_key(device), None)) is not None:
+            merged.append(mine)
+            replaced += 1
+        else:
+            merged.append(device)
+    added = sorted(by_key.values(), key=lambda x: (x["manufacturer"].casefold(), x["model"].casefold()))
+    return merged + added, replaced, len(added)
+
+
+def build(raw: bytes, previous: dict[str, Any] | None, own_raw: bytes | None = None) -> dict[str, Any]:
+    """Die geprüfte Fassung aus der geladenen Datei (und den eigenen Einträgen); Rejected, wenn sie nicht übernommen werden darf."""
     if len(raw) > MAX_BYTES:
         raise Rejected(f"zu gross: {len(raw)} Byte")
     try:
@@ -84,7 +130,14 @@ def build(raw: bytes, previous: dict[str, Any] | None) -> dict[str, Any]:
     if before and len(devices) < before * (1 - MAX_DROP):
         raise Rejected(f"Liste stark geschrumpft: {before} → {len(devices)}")
     ignored = sorted({x for x in data.get("ignored_domains") or [] if _text_ok(x, 100)})
-    return {"source": UPSTREAM, "license": "MIT, Copyright (c) Andrew Jackson, see LICENSE-battery-library", "ignored_domains": ignored, "devices": devices}
+    devices, replaced, added = merge(devices, own_devices(own_raw))
+    return {
+        "source": UPSTREAM,
+        "license": "MIT, Copyright (c) Andrew Jackson, see LICENSE-battery-library",
+        "own": {"file": "battery_library_own.json", "replaced": replaced, "added": added},
+        "ignored_domains": ignored,
+        "devices": devices,
+    }
 
 
 def dump(library: dict[str, Any]) -> str:
@@ -97,10 +150,11 @@ def dump(library: dict[str, Any]) -> str:
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 3:
-        print("Aufruf: battery_library_sync.py QUELLE ZIEL", file=sys.stderr)
+    if len(argv) not in (3, 4):
+        print("Aufruf: battery_library_sync.py QUELLE ZIEL [EIGENE]", file=sys.stderr)
         return 2
     source, target = Path(argv[1]), Path(argv[2])
+    own = Path(argv[3]) if len(argv) == 4 else None
     previous = None
     if target.exists():
         try:
@@ -108,17 +162,17 @@ def main(argv: list[str]) -> int:
         except ValueError:
             previous = None
     try:
-        library = build(source.read_bytes(), previous)
+        library = build(source.read_bytes(), previous, own.read_bytes() if own is not None and own.exists() else None)
     except Rejected as err:
         print(f"Nicht übernommen: {err}", file=sys.stderr)
         return 1
     text = dump(library)
     if target.exists() and target.read_text(encoding="utf-8") == text:
-        print(f"Unverändert: {len(library['devices'])} Geräte")
+        print(f"Unverändert: {len(library['devices'])} Geräte (eigene: {library['own']['replaced']} ersetzt, {library['own']['added']} ergänzt)")
         return 0
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(text, encoding="utf-8")
-    print(f"Übernommen: {len(library['devices'])} Geräte")
+    print(f"Übernommen: {len(library['devices'])} Geräte (eigene: {library['own']['replaced']} ersetzt, {library['own']['added']} ergänzt)")
     return 0
 
 

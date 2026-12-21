@@ -81,11 +81,51 @@ def test_main_writes_only_on_change(tmp_path) -> None:
     assert sync.main(["x", str(source), str(target)]) == 1 and target.read_text(encoding="utf-8") == first
 
 
+def _own(*devices) -> bytes:
+    return _raw({"comment": "Test", "devices": list(devices)})
+
+
+def test_merge_own_entries() -> None:
+    """Eigene Einträge (2.267.0): gleicher Schlüssel ersetzt (Gross- und Kleinschreibung egal), sonst kommt er sortiert dazu."""
+    data = _upstream(600)
+    data["devices"][3] = {"manufacturer": "Hersteller 3", "model": "Modell 3", "battery_type": "MANUAL"}
+    lib = sync.build(
+        _raw(data),
+        None,
+        _own(
+            {"manufacturer": "hersteller 3", "model": "MODELL 3", "battery_type": "CR2450"},
+            {"manufacturer": "Shelly", "model": "BLU H&T", "battery_type": "CR2032"},
+            {"manufacturer": "Aqara", "model": "Aqara Vibration Sensor T1", "battery_type": "CR2032"},
+        ),
+    )
+    assert lib["own"] == {"file": "battery_library_own.json", "replaced": 1, "added": 2}
+    assert len(lib["devices"]) == 602 and lib["devices"][3]["battery_type"] == "CR2450"
+    assert [x["manufacturer"] for x in lib["devices"][-2:]] == ["Aqara", "Shelly"]
+
+
+@pytest.mark.parametrize(
+    ("own", "reason"),
+    [
+        (_own({"manufacturer": "X"}), "ungültig"),
+        (_own({"manufacturer": "X", "model": "Y", "battery_type": "AA"}, {"manufacturer": "x", "model": "y", "battery_type": "AAA"}), "doppelt"),
+        (b"{kaputt", "JSON"),
+    ],
+)
+def test_own_entries_must_be_valid(own: bytes, reason: str) -> None:
+    """Die eigene Datei pflegen wir selbst: ein Fehler darin lässt den Lauf fehlschlagen, statt still etwas wegzulassen."""
+    with pytest.raises(sync.Rejected, match=reason):
+        sync.build(_raw(_upstream(600)), None, own)
+
+
 def test_repository_copy_is_valid() -> None:
     """Die Datei im Repository: gültig für die Integration, gross genug, mit Lizenz daneben."""
     data = json.loads(DATA.read_text(encoding="utf-8"))
     devices, ignored = battery_library.parse_library(data)
     assert len(devices) >= sync.MIN_DEVICES and "unifi" in ignored
     assert (DATA.parent / "LICENSE-battery-library").read_text(encoding="utf-8").startswith("MIT License")
+    # Die eigenen Einträge sind gültig und stecken in der zusammengeführten Datei
+    own = sync.own_devices((DATA.parent / "battery_library_own.json").read_bytes())
+    merged = {sync._key(x) for x in data["devices"]}
+    assert own and all(sync._key(x) in merged for x in own)
     # Die Integration lädt genau diese Datei
     assert battery_library.URL == "https://raw.githubusercontent.com/Diegofuego871/ha-device-panel/main/data/battery_library.json"

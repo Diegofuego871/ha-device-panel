@@ -1,0 +1,8 @@
+{
+  "comment": "Eigene Einträge der öffentlichen Bibliothek von Device Panel. Der tägliche Abgleich (.github/workflows/battery-library.yml) führt sie mit der Kopie zusammen: gleicher Hersteller, Modell, Modell-ID, Hardware-Version und Zuordnung ersetzt den Eintrag der Quelle, sonst kommt der eigene dazu. Felder wie in der Quelle: manufacturer, model, battery_type, freiwillig battery_quantity, model_id, hw_version, model_match_method. Hersteller und Modell genau so, wie Home Assistant sie im Geräteregister nennt.",
+  "devices": [
+    {"manufacturer": "Shelly", "model": "BLU H&T", "battery_type": "CR2032"},
+    {"manufacturer": "Aqara", "model": "Aqara Vibration Sensor T1", "battery_type": "CR2032"},
+    {"manufacturer": "Dyson", "model": "LEC floor-care vacuum", "hw_version": "PS/50", "battery_type": "SV53"}
+  ]
+}

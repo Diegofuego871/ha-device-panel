@@ -4,9 +4,16 @@ name: Battery library
 # mit der Gerätebibliothek von Battery Notes (MIT, siehe data/LICENSE-battery-library). Die Integration lädt nur diese Kopie.
 # Was nicht durch die Prüfung kommt (kaputt, zu gross, stark geschrumpft), wird nicht übernommen: der Lauf schlägt fehl und die
 # bisherige Datei bleibt. Die Prüfung steht in .github/scripts/battery_library_sync.py.
+# Eigene Einträge (data/battery_library_own.json, seit 2.267.0) werden dabei zusammengeführt; ändert sich diese Datei auf main,
+# läuft der Abgleich sofort, damit die Ergänzung nicht bis zur Nacht wartet.
 on:
   schedule:
     - cron: "41 2 * * *"
+  push:
+    branches: [main]
+    paths:
+      - data/battery_library_own.json
+      - .github/scripts/battery_library_sync.py
   workflow_dispatch:
 
 # Schreibrecht nur für diesen Lauf, damit er die Datei auf main ablegen kann. Ein Push mit dem Standard-Token
@@ -34,7 +41,7 @@ jobs:
             https://raw.githubusercontent.com/andrew-codechimp/HA-Battery-Notes/main/library/library.json
 
       - name: Check and copy
-        run: python3 .github/scripts/battery_library_sync.py /tmp/upstream.json data/battery_library.json
+        run: python3 .github/scripts/battery_library_sync.py /tmp/upstream.json data/battery_library.json data/battery_library_own.json
 
       - name: Commit if changed
         run: |
