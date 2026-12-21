@@ -18,6 +18,8 @@ Die öffentliche Bibliothek gleich im Geräte-Fenster durchsuchen und einen Batt
 
 ## [2.266.1] - 2026-12-20
 
+Nicht veröffentlicht; enthalten in 2.267.0.
+
 Korrektur: Die anhaltende Benachrichtigung bei schwacher Batterie nennt auch den Batterietyp.
 
 ### Behoben
@@ -7033,7 +7035,6 @@ Erste Vorabversion.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
 [2.267.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.267.0
-[2.266.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.266.1
 [2.266.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.266.0
 [2.265.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.265.0
 [2.264.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.264.0
