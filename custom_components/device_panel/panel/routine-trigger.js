@@ -86,7 +86,8 @@ export function triggerPayload(d) {
     conditions: trig ? treeToServer(d.conds) : null,
     hold_s: trig ? d.holdS : 0,
     window: trig && d.winOn ? { from: d.winFrom, to: d.winTo } : null,
-    pause_s: d.pauseS,
+    // Die Pause gilt nur beim Auslöser, geht aber immer mit: eine dort ungültig getippte darf eine Routine zu einer Zeit nicht aufhalten
+    pause_s: trig || Number.isInteger(d.pauseS) ? d.pauseS : 60,
     once_trigger: trig && d.onceTrig,
     back_kind: back,
     back_time: back === "time" ? d.backTime : null,

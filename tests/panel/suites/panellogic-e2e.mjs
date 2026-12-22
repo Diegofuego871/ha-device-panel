@@ -47,6 +47,14 @@ async function open(query = "", path = "ha-sim.html?lang=de&theme=light") {
   await done("Bedingungen");
 }
 
+// Eine ungültige Pause im Reiter "Auslöser" hält eine Routine zu einer Zeit nicht auf
+{
+  const { ev, done } = await open();
+  const res = await ev(`const T = await import("/device_panel/panel/routine-trigger.js"); const pay = (kind, pauseS) => T.triggerPayload({ ...T.triggerDefaults(), kind, pauseS }).pause_s; return [pay("repeat", NaN), pay("repeat", 300), pay("trigger", 300), Number.isNaN(pay("trigger", NaN))];`);
+  check("Pause: ausserhalb des Auslösers nur gültige Werte, sonst der Standard", JSON.stringify(res) === "[60,300,300,true]", JSON.stringify(res));
+  await done("Pause");
+}
+
 await b.close();
 console.log(ok ? "ALL PASSED" : "SOME FAILED");
 process.exit(ok ? 0 : 1);
