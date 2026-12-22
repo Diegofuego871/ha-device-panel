@@ -1,4 +1,4 @@
-// Grafiken für die README (docs/graphics/{de,en}/): das Prinzip der Meldungen und Einstellungen, erklärt als Bild.
+// Grafiken für das Handbuch (docs/graphics/{de,en}/): das Prinzip der Meldungen und Einstellungen, erklärt als Bild.
 // HTML wird mit Chromium als PNG gerendert, alles mit erfundenen Beispielwerten. Aufruf: node docs/graphics/render.mjs
 // (CHROMIUM_PATH setzen, falls Playwright den Browser nicht selbst findet). Texte stehen unten je Sprache.
 import { chromium } from "../../tests/panel/node_modules/playwright-core/index.mjs";

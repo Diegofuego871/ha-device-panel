@@ -2,10 +2,10 @@
  * HealthCheck-Dienste (seit 2.236.0, Wunsch des Nutzers; Vorbild: Alarmageddon 1.65.0 bis 1.74.1): Lebenszeichen an externe Dienste (bis zu 5), verwaltet in
  * Fenstern wie Routinen und Ladungen. Generisch: je Dienst Name, URL und Abstand, keine Auswahl des Anbieters. Für bekannte Dienste schlägt das Panel
  * den Zusatz vor (`suggest`); der Nutzer hat immer das letzte Wort: ein Vorschlag füllt den Zusatz nur, solange ihn niemand berührt hat, sonst steht er
- * als "Übernehmen" daneben. Statt des "Fehler" von Alarmageddon gibt es "Fälle" (Entscheid des Nutzers): je Dienst eine geordnete Liste von Zeilen mit
- * einer Art (Gerät ausgefallen, Batterie schwach, Backup fehlgeschlagen) und eigenem URL-Zusatz; die oberste zutreffende Zeile gilt. Die URL steht ganz
+ * als "Übernehmen" daneben. Statt des "Fehler" von Alarmageddon gibt es "Fälle" (Entscheid des Nutzers): je Dienst Kästchen (Gerät ausgefallen, Backup
+ * fehlgeschlagen, hohe Auslastung, Stillstand); trifft ein angekreuzter zu, geht der Aufruf mit dem Fehler-Zusatz (seit 2.237.0 einer für alle). Die URL steht ganz
  * im Fenster (Ausnahme vom Geheimnis-Grundsatz, Entscheid des Nutzers wie bei Alarmageddon; nur Administratoren bekommen sie). Sofort gespeichert
- * (WebSocket healthcheck_save/_delete), nicht Teil des Entwurfs der Einstellungen. Testknöpfe je Zeile: "OK senden" und je Fall "<Fall> senden".
+ * (WebSocket healthcheck_save/_delete), nicht Teil des Entwurfs der Einstellungen. Testknöpfe je Dienst: "OK" und "Fehler".
  * Das Protokoll eines Dienstes öffnet healthlog.js.
  */
 
@@ -103,7 +103,7 @@ export class HealthCheckUi {
     this.q = "";
     this.sort = { key: "name", dir: "asc" };
     this.form = null; // offenes Formular: { id, name, url, suffix, touched, dash, dashTouched, cases: [Arten], value, unit, error, saving, shown }
-    this.busy = new Set(); // laufende Tests "id|ok" oder "id|<Fall>"
+    this.busy = new Set(); // laufende Tests "id|ok" oder "id|error"
     this.aboutOpen = false;
   }
 

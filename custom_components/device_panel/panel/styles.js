@@ -218,7 +218,7 @@ button.kwarn:focus-visible { outline: 2px solid var(--dp-primary); outline-offse
 .kt.pul .k svg { color: var(--dp-text2); }
 .pchart { position: relative; height: 84px; margin-top: 12px; }
 .pchart svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-/* Messpunkt auf der Kurve (seit 2.148.0): alle 15 s einmal von links nach rechts; Keyframes mit den Punkten der Kurve stehen im HTML (device-panel.js) */
+/* Messpunkt auf der Kurve (seit 2.148.0): alle 10 s einmal von links nach rechts; Keyframes mit den Punkten der Kurve stehen im HTML (device-panel.js) */
 .pchart .pdot { position: absolute; z-index: 2; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 7px 2px currentColor; pointer-events: none; opacity: 0;
   animation-duration: 10s; animation-timing-function: linear; animation-iteration-count: infinite; animation-delay: 0s; }
 :host([data-anim="off"]) .pchart .pdot { display: none; }
@@ -2040,7 +2040,7 @@ input.mg-pill { cursor: text; }
 .mg-stepper .sub-tab { font-size: 18px; }
 .mg-valin { min-width: 0; width: 100%; box-sizing: border-box; padding: 0 6px; border: none; border-radius: 11px; background: none; color: var(--dp-text); font: inherit; font-size: 15px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
 .mg-valin:focus-visible { outline: 2px solid var(--dp-primary); outline-offset: -2px; }
-/* Reiter "Magic Push" in den Einstellungen (seit 2.10.0; seit 2.13.0 Gerätekarten, docs/mockups/magic-overview-v1, Variante B):
+/* Übersicht "Magic Push" (seit 2.10.0, seit 2.75.0 ein eigenes Fenster; seit 2.13.0 Gerätekarten, docs/mockups/magic-overview-v1, Variante B):
    pro Gerät eine einklappbare Karte, darin die Meldungen; darüber Suchfeld und Filter */
 .mg-count { margin: 4px 0 0; color: var(--dp-text2); font-size: 12.5px; }
 .mg-filter { margin: 2px 0 8px; }
@@ -2288,7 +2288,7 @@ dialog.magic-dlg[open] > .mgw-body.two { display: flex; gap: 22px; overflow: hid
 .to-col.more.on { overflow: visible; }
 .to-col.more input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; opacity: 0; cursor: pointer; }
 /* Reiterleiste im Geräte-Popup (Handy: seit 2.21.0, docs/mockups/timer-v1, Entscheid zu Frage 7; Desktop: seit 2.57.0, Wunsch des Nutzers):
-   jeder Reiter trägt ein Emoji. Auf dem Desktop steht es vor der Beschriftung; auf dem Handy zeigt nur der gewählte Reiter die Beschriftung. */
+   jeder Reiter trägt ein Emoji. Auf dem Desktop steht es vor der Beschriftung, auf dem Handy darüber (seit 2.243.0, siehe unten). */
 .dev-tabs .sub-tab::before { margin-right: 6px; font-size: 16px; line-height: 1; }
 .dev-tabs .sub-tab[data-tab="ov"]::before { content: "📊"; }
 .dev-tabs .sub-tab[data-tab="sw"]::before { content: "🕹️"; }

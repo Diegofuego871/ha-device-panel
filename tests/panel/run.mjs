@@ -1,5 +1,5 @@
 // Startet den HA-Nachbau und alle Suiten (oder die als Argument genannten).
-// Die Suiten laufen parallel (PANEL_JOBS, Standard: Kerne minus eins, höchstens 4): der Server ist reiner Dateiserver,
+// Die Suiten laufen parallel (PANEL_JOBS, Standard: so viele wie Kerne): der Server ist reiner Dateiserver,
 // jeder Browser hält seinen eigenen Zustand. PANEL_JOBS=1 startet sie nacheinander wie früher.
 // Unter Last schlagen Suiten mit Zeitabhängigkeit (Animationen, Wartezeiten) sporadisch fehl: eine fehlgeschlagene Suite
 // wird nach dem Parallellauf einzeln, ohne Last, ein zweites Mal gestartet. Besteht sie, zählt sie als bestanden und wird

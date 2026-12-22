@@ -1,9 +1,9 @@
 /**
  * Protokoll der HealthCheck-Dienste (seit 2.236.0, Wunsch des Nutzers; Vorbild: Alarmageddon 1.68.0 bis 1.74.1, dort "so, als würde ich auf ein Gerät gehen"): öffnet sich über den
- * runden Knopf "Protokoll" je Zeile der Dienste. Kopf mit dem Namen als Auswahl zum Wechseln des Dienstes, Zustand und den runden Testknöpfen (je Fall,
+ * runden Knopf "Protokoll" je Zeile der Dienste. Kopf mit dem Namen als Auswahl zum Wechseln des Dienstes, Zustand und den runden Testknöpfen ("Fehler",
  * "OK") samt Stift; drei Reiter (Verlauf, Antwortzeit, Dienst); Zeitraum, Kennzahlen, Grafik, Legende; darunter die Liste ("Ereignisse", "Alle Aufrufe") mit
- * Suche und Sortierung. Grafik je Zeitraum: bis 1 Tag "Herzschlag" (je Abschnitt ein Balken: Höhe die Antwortzeit, Farbe das Ergebnis; darunter ein Band), 7 Tage
- * eine Zeitleiste je Tag, 30 Tage ein Raster (Zeile je Tag, Zelle je Stunde), 6 Monate und 1 Jahr ein Raster Monat × Tag. Kachel "Antwortzeit": Linie mit Fläche, Zonen
+ * Suche und Sortierung. Grafik je Zeitraum: bis 1 Tag "Herzschlag" (je Abschnitt ein Balken: Höhe die Antwortzeit, Farbe das Ergebnis; darunter ein Band), 7 und
+ * 30 Tage ein Raster (Zeile je Tag, Zelle je Stunde), 6 Monate und 1 Jahr ein Raster Monat × Tag. Kachel "Antwortzeit": Linie mit Fläche, Zonen
  * schnell, langsam, sehr langsam, gestrichelte rote Marke bei jedem gescheiterten Aufruf. Die Daten kommen ausgewertet vom Server (healthcheck_log.py); hier wird
  * nur gezeichnet. Ladeanzeige nach der Regel für Grafiken: der Reiter wechselt sofort, die alte Grafik bleibt gedimmt, die Punkte stehen darüber; überholte Antworten
  * werden verworfen, geholte Zeiträume 30 Sekunden behalten. Die URL steht ganz im Reiter "Dienst" (Ausnahme vom Geheimnis-Grundsatz); das Protokoll kennt sie nicht.

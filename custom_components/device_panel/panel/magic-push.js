@@ -884,8 +884,8 @@ export class MagicPush {
 
   // Seit 2.13.0 (docs/mockups/magic-overview-v1, Variante B): pro Gerät eine einklappbare Karte (Kopf mit Symbol, Name,
   // Bereich und Integration, Zahl; zu: Kurzfassung), darin die Meldungen mit Schalter, Bearbeiten und Löschen; darüber
-  // Suchfeld und Filter (Alle, An, Aus, Ausgelöst). Neue Meldungen gibt es hier nicht, sie entstehen im Popup des Geräts.
-  // Suche und Filter klappen die Treffer auf; der Zustand "zu/offen" gilt, solange das Fenster offen ist.
+  // Suchfeld und Filter (Alle, An, Aus, Ausgelöst). Neue Meldungen lassen sich auch hier anlegen (seit 2.102.0).
+  // Was auf und was zu ist, sagt isOpen; der Zustand "zu/offen" gilt, solange das Fenster offen ist.
   allQuery(all) {
     return String(all?.query || "").trim();
   }
@@ -934,7 +934,7 @@ export class MagicPush {
     return { all: rules.length, on: rules.filter((r) => r.enabled).length, off: rules.filter((r) => !r.enabled).length, fired: rules.filter((r) => r.enabled && r.active).length };
   }
 
-  // Filter aktiv? Dann sind die Treffer aufgeklappt (eigener Zustand, der beim Ändern von Suche und Filter neu beginnt)
+  // Filter aktiv? Dann gilt ein eigener Zustand der Karten, der beim Ändern von Suche und Filter neu beginnt (siehe isOpen)
   isFiltering(all) {
     return Boolean(this.allQuery(all)) || (all.filter || "all") !== "all";
   }
@@ -1998,7 +1998,6 @@ export class MagicPush {
     }, query ? 250 : 0);
   }
 
-  // Bedingung (Zahl: über, unter, ist gleich, ändert sich; Zustand: ist, ändert sich), Wert, Dauer.
   // Schritt 2 (seit 2.15.0): wie lange die Bedingung gelten muss, und der Rückblick (je Bedingung und zusammen)
   step2Html() {
     const esc = (v) => this.esc(v);

@@ -2,7 +2,7 @@
  * App "Status" (seit 2.62.0, docs/mockups/status-v1, Variante A): Läuft die Integration? Oben der kleine Config-Teil (Meldung bei
  * Stillstand: Schalter und Empfänger als Auswahlliste wie bei den Reitern der Einstellungen), darunter der Zustand der Teile (läuft,
  * verspätet, steht) und die Zeile zum letzten Start. Die Zahlen kommen von device_panel/status_get (status.py), die Einstellungen
- * lesen und schreiben get_options / set_options; das Fenster fragt die Teile alle 10 Sekunden neu, solange es offen ist; im Reiter "System" alle 5 Sekunden die aktuellen Werte, alle 30 Sekunden die Kurven mit 24 Std. und alle 5 Minuten die übrigen (seit 2.250.0).
+ * lesen und schreiben get_options / set_options; das Fenster fragt die Teile alle 9 Sekunden neu, solange es offen ist; im Reiter "System" alle 3 Sekunden die aktuellen Werte, alle 30 Sekunden die Kurven mit 24 Std. und alle 5 Minuten die übrigen (seit 2.250.0).
  * Seit 2.68.0 zeigt der Abschnitt "System" CPU, Arbeitsspeicher und Festplatte als kleine Kurven (system_stats.py, device_panel/status_system).
  * Seit 2.72.0 hat die App Reiter, seit 2.73.0 drei: "Dienste" (die Teile der Integration), "System" (CPU, Arbeitsspeicher, Festplatte als
  * Kurven) und "Einstellungen" (Meldungen, Grenzen, Quelle der Werte). Die Einstellungen sind ein Entwurf (this.draft) und gelten erst nach
@@ -293,7 +293,7 @@ export class StatusUi {
     else this.sys.metrics.push(metric);
   }
 
-  // CPU, Arbeitsspeicher, Festplatte (status_system); kind = nur diese Karte (Wechsel des Zeitraums), sonst alle drei
+  // CPU, Arbeitsspeicher, Festplatte, Netzwerk (status_system); kind = nur diese Karte (Wechsel des Zeitraums), sonst alle
   async loadSystem(kind = null) {
     const ranges = this.ranges;
     const msg = { type: "device_panel/status_system", range: ranges.disk, ranges, ...(kind && this.sys ? { kinds: [kind] } : {}) };
@@ -347,7 +347,7 @@ export class StatusUi {
     if (this.dlg?.open) this.render();
   }
 
-  // Nur die aktuellen Werte (alle 5 Sekunden): die Zahl im Kopf jeder Karte, die Grösse der Festplatte und die Werte des Netzwerks werden an Ort und
+  // Nur die aktuellen Werte (alle 3 Sekunden): die Zahl im Kopf jeder Karte, die Grösse der Festplatte und die Werte des Netzwerks werden an Ort und
   // Stelle ersetzt, ohne das Fenster neu zu zeichnen. Hat sich der Sensor einer Karte geändert, holt die Karte sich die Kurve neu.
   async loadNow() {
     if (!this.sys || this._nowBusy) return;
@@ -365,7 +365,7 @@ export class StatusUi {
         }
       }
     } catch {
-      // Ein Aussetzer zählt nicht: die Zahlen bleiben stehen, die nächste Abfrage folgt in 5 Sekunden
+      // Ein Aussetzer zählt nicht: die Zahlen bleiben stehen, die nächste Abfrage folgt in 3 Sekunden
     }
     this._nowBusy = false;
     if (stale.length) this.refreshSystem(stale);
@@ -566,7 +566,7 @@ export class StatusUi {
   render(force = false) {
     const body = this.dlg?.querySelector("[data-st-body]");
     if (!body) return;
-    // Auswahl nicht zerstören, solange sie geöffnet ist (Neuzeichnen alle 10 Sekunden)
+    // Auswahl nicht zerstören, solange sie geöffnet ist (Neuzeichnen mit jeder Abfrage)
     if (!force && this.host.shadowRoot.activeElement?.matches?.("[data-st-target], [data-st-pickq], [data-st-limit], [data-st-minutes], [data-st-bktime], [data-st-bkmin]")) return;
     const scroll = body.closest(".dlg-body")?.scrollTop || 0;
     // Abgleich statt Ersetzen (seit 2.261.3): das Fenster zeichnet sich regelmässig neu; so bleiben Fokus, Scrollposition und Animationen

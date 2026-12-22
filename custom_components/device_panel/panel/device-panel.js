@@ -8,7 +8,8 @@
  * Design C (docs/mockups/panel-v1): Kopf mit Kennzahlen und Ausfall-Puls,
  * Chips nach Verbindungsart und Hinweisen, gruppierte Tabelle; auf dem
  * Handy Karten. Aufbau wie in unifi_dynamic (docs/LEARNINGS.md): Vanilla
- * Web Component als iframe-Panel, Texte und Styles in eigenen Modulen.
+ * Web Component als eigenes Panel (vor Home Assistant 2026.9 als iframe-Panel),
+ * Texte und Styles in eigenen Modulen.
  */
 
 const MODULE_VERSION = new URL(import.meta.url).search;
@@ -880,7 +881,7 @@ class DevicePanel extends HTMLElement {
     this._viewLoaded = false;
     this._viewDirty = false;
     this._matter = new Map();
-    // KI-Einschätzungen je Gerät (nur im Speicher), Option aus der Geräteliste.
+    // KI-Einschätzungen je Gerät, wie das Panel sie gerade zeigt (die letzte liegt gespeichert auf dem Server), Option aus der Geräteliste.
     this._ai = new Map();
     // Für welche Geräte die gemerkte letzte KI-Einschätzung schon geholt wurde (seit 2.45.0)
     this._aiLastTried = new Set();
@@ -888,7 +889,7 @@ class DevicePanel extends HTMLElement {
     this._aiDraft = new Map();
     // Magic Push (seit 2.6.0): eigener Reiter im Geräte-Popup, verwaltet seinen Stand selbst (magic-push.js)
     this._magic = new MagicPush(this, { escape, mdi, errText, logo: LOGO_SMALL, typeIcon });
-    // Routine (seit 2.21.0): eigener Reiter im Geräte-Popup und Abschnitt "Routinen" in den Einstellungen (routines.js)
+    // Routine (seit 2.21.0): eigener Reiter im Geräte-Popup und Fenster "Alle Routinen" (routines.js)
     this._routines = new RoutineUi(this, { escape, mdi, errText, logo: LOGO_SMALL, typeIcon });
     // App-Launcher (seit 2.31.0): Knopf in der Kopfzeile, Favoriten, eigene Links (apps.js)
     this._apps = new AppLauncher(this, { escape, mdi, accents: ACCENTS });
@@ -1061,7 +1062,7 @@ class DevicePanel extends HTMLElement {
   }
 
   // --- Lieblings-Routine (seit 2.26.0) ------------------------------------------
-  // Der Stern in "Alle Routinen": Routinen mit Stern stehen ganz oben, ihr Gerät aufgeklappt. Gehört dem Benutzer (Benutzerdaten von HA,
+  // Das Herz in "Alle Routinen" (im Code noch "Stern"): Lieblings-Routinen haben dort einen eigenen Reiter. Gehört dem Benutzer (Benutzerdaten von HA,
   // lokale Kopie als Rückfall, der neuere Stand gewinnt).
   get _rtStars() {
     return (this.__rtStars ||= new Set());
@@ -5042,7 +5043,7 @@ class DevicePanel extends HTMLElement {
   // Verbindungsart: im Reiter "Einstellungen" wählbar, in der Übersicht nur Text (seit 1.37.0).
   _connSelHtml(d, edit) {
     const type = this._connOf(d);
-    // Verbindungsart wählbar wie der Typ: erkannt oder von Hand, gilt sofort.
+    // Verbindungsart wählbar wie der Typ: erkannt oder von Hand, gilt mit "Speichern" (seit 2.20.0).
     const auto = this._connAuto(d);
     // Ohne Wahl am Gerät gilt die Integration, wenn dort eine festgelegt ist.
     const integ = d.connection_integration && CONN[d.connection_integration] ? d.connection_integration : null;
@@ -5104,7 +5105,7 @@ class DevicePanel extends HTMLElement {
   }
 
   // Variante A (docs/mockups/notify-v1): Batterie-Warnung und Meldungen für
-  // dieses Gerät, gilt sofort.
+  // dieses Gerät, gilt mit "Speichern" (seit 2.20.0).
   _deviceNotifyHtml(d) {
     const t = (k, ...a) => this._t(k, ...a);
     const chev = mdi("chevronDown", 18);
@@ -5505,7 +5506,7 @@ class DevicePanel extends HTMLElement {
   // Typ: im Reiter "Einstellungen" wählbar, in der Übersicht nur Text (seit 1.37.0).
   _typeSelHtml(d, edit) {
     // Typ wählbar: automatisch erkannt oder von Hand (für Ausschlüsse, wenn
-    // die Erkennung danebenliegt). Gilt sofort, ohne "Speichern".
+    // die Erkennung danebenliegt). Gilt mit "Speichern" (seit 2.20.0).
     // Ohne Wahl am Gerät gilt die Integration, wenn dort ein Typ festgelegt ist.
     const integ = !d.type_manual && d.type_integration && TYPE_ICONS[d.type_integration] ? d.type_integration : null;
     const autoText = integ ? this._via(d.type_integration_source, this._t("typeAutoInteg", this._t(typeKey(integ)))) : this._t("typeAuto", this._t(typeKey(d.type_auto || d.type)));
@@ -6022,7 +6023,7 @@ class DevicePanel extends HTMLElement {
     return `${connNote}<ul class="entities">${items}</ul>${hint}`;
   }
 
-  // Link zu diesem Gerät (seit 2.82.0): öffnet das Popup über /device-panel?device=<id> (Deep-Link, siehe _openFromUrl).
+  // Link zu diesem Gerät (seit 2.82.0): öffnet das Popup über /device-panel?device=<id> (Deep-Link, siehe _deepLink).
   // web: Adresse, mit der der Benutzer gerade in HA ist; app: Schema der Companion-App (homeassistant://navigate/..., Aufbau nach der
   // Dokumentation der App, ob sie sich damit öffnet, hängt vom Handy ab). Zusammengesetzt beim Zeichnen und beim Kopieren.
   _deviceLink(id, kind) {
@@ -6372,8 +6373,8 @@ class DevicePanel extends HTMLElement {
   }
 
   // KI-Einschätzung (Punkt 10, docs/mockups/backlog-v1, A): nur mit
-  // eingeschalteter Option, nur auf Knopfdruck; die Antwort bleibt im Panel
-  // (Speicher), nichts wird gespeichert.
+  // eingeschalteter Option, nur auf Knopfdruck. Die letzte Antwort je Gerät
+  // speichert Home Assistant lokal (seit 2.45.0, ai_memory.py), vom Prompt nichts.
   _aiHtml(d) {
     if (!this._aiOn) return "";
     const t = (k, ...a) => this._t(k, ...a);
@@ -9143,10 +9144,10 @@ class DevicePanel extends HTMLElement {
   }
 
   // --- Überwachung und Meldungen (seit 0.34.0, docs/mockups/notify-v3) -----
-  // Ein Abschnitt mit vier Reitern statt fünf Orten (Wunsch des Nutzers: auf
+  // Ein Abschnitt mit Reitern statt fünf Orten (Wunsch des Nutzers: auf
   // einen Blick sehen, wann welche Meldung kommt): Übersicht mit einem
-  // Zeitstrahl je Meldung, Ausfall, Batterie, Integrationen (Liste, je
-  // Integration alle Einstellungen mit eigenem Zeitstrahl).
+  // Zeitstrahl je Meldung, je Meldung ein Reiter, Integrationen und Labels
+  // (Liste, je Eintrag alle Einstellungen mit eigenem Zeitstrahl).
   _monitorHtml(d, changes, errors, ui) {
     const st = this._settings;
     const t = (k, ...a) => this._t(k, ...a);
@@ -9181,7 +9182,7 @@ class DevicePanel extends HTMLElement {
   }
 
   // --- Fenster "Alle Routinen" (seit 2.22.0): Glocke in der Kopfzeile, Vollbild, alle Routinen aller Geräte ---------------------------
-  // Nur ansehen, bearbeiten und ein-/ausschalten; neue Routinen gibt es nur im Popup eines Geräts.
+  // Ansehen, bearbeiten, ein-/ausschalten und (seit 2.27.0) neue anlegen, wie im Popup eines Geräts.
   _openRtAll() {
     const dlg = this.shadowRoot.querySelector("dialog.rtall-dlg");
     if (!dlg) return;
@@ -9467,7 +9468,7 @@ class DevicePanel extends HTMLElement {
 
   // --- Fenster "Magic Push" (seit 2.75.0): eigene App wie Routinen, alle Meldungen aller Geräte, nach Gerät ------------------------
   // Vorher ein Reiter in den Einstellungen; die Meldungen gehören den Geräten und werden sofort gespeichert, es sind keine
-  // Einstellungen. Nur ansehen, bearbeiten, ein-/ausschalten und löschen; neue Meldungen gibt es im Popup eines Geräts.
+  // Einstellungen. Ansehen, bearbeiten, ein-/ausschalten, löschen und (seit 2.102.0) neue anlegen, wie im Popup eines Geräts.
   _openMagicAll() {
     const dlg = this.shadowRoot.querySelector("dialog.mgall-dlg");
     if (!dlg) return;

@@ -3,7 +3,7 @@
  *
  * Ein Knopf in der Kopfzeile öffnet eine Übersicht nützlicher Seiten ("Apps"): eigene Funktionen des Panels (Routine, Magic Push,
  * Protokoll), Seiten von Home Assistant und eigene Links des Benutzers. Mit dem Herz markierte Apps (höchstens fünf) stehen als
- * Knöpfe direkt in der Kopfzeile, am Handy nur die erste. Der Bearbeiten-Modus sortiert (Ziehen), blendet aus (Auge) und
+ * Knöpfe direkt in der Kopfzeile, am Handy die ersten zwei (PHONE_PINS). Der Bearbeiten-Modus sortiert (Ziehen), blendet aus (Auge) und
  * wählt Favoriten; die Darstellung (Raster oder Liste) wählt der Benutzer selbst, getrennt für Desktop und Handy.
  *
  * Alles gehört dem Benutzer: ein Eintrag in den Benutzerdaten von HA (frontend/set_user_data) mit lokaler Kopie im Browser, wie

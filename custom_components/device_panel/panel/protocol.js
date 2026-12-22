@@ -14,7 +14,7 @@
  * Push" und "Routinen" behalten ihre Auswertung (Kennzahlen, Diagramm, Tabelle, Trace). Es öffnet vom Geräte-Popup und von den Übersichten.
  *
  * Alle Zahlen, das Diagramm und die Tabelle kommen von device_panel/protocol_get (protocol.py); das Panel rechnet nichts nach.
- * Der Server beschneidet nach den Einstellungen "Protokolle" (Panel › Allgemein): Grösse in MB und Einträge je Meldung oder Routine.
+ * Der Server beschneidet nach den Einstellungen "Protokolle" (Panel › Speicher): Grösse in MB und Einträge je Meldung oder Routine.
  */
 
 // "all": ab dem ältesten Eintrag (der Server kennt seit 2.105.0 keine Zeitgrenze mehr, nur noch Grösse und Zahl der Einträge)

@@ -1,11 +1,11 @@
 /**
- * Routinen im Geräte-Popup und in den Einstellungen (seit 2.21.0, docs/mockups/timer-v1).
+ * Routinen im Geräte-Popup und im Fenster "Alle Routinen" (seit 2.21.0, docs/mockups/timer-v1).
  *
  * Eine Routine schaltet eine schaltbare Entität eines Geräts einmalig (in X Minuten oder an einem Datum) oder wiederholt
  * (täglich, wöchentlich, monatlich), auf Wunsch mit "danach wieder zurückschalten" und einer Push-Meldung mit festem
  * Inhalt. Aufbau wie Magic Push (magic-push.js): Der Reiter im Popup schreibt nur in einen eigenen Behälter (.rt-root)
- * und hält seinen Stand im Speicher; das Popup baut sich alle 10 Sekunden neu auf, darum setzt attach() den Behälter
- * danach wieder zusammen. Der Assistent (vier Schritte: Was · Wann · Meldung · Name und Prüfung) hat ein eigenes Fenster
+ * und hält seinen Stand im Speicher; das Popup zeichnet sich bei jeder Abfrage neu, darum setzt attach() den Behälter
+ * danach wieder zusammen. Der Assistent (Was · Wann · Meldung · Name und Prüfung, dazu je nach Wahl weitere Seiten, siehe steps()) hat ein eigenes Fenster
  * (dialog.routine-dlg, gleiche Stile wie das von Magic Push). Nächste Ausführungen, Meldungstext und Ziel kommen als
  * Vorschau vom Server (routine_preview), damit Panel und Meldung dieselbe Rechnung benutzen (Zeitzone der Instanz).
  * Routinen gehören den Geräten und werden sofort gespeichert, nicht mit "Speichern" der Einstellungen.
@@ -720,7 +720,7 @@ export class RoutineUi {
     }, 1000);
   }
 
-  // --- Einstellungen: Übersicht aller Routinen -----------------------------------
+  // --- Fenster "Alle Routinen": Übersicht -----------------------------------
 
   allCounts(routines) {
     return {
@@ -1759,7 +1759,7 @@ export class RoutineUi {
       <div class="mgw-foot">${nav}</div>`;
   }
 
-  // Schritt 1: Entität, Aktion, Zurückschalten
+  // Schritt 1: Entität und Aktion (das Zurückschalten hat seit 2.54.0 eine eigene Seite)
   step1Html() {
     const esc = (v) => this.esc(v);
     const t = (k, ...a) => this.t(k, ...a);
