@@ -6087,6 +6087,7 @@ class DevicePanel extends HTMLElement {
     if (!this._devForce && typing?.dataset?.dlg === "bt-lib-q") return;
     if (!this._devForce && d && typing?.dataset?.dlg === "dev-bat-pct" && typing.value !== String(d.battery_setting)) return;
     if (!this._devForce && d && typing?.dataset?.dlg === "dev-sig-val" && typing.value !== String(d.signal_setting)) return;
+    if (!this._devForce && d && typing?.dataset?.dlg === "dev-charge-rise-val" && typing.value !== String(d.charge_rise_setting)) return;
     if (!this._devForce && d && typing?.dataset?.dlg === "dev-charge-stall-val" && typing.value !== String(d.charge_stall_setting)) return;
     if (!this._devForce && d && typing?.dataset?.dlg === "dev-charge-wh") return;
     if (!this._devForce && d && typing?.dataset?.dlg === "dev-bat-type" && typing.value.trim() !== (d.battery_type_setting || "")) return;
