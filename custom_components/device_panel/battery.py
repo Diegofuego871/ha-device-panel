@@ -52,7 +52,7 @@ from .const import (
     PUSH_DAILY,
     STORAGE_VERSION,
 )
-from .battery_type import battery_type_of
+from .battery_type import battery_notes_types, battery_type_of
 from .devices import async_device_facts, battery, device_battery_threshold, device_settings, monitored_devices, primary_domain
 from .scope import listed
 from .options_api import notify_target, effective
@@ -353,9 +353,10 @@ class BatteryWatch:
             return
         # Batterietyp (seit 2.266.1) immer, wenn bekannt: die Liste dient beim Batteriekauf als Einkaufszettel
         own_types = device_settings(hass).get("battery_type", {})
+        notes = battery_notes_types(hass)
 
         def type_of(dev: str) -> str | None:
-            value = battery_type_of(hass, dev, own_types)
+            value = battery_type_of(hass, dev, own_types, notes)
             return push.md_text(self._type_text(value)) if value else None
 
         lines = [

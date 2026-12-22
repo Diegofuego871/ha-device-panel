@@ -51,6 +51,38 @@ async def test_own_value_wins(hass: HomeAssistant) -> None:
     assert battery_type_of(hass, "unbekannt", {}) is None
 
 
+async def test_persistent_list_reads_battery_notes_once(hass: HomeAssistant, setup, monkeypatch) -> None:  # noqa: F811
+    """Die anhaltende Benachrichtigung liest die Typen einmal für alle Geräte (der Durchgang geht über alle Entitäten); die Reihenfolge der Quellen bleibt."""
+    from homeassistant.components import persistent_notification
+
+    from custom_components.device_panel import battery
+    from custom_components.device_panel.const import DATA_BATTERY, PERSISTENT_BATTERY_ID
+    from custom_components.device_panel.devices import async_set_device_settings
+
+    from .test_outage_notify import _options
+
+    for i in range(4):
+        device = _device(hass, f"Melder {i}")
+        entry = er.async_get(hass).async_get_or_create("sensor", "test", f"{device.id}-bat", device_id=device.id, original_device_class="battery")
+        hass.states.async_set(entry.entity_id, "5", {"device_class": "battery", "unit_of_measurement": "%"})
+        _bn_sensor(hass, device, f"AA{i}")
+        if i == 0:
+            await async_set_device_settings(hass, device.id, battery_type="CR2450")
+    await _options(hass, battery_persistent=True)
+    passes: list[int] = []
+
+    def counted(_hass: HomeAssistant) -> dict[str, str]:
+        passes.append(1)
+        return battery_notes_types(_hass)
+
+    monkeypatch.setattr(battery_type, "battery_notes_types", counted)
+    monkeypatch.setattr(battery, "battery_notes_types", counted, raising=False)
+    await hass.data[DATA_BATTERY].async_options_changed()
+    text = persistent_notification._async_get_or_create_notifications(hass)[PERSISTENT_BATTERY_ID]["message"]
+    assert "CR2450" in text and "AA0" not in text and all(f"AA{i}" in text for i in (1, 2, 3))
+    assert len(passes) == 1
+
+
 async def test_device_setting_roundtrip(hass: HomeAssistant, setup) -> None:  # noqa: F811
     from custom_components.device_panel.const import DATA_DEVICE_SETTINGS
     from custom_components.device_panel.devices import async_list_devices, async_set_device_settings

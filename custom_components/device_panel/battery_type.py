@@ -40,11 +40,14 @@ def battery_notes_types(hass: HomeAssistant) -> dict[str, str]:
     return out
 
 
-def battery_type_of(hass: HomeAssistant, device_id: str, own: dict[str, str] | None = None) -> str | None:
-    """Der Batterietyp, der für das Gerät gilt: der eigene Wert, sonst der von Battery Notes, sonst der aus der Bibliothek (seit 2.264.0), sonst keiner."""
+def battery_type_of(hass: HomeAssistant, device_id: str, own: dict[str, str] | None = None, notes: dict[str, str] | None = None) -> str | None:
+    """
+    Der Batterietyp, der für das Gerät gilt: der eigene Wert, sonst der von Battery Notes, sonst der aus der Bibliothek (seit 2.264.0), sonst keiner.
+    notes: das Ergebnis von battery_notes_types, wenn der Aufrufer viele Geräte durchgeht (sonst liefe für jedes ein Durchgang über alle Entitäten).
+    """
     if own and (value := own.get(device_id)):
         return value
-    if value := battery_notes_types(hass).get(device_id):
+    if value := (battery_notes_types(hass) if notes is None else notes).get(device_id):
         return value
     from .battery_library import library_type  # noqa: PLC0415 - Bibliothek nur, wenn die ersten zwei nichts haben
 
