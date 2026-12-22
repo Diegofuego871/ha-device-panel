@@ -8,7 +8,8 @@ from datetime import datetime, timedelta
 from typing import Any
 
 import pytest
-from homeassistant.core import HomeAssistant
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed, async_mock_service
 
@@ -531,3 +532,23 @@ async def test_app_update_backup_is_not_counted(hass: HomeAssistant, freezer: An
     assert [r["secs"] for r in alert._runs] == [1500]
     last = alert.last()
     assert last["secs"] == 1500 and abs(last["at"] - auto_end) < 1
+
+
+async def test_stop_before_the_start_is_over_forgets_the_history_lookup(hass: HomeAssistant, monkeypatch) -> None:
+    """Während des Hochfahrens entladen: das alte Objekt darf beim Ereignis "gestartet" nicht mehr aufwachen, ein laufendes schon."""
+    seeded: list[Any] = []
+
+    async def seed(self: backup_alert.BackupAlert, _hass: HomeAssistant) -> None:
+        seeded.append(self)
+
+    monkeypatch.setattr(backup_alert.BackupAlert, "_seed", seed)
+    hass.set_state(CoreState.starting)
+    old, new = backup_alert.BackupAlert(hass), backup_alert.BackupAlert(hass)
+    await old.async_start()
+    await new.async_start()
+    await old.async_stop()
+    hass.set_state(CoreState.running)
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
+    await hass.async_block_till_done()
+    assert seeded == [new]
+    await new.async_stop()  # nach dem Auslösen gefahrlos

@@ -122,6 +122,7 @@ class BackupAlert:
         self._unsub_loaded: CALLBACK_TYPE | None = None
         self._unsub_timer: CALLBACK_TYPE | None = None
         self._unsub_state: CALLBACK_TYPE | None = None
+        self._unsub_started: CALLBACK_TYPE | None = None
 
     async def async_start(self) -> None:
         data = await self._store.async_load()
@@ -146,7 +147,7 @@ class BackupAlert:
             self._unsub_loaded = self.hass.bus.async_listen(EVENT_COMPONENT_LOADED, self._on_component_loaded)
         self._schedule()
         if len(self._runs) < RUNS_MIN:
-            async_at_started(self.hass, self._seed)
+            self._unsub_started = async_at_started(self.hass, self._seed)
 
     async def _seed(self, _hass: HomeAssistant) -> None:
         """Beim ersten Start die Dauern früherer Läufe aus dem Verlauf des Recorders holen, damit "Automatisch" gleich Werte hat."""
@@ -206,7 +207,7 @@ class BackupAlert:
 
     async def async_stop(self) -> None:
         self._cancel_run()
-        for name in ("_unsub_events", "_unsub_loaded", "_unsub_timer", "_unsub_state"):
+        for name in ("_unsub_events", "_unsub_loaded", "_unsub_timer", "_unsub_state", "_unsub_started"):
             if (unsub := getattr(self, name)) is not None:
                 unsub()
                 setattr(self, name, None)
