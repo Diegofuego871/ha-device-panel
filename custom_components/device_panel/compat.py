@@ -11,6 +11,9 @@ davon zur Laufzeit (`report_usage` untersucht dazu den Aufrufstapel). Das Panel 
 pro Gerät mehrfach je Abfrage: bei einigen hundert Geräten Tausende Meldungen, die den
 Event-Loop von Home Assistant minutenlang blockieren. Darum nie `config_entries` direkt
 lesen, sondern `device_entry_ids()` (tests/test_compat.py prüft den Quelltext).
+
+Dritte Veraltung: `async_get_device()` meldet ab HA 2026.9 ebenso bei jedem Aufruf und fällt mit
+2027.8 weg; dafür `device_by_connections()`.
 """
 
 from __future__ import annotations
@@ -39,6 +42,21 @@ def device_primary_entry_id(device: Any) -> str | None:
         if entry_id is not _MISSING:
             return entry_id or None
     return getattr(device, "primary_config_entry", None) or next(iter(device.config_entries), None)
+
+
+def device_by_connections(dev_reg: Any, connections: set[tuple[str, str]]) -> Any:
+    """
+    Gerät mit einer der Verbindungen oder None. HA ab 2026.8: `async_get_devices` (alle Treffer), davor `async_get_device`. Sind mehrere Treffer
+    die Teile eines früheren Sammelgeräts, gilt wie bei `async_get_device` das Sammelgerät mit seiner alten Kennung, sonst der erste.
+    """
+    if not hasattr(dev_reg, "async_get_devices"):
+        return dev_reg.async_get_device(connections=connections)
+    found = dev_reg.async_get_devices(connections=connections)
+    if len(found) > 1:
+        whole = {getattr(device, "composite_device_id", None) for device in found}
+        if len(whole) == 1 and (old_id := next(iter(whole))) is not None and (device := dev_reg.async_get(old_id)) is not None:
+            return device
+    return found[0] if found else None
 
 
 def registry_devices(dev_reg: Any) -> list[Any]:

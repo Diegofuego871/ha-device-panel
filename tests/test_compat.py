@@ -10,7 +10,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.device_panel.compat import device_entry_ids, device_primary_entry_id, registry_devices
+from custom_components.device_panel.compat import device_by_connections, device_entry_ids, device_primary_entry_id, registry_devices
+from custom_components.device_panel.devices import _ble_scanner_device
 
 SRC = Path(__file__).parent.parent / "custom_components" / "device_panel"
 
@@ -82,6 +83,52 @@ async def test_registry_devices_with_real_registry(hass: HomeAssistant) -> None:
     assert [d.id for d in registry_devices(reg)] == [device.id]
 
 
+class _Registry2026:
+    """Register ab HA 2026.8: async_get_devices liefert alle Treffer; async_get_device meldet ab 2026.9 bei jedem Aufruf und fällt mit 2027.8 weg."""
+
+    def __init__(self, found: list, **by_id) -> None:
+        self.found, self.by_id = found, by_id
+
+    def async_get_devices(self, *, identifiers=None, connections=None, config_entry_id=None):
+        assert connections
+        return self.found
+
+    def async_get(self, device_id):
+        return self.by_id.get(device_id)
+
+    def async_get_device(self, *_args, **_kwargs):
+        raise AssertionError("async_get_device aufgerufen")
+
+
+def test_device_by_connections_new_and_old_ha() -> None:
+    wanted = {(dr.CONNECTION_BLUETOOTH, "AA:BB:CC:00:00:01")}
+    one, two = SimpleNamespace(id="1", composite_device_id=None), SimpleNamespace(id="2", composite_device_id=None)
+    assert device_by_connections(_Registry2026([]), wanted) is None
+    assert device_by_connections(_Registry2026([one]), wanted) is one
+    assert device_by_connections(_Registry2026([one, two]), wanted) is one
+    # Teile eines früheren Sammelgeräts: wie bisher das Sammelgerät mit seiner alten Kennung; ein einzelner Teil steht für sich
+    part_a, part_b = SimpleNamespace(id="a", composite_device_id="alt"), SimpleNamespace(id="b", composite_device_id="alt")
+    whole = SimpleNamespace(id="alt")
+    assert device_by_connections(_Registry2026([part_a, part_b], alt=whole), wanted) is whole
+    assert device_by_connections(_Registry2026([part_a], alt=whole), wanted) is part_a
+    # Ältere HA kennt nur async_get_device
+    old = SimpleNamespace(async_get_device=lambda connections: one if connections == wanted else None)
+    assert device_by_connections(old, wanted) is one
+
+
+async def test_bluetooth_receiver_found_without_the_deprecated_call(hass: HomeAssistant, monkeypatch) -> None:
+    """Name und Kennung des Empfängers bleiben, auch wenn es async_get_device nicht mehr gibt."""
+    source = MockConfigEntry(domain="test", title="t")
+    source.add_to_hass(hass)
+    address = "AA:BB:CC:00:00:01"
+    device = dr.async_get(hass).async_get_or_create(config_entry_id=source.entry_id, connections={(dr.CONNECTION_BLUETOOTH, address)}, name="Adapter")
+    assert _ble_scanner_device(hass, address) == ("Adapter", device.id)
+    monkeypatch.setattr(dr, "async_get", lambda _hass: _Registry2026([device]))
+    assert _ble_scanner_device(hass, address) == ("Adapter", device.id)
+    monkeypatch.setattr(dr, "async_get", lambda _hass: _Registry2026([]))
+    assert _ble_scanner_device(hass, address) is None
+
+
 def test_no_direct_reads_of_deprecated_device_properties() -> None:
     """Ausser in compat.py liest kein Modul `config_entries` oder `primary_config_entry` eines Geräts."""
     bad = []
@@ -91,6 +138,8 @@ def test_no_direct_reads_of_deprecated_device_properties() -> None:
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             code = line.split("#", 1)[0]
             if re.search(r"\.devices\.(values|items|keys|get)\(|\.devices\[", code) and "dr." in code:
+                bad.append(f"{path.name}:{number}: {line.strip()}")
+            if ".async_get_device(" in code:
                 bad.append(f"{path.name}:{number}: {line.strip()}")
             if re.search(r"(?<!hass)\.config_entries\b(?!\s+import)", code) or "primary_config_entry" in code or "config_entries_subentries" in code:
                 bad.append(f"{path.name}:{number}: {line.strip()}")

@@ -28,7 +28,7 @@ from homeassistant.util import dt as dt_util
 from . import activity
 from .device_update import held_until, installable_updates
 from .battery_history import async_last_known, battery_entity
-from .compat import device_entry_ids, device_primary_entry_id, registry_devices
+from .compat import device_by_connections, device_entry_ids, device_primary_entry_id, registry_devices
 from .const import (
     PAUSE_DATE,
     PAUSE_ONLINE,
@@ -763,8 +763,8 @@ def _ble_scanner_device(hass: HomeAssistant, source: str) -> tuple[str, str] | N
                 found = dev_reg.async_get(device_id)
                 break
         if found is None:
-            found = dev_reg.async_get_device(
-                connections={(dr.CONNECTION_NETWORK_MAC, source), (dr.CONNECTION_BLUETOOTH, source), (dr.CONNECTION_BLUETOOTH, wanted)}
+            found = device_by_connections(
+                dev_reg, {(dr.CONNECTION_NETWORK_MAC, source), (dr.CONNECTION_BLUETOOTH, source), (dr.CONNECTION_BLUETOOTH, wanted)}
             )
     except Exception:  # noqa: BLE001 - ungültige Adresse oder Registry nicht bereit
         return None
