@@ -47,6 +47,20 @@ async function open(query = "", path = "ha-sim.html?lang=de&theme=light") {
   await done("Updates");
 }
 
+// Status-App: Escape mehrmals mit offener Änderung (der Browser schliesst das Fenster dann selbst, ohne die Rückfrage abzuwarten)
+{
+  const { p, ev, done } = await open();
+  await ev(`await h._status.open(); await sl(800); h._status.setDraft("status_notify", !h._status.cfg.values.status_notify); h._status.renderFoot();`);
+  check("Status: offen läuft der Takt", await ev(`return r.querySelector("dialog.status-dlg").open && h._status._timer != null`));
+  await ev(`r.querySelector("dialog.status-dlg").close(); await sl(100);`);
+  check("Status: vom Browser geschlossen, kein Takt mehr", await ev(`return !r.querySelector("dialog.status-dlg").open && h._status._timer == null`));
+  check("Status: wieder offen, wieder ein Takt", await ev(`await h._status.open(); await sl(300); return r.querySelector("dialog.status-dlg").open && h._status._timer != null`));
+  // Zu und sofort wieder auf: das verspätete Ereignis "close" darf den neuen Takt nicht löschen
+  check("Status: zu und gleich wieder auf, der Takt bleibt", await ev(`const d = r.querySelector("dialog.status-dlg"); d.close(); await h._status.open(); await sl(300); return d.open && h._status._timer != null`));
+  void p;
+  await done("Status");
+}
+
 // iframe-Panel (Home Assistant vor 2026.9): das Fenster von Home Assistant bleibt stehen, der Rahmen verschwindet beim Verlassen des Panels
 {
   const { p, done } = await open("&iframe=1");
