@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 from homeassistant.components.recorder.models import StatisticMeanType
@@ -15,7 +16,7 @@ from homeassistant.components.recorder.statistics import async_import_statistics
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 from pytest_homeassistant_custom_component.components.recorder.common import async_wait_recording_done
 
 from custom_components.device_panel import net_peak, system_stats
@@ -259,3 +260,21 @@ async def test_net_peak_record_follows_new_traffic(recorder_mock, hass: HomeAssi
         await put(later + timedelta(seconds=15 * i), 300)
     await peaks.async_update(ein, (later + timedelta(minutes=2)).timestamp())
     assert peaks._hours[ein][hour] == pytest.approx(20 * ONE, rel=0.01) and peaks._since[ein] == pytest.approx(begin.timestamp(), abs=1)
+
+
+async def test_recording_runs_again_after_a_failed_setup(hass: HomeAssistant, freezer) -> None:
+    """Scheitert das Einrichten nach dem Start der Aufzeichnung, meldet Home Assistant ihren Takt ab; das nächste Laden muss sie neu starten."""
+    entry = MockConfigEntry(domain=DOMAIN, title="Device Panel", options={})
+    entry.add_to_hass(hass)
+    with patch("custom_components.device_panel.SignalLog.async_start", side_effect=RuntimeError("x")):
+        assert not await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    runs: list[int] = []
+    with patch.object(net_peak, "net_interfaces", side_effect=lambda _hass: runs.append(1) or {}):
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        assert hass.data[DATA_NET_PEAKS] is not None
+        freezer.tick(timedelta(hours=1, minutes=1))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+    assert runs

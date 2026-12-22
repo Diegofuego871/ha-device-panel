@@ -157,5 +157,9 @@ async def async_setup(hass: HomeAssistant) -> CALLBACK_TYPE:
     def unsub() -> None:
         unsub_first()
         unsub_interval()
+        # Nach einem gescheiterten Einrichten ruft Home Assistant nur die Abmeldungen auf: bliebe die Aufzeichnung stehen, startete das nächste
+        # Laden ihren Takt nicht wieder. Beim normalen Entladen ist sie hier schon gespeichert und weg.
+        if hass.data.get(DATA_NET_PEAKS) is peaks:
+            hass.data.pop(DATA_NET_PEAKS)
 
     return unsub
