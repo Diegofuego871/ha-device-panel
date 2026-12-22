@@ -276,7 +276,8 @@ Optional und standardmässig aus. Nur auf Knopfdruck im Geräte-Popup schickt
 das Panel die Fakten eines einzelnen Geräts an eine KI-Aufgabe von Home
 Assistant (`ai_task`) und zeigt die Antwort; nie von selbst, nie für alle
 Geräte, nie mit Schlüsseln, Zugangsdaten, IDs, Adressen oder Entitätsnamen.
-Die Antwort wird nicht gespeichert. Je nach Anbieter verlassen die Fakten
+Die letzte Antwort je Gerät wird lokal gespeichert (seit 2.45.0, höchstens 150
+Geräte, 30 Tage; vom Prompt nichts). Je nach Anbieter verlassen die Fakten
 das eigene Netz: Das steht bei der Einstellung und beim Knopf.
 
 ## Wann gilt ein Gerät als ausgefallen? (Standard, angenommen)

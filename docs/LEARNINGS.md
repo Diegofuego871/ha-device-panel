@@ -171,7 +171,8 @@ hat dort einen echten Fehler oder Umweg gekostet.
   im Namen und in einem sichtbaren Hinweis, nicht nur in grauer Kleinschrift:
   "Inhalt der Meldung" (nur Ausfall) wurde für die Batterie-Warnung gehalten
   (Rückmeldung des Nutzers, 0.33.1). `notify_fields` wirkt nur in
-  `outage.message_parts`; die Batterie-Meldung (`battery.py`) hat festen Inhalt.
+  `outage.message_parts`; die Batterie-Meldung (`battery.py`) hat ihre eigene
+  Auswahl (`battery_fields`, seit 0.34.0).
 
 ## Panel (Frontend)
 
@@ -440,7 +441,6 @@ hat dort einen echten Fehler oder Umweg gekostet.
   Aktionsleiste höher (4). Test: das Element unter den Kopf scrollen und mit
   `elementFromPoint` prüfen, was dort oben liegt.
 
-## Tests
 ## Tests
 
 - **Python mit echtem HA:** `pytest-homeassistant-custom-component` (Python

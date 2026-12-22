@@ -3,14 +3,6 @@
 Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 `CLAUDE.md`, `docs/CONCEPT.md`, `docs/LEARNINGS.md`, `docs/DESIGN.md`.
 
-## Stand (2.203.2, Aktionsknöpfe im Kopf grau)
-
-- `styles.js` `.dlg-act`: `color: var(--dp-text2)` (vorher Akzentfarbe), Hover Textfarbe; Test in `toolbarsep-e2e` (gleiche Farbe wie Kreuz und Herz).
-
-## Stand (2.203.1, ladefähig auch per Live-Aktivität oder Lademeldung am Gerät)
-
-- `charge.py` `known_rechargeable`: Lademeldung gilt (global + Gerät/Integration), oder am Gerät ausdrücklich "Ein", oder Live-Aktivität für das Gerät an; `rechargeable()` und `charging_of()` nutzen sie (vorher nur `enabled()` mit globalem Schalter). Test `test_rechargeable_by_device_charge_or_live`.
-
 ## Stand (2.267.1, dunkles Band im Geräte-Fenster: Ursache behoben)
 
 - Ursache: `.dev-tabs::after` ohne Bezugsrahmen, seit die Leiste am Handy `static` war (2.243.0); auf Android sichtbar seit 2.261.1. Jetzt `relative` und ohne Schatten bis 600 px. Einzelheiten in `docs/LEARNINGS.md`.
@@ -522,6 +514,14 @@ Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 
 - `charge.py`: `ChargeNotifier._charges` (Speicher-Schlüssel "charges", je Gerät höchstens `CHARGES_KEEP` = 5), `_record_charge` (an den vier Stellen, an denen eine Ladung endet: neuer Tiefstand, Entladung, voll, `check_stalls`; mindestens `CHARGE_MIN_POINTS`/`CHARGE_MIN_RISE`), `charges_info`, `charges_view` (Kurve, Watt über `POWER_WINDOW` geglättet, nur mit Akku-Grösse). `devices._charges_fields` liefert `charges_count`/`charges_last`; WS `device_panel/charges` (`__init__.py`, nur Administratoren).
 - Panel: `charges.js` (`ChargesUi`, Fenster `dialog.charges-dlg`, Mockup `docs/mockups/charges-v1`, A, bewusst wenig Text), Kachel "Ladungen" in `_statTilesHtml`; die Fenster-CSS-Gruppen von `updapp-dlg` gelten auch für `charges-dlg`. Laufzeitdaten, daher nicht in der Sicherung. Suite `charges-e2e`, Tests in `test_charge.py`; Simulator `window.__charges`.
+
+## Stand (2.203.2, Aktionsknöpfe im Kopf grau)
+
+- `styles.js` `.dlg-act`: `color: var(--dp-text2)` (vorher Akzentfarbe), Hover Textfarbe; Test in `toolbarsep-e2e` (gleiche Farbe wie Kreuz und Herz).
+
+## Stand (2.203.1, ladefähig auch per Live-Aktivität oder Lademeldung am Gerät)
+
+- `charge.py` `known_rechargeable`: Lademeldung gilt (global + Gerät/Integration), oder am Gerät ausdrücklich "Ein", oder Live-Aktivität für das Gerät an; `rechargeable()` und `charging_of()` nutzen sie (vorher nur `enabled()` mit globalem Schalter). Test `test_rechargeable_by_device_charge_or_live`.
 
 ## Stand (2.203.0, Akku-Kapazität in Wh pro Gerät)
 
