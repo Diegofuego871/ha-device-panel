@@ -993,7 +993,7 @@ async def _ws_magic_history(hass: HomeAssistant, connection: websocket_api.Activ
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/signal_listeners", vol.Required("device_id"): str})
 @websocket_api.require_admin
-@websocket_api.callback
+@callback
 def _ws_signal_listeners(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     """Wer das Bluetooth-Gerät gerade hört, für die Live-Zeile im Fenster "Empfang" (seit 2.109.0); das Panel fragt alle paar Sekunden."""
     device = dr.async_get(hass).async_get(msg["device_id"])
