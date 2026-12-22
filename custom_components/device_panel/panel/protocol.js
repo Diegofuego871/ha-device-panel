@@ -142,7 +142,8 @@ export class ProtocolUi {
 
   pollOnce() {
     const dlg = this.dlg;
-    if (!this.s || this.s.kind !== "system" || !dlg?.open || this.s.view !== "list" || this.host._dlgBusy?.(dlg)) return;
+    // Läuft gerade ein sichtbares Laden, überholte die stille Nachfrage es, und die Ladeanzeige bliebe stehen
+    if (!this.s || this.s.loading || this.s.kind !== "system" || !dlg?.open || this.s.view !== "list" || this.host._dlgBusy?.(dlg)) return;
     this.load(true);
   }
 

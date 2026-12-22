@@ -126,6 +126,16 @@ for (const fails of [true, false]) {
   await ctx.close();
 }
 
+// Protokoll "System": die stille Nachfrage überholt das sichtbare Laden nicht
+{
+  const { ev, done } = await open();
+  const res = await ev(`const u = h._protocol; u.open({ kind: "system" }); await sl(600); u.stopPoll(); const same = JSON.stringify(u.s.data); const call = h._hass.callWS;
+    h._hass.callWS = async (m) => { if (m.type.endsWith("protocol_get")) { await sl(300); return JSON.parse(same); } return call(m); };
+    u.s.filter = "error"; u.load(); await sl(50); u.pollOnce(); await sl(900); const out = [u.s.loading, !!r.querySelector("dialog.proto-dlg .pl-ldwrap")]; h._hass.callWS = call; u.close(); return out;`);
+  check("Protokoll: die Ladeanzeige verschwindet nach der Antwort", JSON.stringify(res) === "[false,false]", JSON.stringify(res));
+  await done("Protokoll");
+}
+
 // Protokoll herunterladen und dabei den Reiter wechseln: die Datei bleibt bei der Ansicht vom Start
 {
   const { ev, done } = await open();
