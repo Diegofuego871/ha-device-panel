@@ -1089,7 +1089,7 @@ export class ProtocolUi {
         break;
       case "copy-trace": {
         const e = s.data?.entries?.[s.trace];
-        if (e && (await this.host._copyText(this.traceText(e), null))) this.flash(this.t("prCopied"));
+        if (e && (await this.host._copyText(this.traceText(e), null, this.dlg))) this.flash(this.t("prCopied"));
         break;
       }
       default:

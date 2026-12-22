@@ -239,7 +239,7 @@ export class HealthLogUi {
     } else if (act === "retry") this.load();
     else if (act === "copy") {
       const value = el.dataset.value || "";
-      Promise.resolve(navigator.clipboard?.writeText(value)).then(() => this.host._toast(this._t("hlCopied")), () => {});
+      this.host._copyText(value, null, this.dlg).then((ok) => ok && this.host._toast(this._t("hlCopied")));
     }
   }
 

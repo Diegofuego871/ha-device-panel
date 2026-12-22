@@ -6049,7 +6049,7 @@ class DevicePanel extends HTMLElement {
   }
 
   async _copyLink(row) {
-    if (!(await this._copyText(this._deviceLink(this._detailId, row.dataset.kind), null))) return;
+    if (!(await this._copyText(this._deviceLink(this._detailId, row.dataset.kind), null, row.closest("dialog")))) return;
     const ic = row.querySelector(".dl-ic");
     if (!ic) return;
     ic.classList.add("done");
@@ -7345,7 +7345,7 @@ class DevicePanel extends HTMLElement {
       ta.value = text;
       ta.style.cssText = "position:fixed;opacity:0";
       // Im modalen Fenster liegt alles ausserhalb davon still (inert): das Feld dorthin setzen, sonst schlägt das Kopieren fehl
-      (host || this.shadowRoot).appendChild(ta);
+      (host || btn?.closest("dialog") || this.shadowRoot).appendChild(ta);
       ta.select();
       try {
         ok = document.execCommand("copy");
@@ -7910,7 +7910,7 @@ class DevicePanel extends HTMLElement {
       const res = await this._hass.callWS({ type: "device_panel/backup_export", sections: BACKUP_SECTIONS.filter((s) => b.sections.has(s)) });
       if (this._bk !== b) return;
       if (how === "copy") {
-        await navigator.clipboard.writeText(JSON.stringify(res.file, null, 2));
+        await this._bkCopy(JSON.stringify(res.file, null, 2));
         b.status = this._t("bkCopied");
       } else {
         this._downloadJson(res.file, `device-panel-${this._bkDate()}.json`);
@@ -7923,12 +7923,17 @@ class DevicePanel extends HTMLElement {
     this._renderBackup();
   }
 
+  // Auch ohne HTTPS (dort fehlt navigator.clipboard) über das Hilfsfeld; hilft beides nicht, wirft der zweite Versuch den Fehler des Browsers
+  async _bkCopy(text) {
+    if (!(await this._copyText(text, null, this.shadowRoot.querySelector("dialog.backup-dlg")))) await navigator.clipboard.writeText(text);
+  }
+
   async _bkCopyReport() {
     const b = this._bk;
     const report = b?.mode === "done" ? b.result : b?.preview;
     if (!report) return;
     try {
-      await navigator.clipboard.writeText(this._bkReportText(report, b.fileName));
+      await this._bkCopy(this._bkReportText(report, b.fileName));
       b.status = this._t("bkReportCopied");
     } catch (err) {
       b.error = errText(err);
