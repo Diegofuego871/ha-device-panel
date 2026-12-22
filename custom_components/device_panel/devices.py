@@ -1966,8 +1966,8 @@ async def async_reset_device_settings(
     off = settings.setdefault("offline", {})
     done_offline = sum(1 for dev in set(offline or []) if off.pop(dev, None) is not None)
     # Eine Pause der Überwachung gehört zu "Ausgefallen nach": wer es zurücksetzt, nimmt sie mit
-    for dev in set(offline or []):
-        settings.setdefault("monitor_pause", {}).pop(dev, None)
+    pauses = settings.setdefault("monitor_pause", {})
+    done_pause = sum(1 for dev in set(offline or []) if pauses.pop(dev, None) is not None)
     delays = settings.setdefault("notify_delay", {})
     done_delay = sum(1 for dev in set(notify_delay or []) if delays.pop(dev, None) is not None)
     flakies = settings.setdefault("flaky", {})
@@ -1981,7 +1981,7 @@ async def async_reset_device_settings(
         # Ein Gerät zählt einmal, auch wenn mehrere seiner Lade-Werte wegfallen
         if sum(settings.setdefault(key, {}).pop(dev, None) is not None for key in CHARGE_SETTING_KEYS):
             done_charge += 1
-    if done_battery or done_notify or done_conn or done_signal or done_offline or done_delay or done_flaky or done_lconn or done_silent or done_charge:
+    if done_battery or done_notify or done_conn or done_signal or done_offline or done_delay or done_flaky or done_lconn or done_silent or done_charge or done_pause:
         await _async_save_devices(hass)
     return {
         "battery": done_battery,

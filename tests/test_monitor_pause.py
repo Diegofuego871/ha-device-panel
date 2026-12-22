@@ -15,7 +15,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 from custom_components.device_panel import backup
 from custom_components.device_panel.availability import OFFLINE
 from custom_components.device_panel.const import DATA_AVAILABILITY, DATA_DEVICE_SETTINGS, DOMAIN
-from custom_components.device_panel.devices import async_list_devices, async_set_device_settings, device_offline_after, monitor_pause
+from custom_components.device_panel.devices import async_list_devices, async_reset_device_settings, async_set_device_settings, device_offline_after, monitor_pause
 from custom_components.device_panel.monitor_pause import ONLINE_CONFIRM, async_set_pause
 from custom_components.device_panel.options_api import effective
 
@@ -181,3 +181,13 @@ async def test_ws_validation_refuses_a_past_end(hass: HomeAssistant, setup, hass
     await client.send_json({"id": 3, "type": f"{DOMAIN}/set_device_settings", "device_id": lamp.id, "monitor_pause": None})
     assert (await client.receive_json())["success"] is True
     assert monitor_pause(hass, lamp.id) is None
+
+
+async def test_reset_of_offline_after_saves_the_removed_pause(hass: HomeAssistant, setup, hass_storage) -> None:
+    """"Ausgefallen nach" zurücksetzen nimmt die Pause mit, auch auf der Platte und auch wenn das Gerät sonst keinen eigenen Wert hat."""
+    lamp = _device(hass, "Lampe")
+    await async_set_device_settings(hass, lamp.id, monitor_pause={"mode": "online"})
+    assert lamp.id in hass_storage["device_panel.devices"]["data"]["monitor_pause"]
+    done = await async_reset_device_settings(hass, [], [], offline=[lamp.id])
+    assert done["offline"] == 0  # gezählt werden weiterhin nur Werte von "Ausgefallen nach"
+    assert "monitor_pause" not in hass_storage["device_panel.devices"]["data"]
