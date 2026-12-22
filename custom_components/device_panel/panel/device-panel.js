@@ -143,6 +143,15 @@ const REPO_URL_RE = /^https:\/\/github\.com\/diegofuego871\/ha-device-panel(?:[/
 // Formatierer je Sprache und Optionen zwischenspeichern (seit 2.204.1): Number/Date.toLocale…String mit Optionen baut bei jedem Aufruf einen neuen
 // Intl-Formatierer; die Liste rief das je Zeichnen einige hundert Mal auf. Das Ergebnis ist dasselbe (gleiche Sprache, gleiche Optionen).
 const FMT_CACHE = new Map();
+// Führte der Browser die Adresse beim Antippen als Code oder fremdes Dokument aus? Das Schema bestimmt der Browser selbst (er überliest Tabulatoren
+// und Steuerzeichen darin); eine ungültige Adresse führt nirgendshin und bleibt.
+function runsCode(url) {
+  try {
+    return ["javascript:", "data:", "vbscript:"].includes(new URL(String(url), document.baseURI).protocol);
+  } catch {
+    return false;
+  }
+}
 // Ungültige Zeit: Intl wirft dort, toLocale…String gab "Invalid Date" zurück; dieses Verhalten bleibt
 function fmtDate(locale, key, opts, sec) {
   const date = new Date(sec * 1000);
@@ -7686,7 +7695,7 @@ class DevicePanel extends HTMLElement {
       if (features & 16) {
         notes = u.notesState === "loading" ? `<p class="dlg-note">${escape(t("notesLoading"))}</p>` : u.notesState === "ok" ? `<div class="rn upd-notes">${releaseMarkdownHtml(u.notes)}</div>` : "";
       }
-      const link = a.release_url ? `<a class="dlg-btn rn-gh" href="${escape(a.release_url)}" target="_blank" rel="noopener">${escape(t("updNotesWeb"))}${mdi("open", 15)}</a>` : "";
+      const link = a.release_url && !runsCode(a.release_url) ? `<a class="dlg-btn rn-gh" href="${escape(a.release_url)}" target="_blank" rel="noopener">${escape(t("updNotesWeb"))}${mdi("open", 15)}</a>` : "";
       const backup = features & 8 ? `<label class="upd-backup"><span class="switch"><input type="checkbox" data-upd-backup ${u.backup ? "checked" : ""}><span></span></span>${escape(t("updBackup"))}</label>` : "";
       body = `${summary}${notes}${backup}<p class="dlg-note small">${escape(t("updHoldNote"))}</p>`;
       actions = `${link}<button type="button" class="dlg-btn" data-upd="close">${mdi("close", 18)}${escape(t("promptCancel"))}</button><button type="button" class="dlg-btn primary" data-upd="next">${mdi("verDownload", 18)}${escape(t("updStart"))}</button>`;

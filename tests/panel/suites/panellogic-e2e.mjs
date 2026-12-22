@@ -1,0 +1,41 @@
+// Rechnungen der Panel-Module, die man im Fenster nicht sieht (Review 2026-12): was an den Server geht, was ein Entwurf behält, und dass eine schnellere
+// Fassung dasselbe Ergebnis liefert wie die einfache.
+import { chromium } from "playwright-core";
+import { launchOptions } from "../lib.mjs";
+
+const b = await chromium.launch(launchOptions);
+let ok = true;
+const check = (l, c, i = "") => { ok &&= !!c; console.log(`${c ? "PASS" : "FAIL"} ${l}${i ? " - " + i : ""}`); };
+
+// ev: Code im Rahmen des Panels, h = Panel, r = seine shadowRoot, sl(ms) = warten
+async function open(query = "", path = "ha-sim.html?lang=de&theme=light") {
+  const ctx = await b.newContext({ viewport: { width: 1400, height: 900 } });
+  const p = await ctx.newPage();
+  const errors = [];
+  p.on("pageerror", (e) => errors.push(e.message));
+  await p.goto(`http://127.0.0.1:8950/${path}${query}`);
+  const f = await (await p.waitForSelector("#panel-frame")).contentFrame();
+  await f.waitForFunction(() => document.querySelector("device-panel")?.shadowRoot?.querySelectorAll(".dev").length > 1, null, { timeout: 15000 });
+  const ev = (code) => f.evaluate(new Function(`const h = document.querySelector("device-panel"); const r = h.shadowRoot; const sl = (n) => new Promise((x) => setTimeout(x, n)); return (async () => { ${code} })()`));
+  const done = async (label) => { check(`${label}: keine Skriptfehler`, errors.length === 0, errors.join(" | ")); await ctx.close(); };
+  return { ctx, p, f, ev, done };
+}
+
+// Link der Integration zu den Release Notes: nur Adressen, die der Browser öffnet, nie Code
+{
+  const { ev, done } = await open();
+  const res = await ev(`const out = {}; const st = h._updState.bind(h);
+    for (const url of ["https://example.org/r", "/local/notes.html", "homeassistant://navigate/x", "javascript:alert(1)", " java\\tscript:alert(1)", "JAVASCRIPT:alert(1)", "data:text/html,x", "vbscript:x", "http://[kaputt", ""]) {
+      h._upd = { entity: "update.x", name: "X", step: "info", backup: true }; h._updState = () => ({ a: { release_url: url, installed_version: "1", latest_version: "2" }, features: 5, running: false, percent: null, gone: false, st: { state: "on" } });
+      h._renderUpdate(); out[url] = r.querySelector("dialog.upd-dlg a.rn-gh")?.getAttribute("href") ?? null;
+    }
+    h._updState = st; h._upd = null; return out;`);
+  const kept = ["https://example.org/r", "/local/notes.html", "homeassistant://navigate/x", "http://[kaputt"];
+  check("Release-Link: gewöhnliche Adressen unverändert", kept.every((u) => res[u] === u) && res[""] === null, JSON.stringify(res));
+  check("Release-Link: javascript:, data: und vbscript: ergeben keinen Link", Object.entries(res).every(([u, href]) => kept.includes(u) || href === null), JSON.stringify(res));
+  await done("Release-Link");
+}
+
+await b.close();
+console.log(ok ? "ALL PASSED" : "SOME FAILED");
+process.exit(ok ? 0 : 1);
