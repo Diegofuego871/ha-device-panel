@@ -114,20 +114,24 @@ export class HealthLogUi {
     if (!this.id) return;
     const cached = force ? null : this._cached();
     if (cached) {
+      // Eine noch laufende Abfrage (anderer Zeitraum) ist damit überholt
+      this.seq += 1;
+      this.loading = false;
       this.data = cached;
       this.error = "";
       this.render();
       return;
     }
     const seq = ++this.seq;
+    const { id, range } = this;
     this.loading = true;
     this.error = "";
     this.render();
     try {
-      const res = await this.host._hass.callWS({ type: "device_panel/healthcheck_history", check_id: this.id, hours: this.range });
+      const res = await this.host._hass.callWS({ type: "device_panel/healthcheck_history", check_id: id, hours: range });
       if (seq !== this.seq) return;
       this.data = res;
-      this.cache.set(`${this.id}|${this.range}`, { at: Date.now(), data: res });
+      this.cache.set(`${id}|${range}`, { at: Date.now(), data: res });
     } catch (err) {
       if (seq !== this.seq) return;
       this.data = null;

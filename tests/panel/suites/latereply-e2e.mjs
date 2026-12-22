@@ -67,6 +67,21 @@ for (const fails of [true, false]) {
   await done("Umbenennen danach");
 }
 
+// HealthCheck-Protokoll: Zeitraum hin und her, bevor die Antwort da ist
+{
+  const { ev, done } = await open();
+  const res = await ev(`const u = h._hl; const call = h._hass.callWS; const wait = {};
+    h._hass.callWS = (m) => (m.type.endsWith("healthcheck_history") ? new Promise((ok) => { wait[m.hours] = () => ok({ id: m.check_id, hours: m.hours }); }) : call(m));
+    const draw = u.render; u.render = () => {}; u.id = "a"; u.range = 24; u.cache.clear();
+    const tap = (hours) => u.onClick({ dataset: { hl: "range", hours: String(hours) } });
+    const first = u.load(); wait[24](); await first;
+    tap(168); tap(24); wait[168](); await sl(50);
+    const out = { range: u.range, data: u.data?.hours, loading: u.loading, cached: u.cache.get("a|24")?.data.hours };
+    u.render = draw; u.id = null; u.data = null; u.cache.clear(); h._hass.callWS = call; return out;`);
+  check("HealthCheck-Protokoll: Zeitraum und Daten passen zusammen, nichts lädt mehr", res.range === 24 && res.data === 24 && res.loading === false && res.cached === 24, JSON.stringify(res));
+  await done("HealthCheck-Protokoll");
+}
+
 // Laden "Anstieg": das Popup zeichnet neu, während die Zahl getippt wird
 {
   const { ev, done } = await open("&charge=1");
