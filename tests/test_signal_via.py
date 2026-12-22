@@ -17,7 +17,7 @@ from custom_components.device_panel import signal_history
 from custom_components.device_panel.const import DATA_AVAILABILITY, DATA_SIGNAL, DOMAIN
 from custom_components.device_panel.signal_history import BLOCK_SECONDS, VIA_CHANGES_MAX, VIA_KEEP, SignalLog
 
-BUERO = ("B0:A7:32:47:26:EA", "Storen Büro")
+BUERO = ("AA:BB:CC:00:03:F3", "Storen Büro")
 GARAGE = ("AA:BB:CC:00:00:01", "Proxy Garage")
 KUECHE = ("AA:BB:CC:00:00:02", "Küche")
 NOW = 1_800_000_000.0
@@ -224,12 +224,12 @@ async def test_bluetooth_prefers_the_live_value_over_the_sensor_of_the_device(ha
 def test_receiver_names_are_shown_without_addresses(hass: HomeAssistant) -> None:
     """2.50.0: "Name (Adresse)" erscheint im Panel als "Name"; heissen zwei Empfänger gleich, bleibt die Adresse bei ihnen."""
     log = SignalLog(hass)
-    log.note_via("a", ("E4:B3:23:17:F5:3A", "Shelly Eingang EG Aussen (E4:B3:23:17:F5:3A)"), NOW - 7200)
-    log.note_via("a", ("FC:B4:67:0E:B5:3E", "Storen Küche (FC:B4:67:0E:B5:3E)"), NOW - 3600)
+    log.note_via("a", ("AA:BB:CC:00:02:F2", "Shelly Eingang EG Aussen (AA:BB:CC:00:02:F2)"), NOW - 7200)
+    log.note_via("a", ("AA:BB:CC:00:04:F4", "Storen Küche (AA:BB:CC:00:04:F4)"), NOW - 3600)
     names = [r["name"] for r in log.via_summary("a", "24h", NOW)["receivers"]]
     assert names == ["Shelly Eingang EG Aussen", "Storen Küche"]
     # Die gespeicherten Namen bleiben unverändert (nur die Anzeige ändert sich)
-    assert log._via_names["E4:B3:23:17:F5:3A"].endswith("(E4:B3:23:17:F5:3A)")
+    assert log._via_names["AA:BB:CC:00:02:F2"].endswith("(AA:BB:CC:00:02:F2)")
     # Zwei gleiche Namen: sonst nicht zu unterscheiden
     twin = SignalLog(hass)
     twin.note_via("b", ("AA:AA:AA:AA:AA:01", "Proxy (AA:AA:AA:AA:AA:01)"), NOW - 7200)

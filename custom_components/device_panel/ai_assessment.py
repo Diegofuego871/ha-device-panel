@@ -57,7 +57,7 @@ LANGUAGES = {"de": "German (Swiss spelling: always 'ss', never the sharp s)", "e
 
 
 def clean(text: Any) -> Any:
-    """Adressen aus einem Namen entfernen ("Küche (B0:A7:32:46:E3:C2)" wird "Küche"); andere Werte bleiben."""
+    """Adressen aus einem Namen entfernen ("Küche (AA:BB:CC:00:01:F1)" wird "Küche"); andere Werte bleiben."""
     return strip_address(text)
 
 

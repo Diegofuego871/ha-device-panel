@@ -158,7 +158,7 @@ def test_split_next_parses_the_suggestion_line() -> None:
     text, items = split_next('Titel\n\nText.\n\nNEXT: Wie lange hält der Akku noch? | "Ist der Router schuld?" | 3. Was kostet ein Ersatz?\n')
     assert text == "Titel\n\nText." and items == ["Wie lange hält der Akku noch?", "Ist der Router schuld?", "Was kostet ein Ersatz?"]
     # Markdown, Gross-/Kleinschreibung, Doppelte, mehr als drei, Adressen, Länge
-    text, items = split_next("Antwort\n**next:** A? | a? | B? | C? | D (B0:A7:32:46:E3:C2)?** \n")
+    text, items = split_next("Antwort\n**next:** A? | a? | B? | C? | D (AA:BB:CC:00:01:F1)?** \n")
     assert text == "Antwort" and items == ["A?", "B?", "C?"]
     assert split_next("x\nNEXT: " + "y" * 200)[1] == ["y" * 60]
     # Ohne Zeile oder nicht als letzte: nichts ändert sich

@@ -13,7 +13,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.device_panel import devices
 
-ADDRESS = "B0:A7:32:47:26:EA"
+ADDRESS = "AA:BB:CC:00:03:F3"
 PROXY_MAC = "AA:BB:CC:00:00:01"  # Quelle eines ESPHome-Proxys (seine MAC-Adresse)
 ADAPTER = "11:22:33:44:55:66"  # Adapter des Servers (Verbindung "bluetooth")
 STRANGER = "DE:AD:BE:EF:00:01"  # niemand kennt ihn

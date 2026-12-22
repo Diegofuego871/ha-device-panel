@@ -15,7 +15,7 @@ from homeassistant.helpers import device_registry as dr
 from custom_components.device_panel import devices
 from custom_components.device_panel.const import DATA_BLE_BEST
 
-ADDR = "B0:A7:32:47:26:EA"
+ADDR = "AA:BB:CC:00:03:F3"
 
 
 def _scanner(source: str, name: str, age: float | None = 1.0, address: str = ADDR) -> SimpleNamespace:
@@ -137,7 +137,7 @@ def test_zero_dbm_does_not_beat_a_real_measurement(hass: HomeAssistant, ble) -> 
 
 def test_listeners_list_every_receiver_strongest_first_with_age(hass: HomeAssistant, ble) -> None:
     """Live-Zeile im Empfangs-Fenster (2.109.0): Name, RSSI, Alter in Sekunden, und welcher Empfänger zählt."""
-    shelly, store = _scanner("AA:01", "Shelly Garage (B0:A7:32:46:E3:C2)", age=8), _scanner("AA:02", "Storen Küche", age=3)
+    shelly, store = _scanner("AA:01", "Shelly Garage (AA:BB:CC:00:01:F1)", age=8), _scanner("AA:02", "Storen Küche", age=3)
     ble["items"] = [_item(store, -97), _item(shelly, -76)]
     device = SimpleNamespace(connections={(dr.CONNECTION_BLUETOOTH, ADDR)})
     rows = devices.ble_listeners(hass, device)

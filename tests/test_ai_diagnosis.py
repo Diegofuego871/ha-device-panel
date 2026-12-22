@@ -45,14 +45,14 @@ async def _enable(hass: HomeAssistant, hass_ws_client) -> Any:
 
 
 def test_clean_removes_bluetooth_addresses() -> None:
-    assert clean("Licht Keller (B0:A7:32:46:E3:C2)") == "Licht Keller"
-    assert clean("Shelly Eingang (E4:B3:23:17:F5:3A) (Sitzplatz)") == "Shelly Eingang (Sitzplatz)"
-    assert clean("b0-a7-32-46-e3-c2") == "b0-a7-32-46-e3-c2"  # nur Adresse: lieber unverändert als leer
+    assert clean("Licht Keller (AA:BB:CC:00:01:F1)") == "Licht Keller"
+    assert clean("Shelly Eingang (AA:BB:CC:00:02:F2) (Sitzplatz)") == "Shelly Eingang (Sitzplatz)"
+    assert clean("aa-bb-cc-00-01-f1") == "aa-bb-cc-00-01-f1"  # nur Adresse: lieber unverändert als leer
     assert clean("Küche") == "Küche" and clean(None) is None
 
 
 def test_facts_without_addresses_and_with_new_groups() -> None:
-    device = {"id": "d", "name": "Pflanze", "online": True, "has_battery": False, "via": "Licht Keller (B0:A7:32:46:E3:C2)", "signal": {"kind": "dbm", "value": -80}}
+    device = {"id": "d", "name": "Pflanze", "online": True, "has_battery": False, "via": "Licht Keller (AA:BB:CC:00:01:F1)", "signal": {"kind": "dbm", "value": -80}}
     result = {"devices": [device], "integrations": {}, "incidents": []}
     extra = {
         "recent_outages": [{"started_minutes_ago": 90, "duration_minutes": 5, "still_offline": False, "local_start_time": "03:00", "weekday": "Monday"}],
