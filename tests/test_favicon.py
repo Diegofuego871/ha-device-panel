@@ -149,6 +149,10 @@ def test_no_credentials_sent() -> None:
         ("169.254.169.254", True), ("169.254.1.1", True), ("fe80::1", True), ("0.0.0.0", True), ("::ffff:127.0.0.1", True),
         ("192.168.1.1", False), ("10.0.0.5", False), ("172.16.0.1", False), ("router.local", False), ("nas.example", False), ("8.8.8.8", False),
         ("", False), (None, False),
+        # Andere Schreibweisen derselben Adressen: kurz, dezimal, oktal, hexadezimal, mit Unicode-Ziffern oder -Punkten, unsichtbares Trennzeichen
+        ("127.1", True), ("2130706433", True), ("0177.0.0.1", True), ("0x7f.1", True), ("0", True), ("2852039166", True),
+        ("\uff11\uff12\uff17.0.0.1", True), ("127\u30020\u30020\u30021", True), ("\u246027.1", True), ("loc\u00adalhost", True), ("127\uff0e0\uff0e0\uff0e1\uff0e", True),
+        ("3232235777", False), ("nas", False), ("m\u00fcnchen.example", False), ("\u3002", False), ("\u00e9" * 80, False),
     ],
 )
 def test_is_local_target(host: str | None, local: bool) -> None:
@@ -161,6 +165,13 @@ def test_icon_links_drop_local_targets_from_foreign_page() -> None:
         '<link rel="icon" href="http://localhost/a.png"><link rel="icon" href="/ok.png">'
     )
     assert favicon.icon_links(html, "https://nas.example/") == ["https://nas.example/ok.png"]
+
+
+def test_icon_links_drop_local_targets_in_other_notations() -> None:
+    html = "".join(f'<link rel="icon" href="http://{host}/x.png">' for host in ("127.1", "2130706433", "127\u30020\u30020\u30021")) + '<link rel="icon" href="/ok.png">'
+    assert favicon.icon_links(html, "https://nas.example/") == ["https://nas.example/ok.png"]
+    # Gibt der Benutzer die Adresse selbst so ein, bleibt ihr Symbol erlaubt
+    assert favicon.icon_links('<link rel="icon" href="/a.png">', "http://127.1:3000/") == ["http://127.1:3000/a.png"]
 
 
 def test_icon_links_keep_local_host_the_user_entered() -> None:

@@ -14,14 +14,17 @@ geholt. Der Befehl ist nur für Administratoren (das Panel ist es ohnehin).
 from __future__ import annotations
 
 import base64
+import contextlib
 import ipaddress
 import logging
+import socket
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit
 
 from aiohttp import ClientError, ClientTimeout
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from yarl import URL
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -55,13 +58,22 @@ def valid_url(url: str) -> str | None:
 
 def is_local_target(host: str | None) -> bool:
     """Loopback, Link-Local (dazu gehört die Cloud-Metadatenadresse 169.254.169.254) oder unbestimmte Adresse, auch "localhost"."""
-    host = (host or "").strip("[]").lower().rstrip(".")
+    host = (host or "").strip("[]").lower()
+    if not host.isascii():
+        # Wie aiohttp: Unicode-Ziffern und -Punkte werden dort vor dem Verbinden zu gewöhnlichen ("127。0。0。1" ist 127.0.0.1)
+        with contextlib.suppress(ValueError):
+            host = (URL.build(scheme="http", host=host).raw_host or "").lower()
+    host = host.rstrip(".")
     if host == "localhost" or host.endswith(".localhost"):
         return True
     try:
         ip = ipaddress.ip_address(host.split("%")[0])
     except ValueError:
-        return False  # ein Name: ohne Namensauflösung nicht zu beurteilen
+        try:
+            # Kurz, dezimal, oktal und hexadezimal ("127.1", "2130706433"): das Betriebssystem versteht das ohne Namensauflösung als Adresse
+            ip = ipaddress.IPv4Address(socket.inet_aton(host))
+        except (OSError, ValueError):
+            return False  # ein Name: ohne Namensauflösung nicht zu beurteilen
     if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
         ip = ip.ipv4_mapped
     return ip.is_loopback or ip.is_link_local or ip.is_unspecified
