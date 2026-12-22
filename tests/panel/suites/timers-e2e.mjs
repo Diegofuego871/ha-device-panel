@@ -35,6 +35,18 @@ async function open(query = "", path = "ha-sim.html?lang=de&theme=light") {
   await done("Ladeanzeige");
 }
 
+// App "Updates": geschlossen, bevor die erste Antwort da ist
+{
+  const { p, ev, done } = await open("&updapp=1");
+  await p.evaluate(() => { window.__wsDelay = { "device_panel/updates_list": 500 }; });
+  await ev(`const u = h._updApp; const o = u.open(); await sl(50); u.close(); await o; await sl(50);`);
+  check("Updates: geschlossen während des Ladens, kein Takt", await ev(`return !h._updApp._timer && !r.querySelector("dialog.updapp-dlg").open`));
+  await p.evaluate(() => { window.__wsDelay = {}; });
+  check("Updates: offen läuft der Takt", await ev(`await h._updApp.open(); return Boolean(h._updApp._timer) && r.querySelector("dialog.updapp-dlg").open`));
+  check("Updates: nach dem Schliessen nicht mehr", await ev(`h._updApp.close(); await sl(100); return !h._updApp._timer`));
+  await done("Updates");
+}
+
 await b.close();
 console.log(ok ? "ALL PASSED" : "SOME FAILED");
 process.exit(ok ? 0 : 1);

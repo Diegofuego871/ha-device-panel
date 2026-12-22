@@ -44,6 +44,8 @@ export class UpdApp {
       else dlg.setAttribute("open", "");
     }
     await this.load(true);
+    // Vor der Antwort geschlossen: kein Takt für ein Fenster, das niemand sieht
+    if (!this.dlg?.open) return;
     window.clearInterval(this._timer);
     this._timer = window.setInterval(() => {
       if (document.visibilityState !== "hidden") this.load();
