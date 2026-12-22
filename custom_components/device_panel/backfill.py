@@ -223,7 +223,8 @@ async def async_backfill(
                 timelines.append(tl)
         if not timelines:
             continue
-        events = reconstruct(timelines, runs, start_dt.timestamp(), first[0], offline_after[device_id], grace, first[1])
+        # Reine Rechnung, bei tausenden Ausfällen quadratisch: im Executor von Home Assistant, der des Recorders bleibt frei
+        events = await hass.async_add_executor_job(reconstruct, timelines, runs, start_dt.timestamp(), first[0], offline_after[device_id], grace, first[1])
         if events:
             out[device_id] = events
     return out

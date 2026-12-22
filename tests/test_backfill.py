@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 import time
 from datetime import timedelta
 from typing import Any
@@ -166,6 +167,26 @@ async def test_backfill_from_recorder(recorder_mock, hass: HomeAssistant, freeze
     # Einmal pro Instanz: der Merker steht im gespeicherten Protokoll.
     assert await log.async_backfill() == 0
     assert hass_storage[f"{DOMAIN}.availability"]["data"]["backfilled"] == pytest.approx(time.time())
+
+
+async def test_reconstruct_runs_outside_the_event_loop(recorder_mock, hass: HomeAssistant, freezer, monkeypatch) -> None:
+    """Die Rechnung wächst quadratisch mit der Zahl der Ausfälle und darf den Event Loop nicht anhalten."""
+    t0 = dt_util.utcnow() - timedelta(days=2)
+    lamp = _device(hass, "Lampe")
+    light = _entity(hass, lamp, "light", "l")
+    await _record(hass, freezer, t0, light, "on")
+    freezer.move_to(t0 + timedelta(days=1))
+    log = await _setup(hass)
+    threads: list[int] = []
+
+    def spy(*args: Any) -> list[list[Any]]:
+        threads.append(threading.get_ident())
+        return reconstruct(*args)
+
+    monkeypatch.setattr(backfill, "reconstruct", spy)
+    assert await log.async_backfill() == 1
+    assert threads and hass.loop_thread_id not in threads
+    assert log.events(lamp.id)[0] == [pytest.approx(t0.timestamp()), ONLINE]
 
 
 async def test_backfill_skips_chatty_entities(recorder_mock, hass: HomeAssistant, freezer, monkeypatch) -> None:
