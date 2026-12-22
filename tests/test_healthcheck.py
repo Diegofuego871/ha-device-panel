@@ -15,7 +15,7 @@ from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker, AiohttpClientMockResponse
 
-from custom_components.device_panel import backup
+from custom_components.device_panel import backup, system_stats
 from custom_components.device_panel.const import (
     DATA_BACKUP_ALERT,
     DATA_STATUS,
@@ -185,6 +185,20 @@ async def test_cases_apply_only_when_ticked_available_and_true(hass: HomeAssista
     flags.options(status_ram_alert=True)
     # ohne Wert in Prozent (kein Sensor) ist die Auslastung nicht verfügbar, also kein Fall
     assert case_available(hass, "ram") is False and active_case(hass, item) is None
+
+
+async def test_a_case_that_does_not_apply_looks_for_no_sensor(hass: HomeAssistant, entry, flags: _Flag, monkeypatch) -> None:
+    """Die Suche nach dem Sensor geht über alle Entitäten; sie läuft nur für einen Fall, der gerade zutrifft (der Regelfall ist: keiner)."""
+    asked: list[str] = []
+    monkeypatch.setattr(system_stats, "current_percent", lambda _hass, kind: asked.append(kind) or 95.0)
+    item = {"url": HC, "fail_suffix": "/fail", "cases": ["cpu", "ram", "disk"]}
+    flags.options(status_cpu_alert=True, status_ram_alert=True, status_disk_alert=True)
+    assert active_case(hass, item) is None and asked == []
+    flags.load("ram", True)
+    assert active_case(hass, item) == "ram" and asked == ["ram"]
+    # Meldung ausgeschaltet: kein Fall, auch wenn die Auslastung hoch ist
+    flags.options(status_ram_alert=False)
+    assert active_case(hass, item) is None
 
 
 async def test_availability_follows_the_notifications(hass: HomeAssistant, entry, flags: _Flag) -> None:

@@ -250,7 +250,8 @@ def active_case(hass: HomeAssistant, item: dict[str, Any]) -> str | None:
     if fail_url(item) is None:
         return None
     for kind in item.get("cases") or []:
-        if case_available(hass, kind) and case_active(hass, kind):
+        # Zuerst, was fast immer verneint: case_available sucht bei der Auslastung den Sensor über alle Entitäten, und das alle paar Sekunden je Dienst
+        if case_active(hass, kind) and case_available(hass, kind):
             return kind
     return None
 
