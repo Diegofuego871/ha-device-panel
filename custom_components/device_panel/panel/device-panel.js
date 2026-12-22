@@ -7341,7 +7341,10 @@ class DevicePanel extends HTMLElement {
       await navigator.clipboard.writeText(text);
       ok = true;
     } catch {
-      // Ohne Berechtigung (iframe): über ein verstecktes Textfeld.
+      // Ohne Berechtigung (iframe): über ein verstecktes Textfeld. Es nimmt den Fokus; danach geht er zurück, sonst begänne Tab wieder oben im
+      // Fenster. Der Rahmen bleibt, wie er war (nach einem Mausklick keiner; ein Textfeld kann je nach Browser sonst einen auslösen)
+      const back = this.shadowRoot.activeElement;
+      const framed = Boolean(back?.matches(":focus-visible"));
       const ta = document.createElement("textarea");
       ta.value = text;
       ta.style.cssText = "position:fixed;opacity:0";
@@ -7354,6 +7357,7 @@ class DevicePanel extends HTMLElement {
         ok = false;
       }
       ta.remove();
+      back?.focus({ preventScroll: true, focusVisible: framed });
     }
     if (btn && ok) {
       const label = btn.textContent;

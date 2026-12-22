@@ -48,6 +48,26 @@ async function open(host = "panel.test", query = "") {
   await p.waitForTimeout(200);
   const link = await clip();
   check("Link zu diesem Gerät: in der Zwischenablage, Haken in der Zeile", /\/device-panel\?device=/.test(link) && (await ev(`return !!r.querySelector('dialog.device .dl-ic.done')`)), link);
+
+  // Der Fokus bleibt, wo er war: mit der Tastatur kopiert, führt Tab zur nächsten Zeile und nicht an den Anfang des Fensters
+  const focus = () => ev(`const a = r.activeElement; return a ? [a.dataset.dlg || a.id || a.tagName, a.dataset.kind || "", a.matches(":focus-visible")].join("|") : ""`);
+  await clip("VORHER");
+  await ev(`r.querySelector('dialog.device [data-dlg="copy-link"][data-kind="app"]').focus({ preventScroll: true });`);
+  await p.keyboard.press("Shift+Tab");
+  const scroll = `const s = [...r.querySelectorAll("dialog.device, dialog.device *")].filter((e) => e.scrollTop > 0).map((e) => e.scrollTop); return JSON.stringify(s)`;
+  const at = await ev(scroll);
+  await p.keyboard.press("Enter");
+  await p.waitForTimeout(200);
+  check("mit der Tastatur kopiert: Text da, Fokus bleibt auf der Zeile", (await clip()) === link && (await focus()) === "copy-link|web|true", await focus());
+  check("mit der Tastatur kopiert: das Fenster scrollt nicht", (await ev(scroll)) === at, `${at} ${await ev(scroll)}`);
+  await p.keyboard.press("Tab");
+  check("danach führt Tab zur nächsten Zeile", (await focus()).startsWith("copy-link|app|"), await focus());
+  // Mit der Maus: kein Fokusrahmen, der vorher nicht da war
+  await click('dialog.device [data-dlg="copy-link"][data-kind="web"]');
+  await p.waitForTimeout(200);
+  check("mit der Maus kopiert: Fokus auf der Zeile, kein Rahmen", (await focus()) === "copy-link|web|false", await focus());
+  // Ohne Fokus vorher bleibt es dabei, und ein während des Kopierens entferntes Element stört nicht
+  check("ohne Fokus vorher und mit entferntem Element: kein Fehler, kein Fokus", await ev(`r.activeElement?.blur(); const d = r.querySelector("dialog.device"); await h._copyText("x", null, d); const none = r.activeElement === null; const b = document.createElement("button"); d.appendChild(b); b.focus(); b.addEventListener("blur", () => b.remove(), { once: true }); await h._copyText("x", null, d); return none && r.activeElement === null && !r.querySelector("textarea[style*='opacity']")`));
   await ev(`h._requestCloseDevice(); await sl(200);`);
 
   // Sicherung und Bericht
@@ -73,12 +93,14 @@ async function open(host = "panel.test", query = "") {
   await ev(`const u = h._protocol; u.open({ kind: "routine" }); await sl(400); u.traceText = () => "ABLAUF"; u.s.data = { entries: [{}] }; u.s.trace = 0; const t = document.createElement("button"); t.id = "probe"; t.textContent = "Probe"; t.style.cssText = "display:block;height:40px"; t.onclick = () => u.action("copy-trace", t); r.querySelector("dialog.proto-dlg").prepend(t);`);
   await click("#probe");
   await p.waitForTimeout(200);
+  check("Ablauf kopieren: Fokus bleibt auf dem Knopf", await ev(`return r.activeElement?.id === "probe"`));
   check("Ablauf kopieren: in der Zwischenablage", (await clip()) === "ABLAUF");
   await ev(`h._protocol.close(); await sl(100);`);
   await clip("VORHER");
   await ev(`const u = h._hl; const d = u.dlg; window.__toast = []; h._toast = (x) => window.__toast.push(x); d.showModal(); const t = document.createElement("button"); t.id = "probe2"; t.textContent = "Probe"; t.dataset.hl = "copy"; t.dataset.value = "https://a.example/x"; t.style.cssText = "display:block;height:40px"; d.prepend(t);`);
   await click("#probe2");
   await p.waitForTimeout(200);
+  check("HealthCheck-Protokoll: Fokus bleibt auf dem Knopf", await ev(`return r.activeElement?.id === "probe2"`));
   check("HealthCheck-Protokoll: Adresse in der Zwischenablage, Hinweis \"Kopiert\"", (await clip()) === "https://a.example/x" && (await ev(`return JSON.stringify(window.__toast) === JSON.stringify([h._t("hlCopied")])`)));
   await done("Protokolle");
 }
