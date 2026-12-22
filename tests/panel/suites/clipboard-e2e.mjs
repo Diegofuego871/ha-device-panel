@@ -93,6 +93,30 @@ async function open(host = "panel.test", query = "") {
   await done("Sicherer Kontext");
 }
 
+// Dieselbe Datei nach einem Fehler noch einmal wählen (korrigiert, gleicher Name): mit dem echten Dateidialog, ein gesetzter Wert löste "change" immer aus
+{
+  const { ctx, p, f, ev, click, done } = await open("127.0.0.1");
+  await ev(`await h._openSettings(); await sl(500); r.querySelector('[data-set="section"][data-id="updates"]').click(); await sl(100); r.querySelector('[data-set="subtab"][data-key="pstart"]').click(); await sl(150); r.querySelector('[data-set="bk-import"]').click(); await sl(200); window.__read = []; const preview = h._bkPreview.bind(h); h._bkPreview = (text, name) => { window.__read.push([text.slice(0, 8), name]); return preview(text, name); };`);
+  const cdp = await ctx.newCDPSession(p);
+  await cdp.send("Page.enable");
+  await cdp.send("DOM.enable");
+  await cdp.send("Page.setInterceptFileChooserDialog", { enabled: true });
+  const path = join(mkdtempSync(join(tmpdir(), "dp-file-")), "sicherung.json");
+  const choose = async (content) => {
+    writeFileSync(path, content);
+    const opened = new Promise((x) => { cdp.once("Page.fileChooserOpened", x); setTimeout(() => x(null), 4000); });
+    await click("dialog.backup-dlg .bk-file");
+    const e = await opened;
+    if (e) await cdp.send("DOM.setFileInputFiles", { files: [path], backendNodeId: e.backendNodeId });
+    await p.waitForTimeout(500);
+  };
+  await choose("{kaputt");
+  check("kaputte Datei: Fehler, Auswahl bleibt da", await ev(`return !!r.querySelector("dialog.backup-dlg .dlg-error") && !!r.querySelector("[data-bk-file]")`));
+  await choose(JSON.stringify({ format: "device_panel_backup", format_version: 1, integration_version: "2", sections: { monitor: { options: { battery_low: 25 } } } }));
+  check("gleiche Datei korrigiert: wird gelesen, Vorschau kommt", (await f.evaluate(() => JSON.stringify(window.__read))) === '[["{kaputt","sicherung.json"],["{\\"format","sicherung.json"]]' && (await ev(`return h._bk.mode`)) === "preview", await f.evaluate(() => JSON.stringify(window.__read)));
+  await done("Datei");
+}
+
 await b.close();
 console.log(ok ? "ALL PASSED" : "SOME FAILED");
 process.exit(ok ? 0 : 1);

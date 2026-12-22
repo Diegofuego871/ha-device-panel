@@ -8270,7 +8270,10 @@ class DevicePanel extends HTMLElement {
         let text = "";
         try {
           text = await file.text();
+          // Die Auswahl leeren: dieselbe Datei, korrigiert und nochmals gewählt, meldete der Browser sonst nicht
+          el.value = "";
         } catch (err) {
+          el.value = "";
           b.error = errText(err);
           this._renderBackup();
           return;
