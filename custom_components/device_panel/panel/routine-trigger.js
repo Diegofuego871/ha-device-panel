@@ -48,7 +48,8 @@ export function treeFromServer(tree) {
 }
 const leafPlain = (l) => ({ entity_id: l.entity_id, kind: l.kind, value: l.value ?? "" });
 export function treeToServer(tree) {
-  const leaf = (l) => ({ entity_id: l.entity_id, kind: l.kind, value: l.kind === "above" || l.kind === "below" ? Number(l.value) : l.kind === "is" ? (Number.isFinite(Number(l.value)) && String(l.value).trim() !== "" ? l.value : String(l.value)) : null });
+  // Über und unter: das Komma gilt als Dezimalzeichen, wie in leafValid. "ist" bleibt, wie getippt (ein Zustand kann Text mit Komma sein)
+  const leaf = (l) => ({ entity_id: l.entity_id, kind: l.kind, value: l.kind === "above" || l.kind === "below" ? Number(String(l.value).replace(",", ".")) : l.kind === "is" ? (Number.isFinite(Number(l.value)) && String(l.value).trim() !== "" ? l.value : String(l.value)) : null });
   return { op: tree.op, items: tree.items.map((i) => (i.items ? { op: i.op, items: i.items.map(leaf) } : leaf(i))) };
 }
 
