@@ -6581,7 +6581,8 @@ class DevicePanel extends HTMLElement {
       return [u, b, c];
     };
     const tick = (now) => {
-      const boxes = this.shadowRoot.querySelectorAll(".pl-ld");
+      // Punkte in einem geschlossenen Fenster sieht niemand (geschlossen vor der Antwort, bleiben sie darin stehen)
+      const boxes = [...this.shadowRoot.querySelectorAll(".pl-ld")].filter((box) => !box.closest("dialog:not([open])"));
       if (!boxes.length) {
         // Erst nach einer kurzen Pause enden (die nächste Ladeanzeige kann gleich folgen)
         if (++this._ldIdle > 30) {

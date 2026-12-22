@@ -1,0 +1,40 @@
+// Takte und Zuhörer enden mit ihrem Fenster (Review 2026-12): eine Abfrage im Sekundentakt oder eine Animation, die nach dem Schliessen weiterläuft,
+// kostet Akku und Last, ohne dass man es sieht. Je Fall: läuft nach dem Schliessen nichts mehr, und läuft es nach dem erneuten Öffnen wieder.
+import { chromium } from "playwright-core";
+import { launchOptions } from "../lib.mjs";
+
+const b = await chromium.launch(launchOptions);
+let ok = true;
+const check = (l, c, i = "") => { ok &&= !!c; console.log(`${c ? "PASS" : "FAIL"} ${l}${i ? " - " + i : ""}`); };
+
+// ev: Code im Rahmen des Panels, h = Panel, r = seine shadowRoot, sl(ms) = warten
+async function open(query = "", path = "ha-sim.html?lang=de&theme=light") {
+  const ctx = await b.newContext({ viewport: { width: 1400, height: 900 } });
+  const p = await ctx.newPage();
+  const errors = [];
+  p.on("pageerror", (e) => errors.push(e.message));
+  await p.goto(`http://127.0.0.1:8950/${path}${query}`);
+  const f = await (await p.waitForSelector("#panel-frame")).contentFrame();
+  await f.waitForFunction(() => document.querySelector("device-panel")?.shadowRoot?.querySelectorAll(".dev").length > 1, null, { timeout: 15000 });
+  const ev = (code) => f.evaluate(new Function(`const h = document.querySelector("device-panel"); const r = h.shadowRoot; const sl = (n) => new Promise((x) => setTimeout(x, n)); return (async () => { ${code} })()`));
+  const done = async (label) => { check(`${label}: keine Skriptfehler`, errors.length === 0, errors.join(" | ")); await ctx.close(); };
+  return { ctx, p, f, ev, done };
+}
+
+// Ladeanzeige: das Fenster geht zu, bevor die Antwort da ist
+{
+  const { p, ev, done } = await open();
+  await p.evaluate(() => { window.__wsDelay = { "device_panel/availability": 900 }; });
+  await ev(`h._openDevice(h._devices[0].id); await sl(1200); h._statKind = "avail"; h._openStat("7d"); await sl(150);`);
+  check("Ladeanzeige: Punkte im Verlauf", await ev(`return !!r.querySelector("dialog.stat-dlg[open] .pl-ld") && h._ldRaf !== 0`));
+  // Die Antwort zeichnet ein geschlossenes Fenster nicht mehr: die Punkte bleiben darin stehen
+  await ev(`r.querySelector("dialog.stat-dlg").close(); await sl(2500);`);
+  check("Ladeanzeige: nach dem Schliessen läuft keine Animation mehr", await ev(`return !h._ldRaf`));
+  await p.evaluate(() => { window.__wsDelay = { "device_panel/availability": 900 }; });
+  check("Ladeanzeige: beim nächsten Öffnen bewegt sie sich wieder", await ev(`h._openStat("30d"); await sl(300); const css = () => r.querySelector("dialog.stat-dlg .pl-ld s")?.style.cssText || ""; const a = css(); await sl(150); return a !== "" && css() !== a;`));
+  await done("Ladeanzeige");
+}
+
+await b.close();
+console.log(ok ? "ALL PASSED" : "SOME FAILED");
+process.exit(ok ? 0 : 1);
