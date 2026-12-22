@@ -499,6 +499,8 @@ CONF_SHOW_DISABLED = "show_disabled_devices"
 DATA_AVAILABILITY = f"{DOMAIN}_availability"
 # Eigene Aufzeichnung des Empfangs (ZHA, Bluetooth; seit 0.24.0).
 DATA_SIGNAL = f"{DOMAIN}_signal"
+# Zuletzt angewandte Grenzen (Tage, MB) der beiden Verläufe
+DATA_HISTORY_LIMITS = f"{DOMAIN}_history_limits"
 # Magic Push (seit 2.6.0): Regeln pro Gerät, magic.py
 DATA_MAGIC = f"{DOMAIN}_magic"
 DATA_ROUTINES = f"{DOMAIN}_routines"

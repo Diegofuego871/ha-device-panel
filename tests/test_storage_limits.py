@@ -10,7 +10,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.device_panel import storage_ws
 from custom_components.device_panel.availability import AvailabilityLog
-from custom_components.device_panel.const import DOMAIN
+from custom_components.device_panel.const import DATA_AVAILABILITY, DATA_SIGNAL, DOMAIN
 from custom_components.device_panel.signal_history import HOUR_SECONDS, SignalLog
 
 
@@ -122,3 +122,28 @@ def test_availability_history_covers_12_months(hass: HomeAssistant) -> None:
     assert len(year["outages"]) == 2 and year["first"] == now - 300 * 86400
     half = log.history("a", "180d", now)
     assert len(half["days"]) == 180 and len(half["outages"]) == 1
+
+
+async def test_histories_are_cut_only_when_their_limit_changes(hass: HomeAssistant, monkeypatch) -> None:
+    """
+    Kürzen misst den ganzen Verlauf (bei vielen MB fast eine halbe Sekunde): eine fremde Einstellung lässt Verfügbarkeit und Empfang in Ruhe,
+    eine geänderte Grenze trifft genau den einen Verlauf.
+    """
+    entry = _setup(hass, {})
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    calls: list[str] = []
+    monkeypatch.setattr(hass.data[DATA_SIGNAL], "apply_limits", lambda: calls.append("signal"))
+    monkeypatch.setattr(hass.data[DATA_AVAILABILITY], "apply_limits", lambda: calls.append("availability"))
+
+    async def change(**values) -> list[str]:
+        calls.clear()
+        hass.config_entries.async_update_entry(entry, options={**entry.options, **values})
+        await hass.async_block_till_done()
+        return list(calls)
+
+    assert await change(battery_low=31) == []
+    assert await change(signal_max_mb=11) == ["signal"]
+    assert await change(availability_keep_days=20) == ["availability"]
+    assert await change(availability_max_mb=5, signal_keep_days=30) == ["availability", "signal"]
+    assert await change(battery_low=32) == []

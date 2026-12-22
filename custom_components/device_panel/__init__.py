@@ -96,7 +96,12 @@ from .const import (
     CONF_NOTIFY_SERVICE,
     NOTIFY_TOPICS,
     INT_RANGES,
+    CONF_AVAIL_DAYS,
+    CONF_AVAIL_MB,
+    CONF_SIGNAL_DAYS,
+    CONF_SIGNAL_MB,
     DATA_AVAILABILITY,
+    DATA_HISTORY_LIMITS,
     DATA_BATTERY,
     DATA_MONITOR_PAUSE,
     DATA_NEW,
@@ -239,6 +244,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Aufzeichnung der Netzwerk-Spitzen (seit 2.253.0): stündlich aus dem Verlauf, bevor der Recorder die Zählerstände löscht
     if DATA_NET_PEAKS not in hass.data:
         entry.async_on_unload(await async_setup_net_peaks(hass))
+    # Vor den Verläufen: ändert der Nutzer eine Grenze, während noch eingerichtet wird, gilt sie beim nächsten Speichern als geändert
+    hass.data[DATA_HISTORY_LIMITS] = _history_limits(hass)
     if DATA_AVAILABILITY not in hass.data:
         log = AvailabilityLog(hass)
         await log.async_start()
@@ -333,6 +340,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return True
 
 
+def _history_limits(hass: HomeAssistant) -> dict[str, tuple[Any, Any]]:
+    """Aufbewahrung in Tagen und MB der beiden grossen Verläufe."""
+    opts = options_api.effective(hass)
+    return {DATA_AVAILABILITY: (opts[CONF_AVAIL_DAYS], opts[CONF_AVAIL_MB]), DATA_SIGNAL: (opts[CONF_SIGNAL_DAYS], opts[CONF_SIGNAL_MB])}
+
+
 async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Optionen geändert (Panel oder Optionsdialog): kein Reload nötig."""
     # Tägliche Prüfung ein-/ausgeschaltet: Meldung sofort nachführen.
@@ -371,10 +384,15 @@ async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> Non
     activity.apply_limits(hass)
     if (protocol_log := hass.data.get(DATA_PROTOCOL)) is not None:
         protocol_log.enforce()
-    # Aufbewahrung der Verläufe von Verfügbarkeit und Empfang (seit 2.117.0)
-    for key in (DATA_AVAILABILITY, DATA_SIGNAL, DATA_PUSHLOG):
-        if (history := hass.data.get(key)) is not None:
+    # Aufbewahrung der Verläufe von Verfügbarkeit und Empfang (seit 2.117.0). Nur bei geänderter Grenze: das Kürzen misst den ganzen Verlauf, bei
+    # vielen MB dauert das fast eine halbe Sekunde. Gemerkt wird erst danach: scheitert es, gilt die Grenze beim nächsten Mal weiter als geändert.
+    applied = hass.data.setdefault(DATA_HISTORY_LIMITS, {})
+    for key, limit in _history_limits(hass).items():
+        if applied.get(key) != limit and (history := hass.data.get(key)) is not None:
             history.apply_limits()
+            applied[key] = limit
+    if (push_log := hass.data.get(DATA_PUSHLOG)) is not None:
+        push_log.apply_limits()
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
