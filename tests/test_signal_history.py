@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import copy
+import random
 import time
 from datetime import timedelta
 from typing import Any
@@ -21,6 +23,68 @@ from custom_components.device_panel.signal_history import BLOCK_SECONDS, HOUR_SE
 
 
 # --- eigene Aufzeichnung, reine Rechnung ---------------------------------------
+
+
+def _full_prune(log: SignalLog, now: float) -> dict[str, Any]:
+    """Massstab: dieselben Regeln ohne Abkürzung, jede Liste ganz gefiltert (Aufbewahrung 365 Tage)."""
+    want = copy.deepcopy({"kind": log._kind, "blocks": log._blocks, "hours": log._hours, "days": log._days, "via": log._via, "via_names": log._via_names})
+    keep = 365 * 86400
+    want["blocks"] = {d: k for d, rows in want["blocks"].items() if (k := [b for b in rows if b[0] >= now - signal_history.KEEP_BLOCKS])}
+    cut = now - signal_history.KEEP_HOURS
+    cut -= cut % 86400
+    for dev, rows in list(want["hours"].items()):
+        if old := [b for b in rows if b[0] < cut]:
+            have = {r[0] for r in want["days"].get(dev, [])}
+            want["days"][dev] = sorted(want["days"].get(dev, []) + [r for r in signal_history._daily(old) if r[0] not in have])
+    want["hours"] = {d: k for d, rows in want["hours"].items() if (k := [b for b in rows if b[0] >= cut])}
+    want["days"] = {d: k for d, rows in want["days"].items() if (k := [b for b in rows if b[0] + 86400 > now - keep])}
+    via = {}
+    for dev, events in want["via"].items():
+        kept = [e for e in events if e[0] >= now - keep]
+        older = [e for e in events if e[0] < now - keep]
+        kept = older[-1:] + kept
+        while kept and kept[0][1] is None:
+            kept.pop(0)
+        if kept:
+            via[dev] = kept
+    want["via"] = via
+    used = {e[1] for events in via.values() for e in events if e[1]}
+    want["via_names"] = {k: v for k, v in want["via_names"].items() if k in used}
+    want["kind"] = {d: k for d, k in want["kind"].items() if d in want["blocks"] or d in want["hours"] or d in want["days"]}
+    return want
+
+
+def test_prune_skips_what_has_not_expired_with_the_same_result(hass: HomeAssistant) -> None:
+    """Abgelaufenes fällt genau wie beim vollen Durchgang weg (Zufallsdaten); was nicht abgelaufen ist, wird nicht neu gebaut."""
+    rnd = random.Random(5)
+    base = 1_800_000_000.0
+    for run in range(12):
+        log = SignalLog(hass)
+        for n in range(4):
+            count, start = rnd.randint(1, 200), base - rnd.randint(0, 400) * 86400
+            log._blocks[f"d{n}"] = [[start + i * 300, -70.0, -80.0, -60.0] for i in range(count)]
+            log._hours[f"d{n}"] = [[start - start % 3600 + i * 3600, -70.0, -80.0, -60.0] for i in range(count)]
+            log._via[f"d{n}"] = [[start + i * 7200, rnd.choice(["x", "y", "z", None])] for i in range(count)]
+            log._kind[f"d{n}"] = "dbm"
+        log._via_names = {"x": "X", "y": "Y", "z": "Z", "alt": "ungenutzt"}
+        now = base
+        for step in range(30):
+            if step == 20:
+                log.forget("d0")  # seine Empfänger können damit ungenutzt sein
+            if run % 3:
+                log._trimmed_at = now  # ohne den stündlichen vollen Durchgang: nur die Abkürzung entscheidet
+            want = _full_prune(log, now)
+            log.prune(now)
+            assert {k: v for k, v in log.data().items() if k in want} == want, step
+            now += rnd.choice([60, 3600, 90000, 20 * 86400])
+    log = SignalLog(hass)
+    log._blocks["a"], log._hours["a"] = [[base - 600, -70.0, -80.0, -60.0]], [[base - 7200, -70.0, -80.0, -60.0]]
+    log._days["a"], log._via["a"], log._kind["a"] = [[base - 50 * 86400, -70.0, -80.0, -60.0]], [[base - 900, "x"]], "dbm"
+    log.prune(base)
+    stores = (log._blocks, log._hours, log._days, log._via)
+    same = [store["a"] for store in stores]
+    log.prune(base + 60)
+    assert all(store["a"] is rows for store, rows in zip(stores, same, strict=True))
 
 
 def test_blocks_hours_and_gaps(hass: HomeAssistant) -> None:

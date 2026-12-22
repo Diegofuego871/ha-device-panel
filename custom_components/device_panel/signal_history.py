@@ -169,6 +169,8 @@ class SignalLog:
         # Rohwerte der letzten Minuten je Gerät [(Zeit, Wert)] für die Glättung; nur im Arbeitsspeicher
         self._recent: dict[str, list[tuple[float, float]]] = {}
         self._trimmed_at = 0.0
+        # Beim nächsten prune() alle Listen ganz durchgehen (nach dem Laden und nach forget())
+        self._sweep = True
         # Empfang-Ereignisse: zuletzt gemeldeter Stand je Gerät (schwach ja/nein) und die Zahl gleicher abweichender Prüfungen
         self._weak: dict[str, bool] = {}
         self._weak_pending: dict[str, int] = {}
@@ -297,6 +299,7 @@ class SignalLog:
             if events:
                 self._via[str(dev)] = sorted(events, key=lambda e: e[0])
         self._via_names = {str(k): str(v) for k, v in (stored.get("via_names") or {}).items()}
+        self._sweep = True
         self.prune(now)
 
     def data(self) -> dict[str, Any]:
@@ -427,7 +430,14 @@ class SignalLog:
             self._close_hour(dev)
         opts = effective(self.hass)
         keep_long = int(opts[CONF_SIGNAL_DAYS]) * 86400
+        # prune() läuft jede Minute: Die Listen sind nach Zeit aufsteigend, also genügt meist der Blick auf den Anfang. Ganz durchgegangen wird
+        # stündlich, bei geänderter Einstellung, nach dem Laden und nach forget() (eine zurückgestellte Uhr kann die Reihenfolge stören).
+        hourly = force or now - self._trimmed_at >= HOUR_SECONDS
+        full = hourly or self._sweep
+        self._sweep = False
         for dev in list(self._blocks):
+            if not full and self._blocks[dev] and self._blocks[dev][0][0] >= now - KEEP_BLOCKS:
+                continue
             kept = [b for b in self._blocks[dev] if b[0] >= now - KEEP_BLOCKS]
             if kept:
                 self._blocks[dev] = kept
@@ -438,6 +448,8 @@ class SignalLog:
         cut = now - fine
         cut -= cut % DAY_SECONDS
         for dev in list(self._hours):
+            if not full and self._hours[dev] and self._hours[dev][0][0] >= cut:
+                continue
             old = [b for b in self._hours[dev] if b[0] < cut]
             kept = [b for b in self._hours[dev] if b[0] >= cut]
             if old and keep_long > KEEP_HOURS:
@@ -449,6 +461,8 @@ class SignalLog:
             else:
                 self._hours.pop(dev)
         for dev in list(self._days):
+            if not full and self._days[dev] and self._days[dev][0][0] + DAY_SECONDS > now - keep_long:
+                continue
             kept = [b for b in self._days[dev] if b[0] + DAY_SECONDS > now - keep_long]
             if kept:
                 self._days[dev] = kept
@@ -456,8 +470,13 @@ class SignalLog:
                 self._days.pop(dev)
         # Weg: ältere Wechsel weg, den letzten davor behalten (er gilt noch zu Beginn des Zeitraums); Namen nur der verwendeten Quellen
         limit = now - keep_long
+        via_changed = full
         for dev in list(self._via):
             events = self._via[dev]
+            # Der erste Wechsel darf älter sein als die Grenze (er gilt noch), abgelaufen ist er erst, wenn auch der zweite davor liegt
+            if not full and events and events[0][1] is not None and (len(events) < 2 or events[1][0] >= limit):
+                continue
+            via_changed = True
             kept = [e for e in events if e[0] >= limit]
             older = [e for e in events if e[0] < limit]
             if older and older[-1][1] is not None:
@@ -468,12 +487,13 @@ class SignalLog:
                 self._via[dev] = kept
             else:
                 self._via.pop(dev)
-        used = {e[1] for events in self._via.values() for e in events if e[1]}
-        self._via_names = {k: v for k, v in self._via_names.items() if k in used}
+        if via_changed:
+            used = {e[1] for events in self._via.values() for e in events if e[1]}
+            self._via_names = {k: v for k, v in self._via_names.items() if k in used}
         for dev in [d for d in self._kind if d not in self._blocks and d not in self._hours and d not in self._days and d not in self._open and d not in self._open_hour]:
             self._kind.pop(dev)
         # Die Grösse nur stündlich prüfen (das JSON der ganzen Aufzeichnung zu bilden kostet), bei geänderter Einstellung sofort
-        if force or now - self._trimmed_at >= HOUR_SECONDS:
+        if hourly:
             self._trimmed_at = now
             self._trim(int(opts[CONF_SIGNAL_MB]) * 1048576)
 
@@ -519,6 +539,7 @@ class SignalLog:
     def forget(self, dev: str) -> None:
         for store in (self._kind, self._blocks, self._hours, self._days, self._open, self._open_hour, self._via, self._recent, self._weak, self._weak_pending):
             store.pop(dev, None)
+        self._sweep = True
 
     # -- Abfragen --------------------------------------------------------------
 
