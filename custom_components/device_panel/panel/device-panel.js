@@ -6794,6 +6794,12 @@ class DevicePanel extends HTMLElement {
     const viewSpan = end - viewStart;
     const endLabel = (s) => (s[1] >= end - 1 ? this._t("availOngoing") : this._fmtTime(s[1]));
     const cls = { 1: "on", 0: "off" };
+    // Beide Listen sind nach Zeit geordnet: der erste Ausfall, der nicht vor dem Abschnitt endet, ist der einzige, der ihn enthalten kann
+    let next = 0;
+    const outageOf = (s) => {
+      while (next < outages.length && outages[next][1] + 1 < s[1]) next += 1;
+      return next < outages.length && outages[next][0] <= s[0] + 1 ? outages[next] : null;
+    };
     const segHtml = segs
       .filter((s) => s[1] > viewStart)
       .map((s) => {
@@ -6801,7 +6807,7 @@ class DevicePanel extends HTMLElement {
         const left = ((from - viewStart) / viewSpan) * 100;
         const width = ((s[1] - from) / viewSpan) * 100;
         // Tooltip: der ganze Unterbruch, auch wenn eine Lücke ihn teilt.
-        const o = s[2] === 0 ? outages.find((x) => x[0] <= s[0] + 1 && s[1] <= x[1] + 1) || s : null;
+        const o = s[2] === 0 ? outageOf(s) || s : null;
         const tip = o ? ` data-tip="${escape(`${this._fmtTime(o[0], withDate)}–${endLabel(o)}`)}" data-dur="${escape(this._fmtSeconds(o[1] - o[0]))}"` : "";
         return `<span class="seg ${cls[s[2]] || "none"}" style="left:${left.toFixed(3)}%;width:${width.toFixed(3)}%"${tip}></span>`;
       })

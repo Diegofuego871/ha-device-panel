@@ -142,6 +142,34 @@ for (const lang of ["de", "en"]) {
   await done("Zeitangaben");
 }
 
+// Verlauf der Verfügbarkeit: jeder rote Abschnitt nennt den ganzen Ausfall, auch über Lücken ohne Daten; ohne für jeden Abschnitt alle Ausfälle abzusuchen
+{
+  const { ev, done } = await open();
+  const res = await ev(`let n = 11; const rnd = (k) => (n = (n * 48271) % 2147483647) % k; let bad = null, searches = 0, tips = 0; h._detailId = h._devices[0].id; h._statKind = "avail";
+    const find = Array.prototype.find;
+    for (let run = 0; run < 150 && !bad; run++) {
+      const segs = [], outages = []; let t = 1.7e9; const start = t; let open = null;
+      for (let i = 0, count = 1 + rnd(run % 10 ? 40 : 1500); i < count; i++) {
+        const state = [1, 0, 0, null][rnd(4)]; const len = [1, 2, 60, 900, 7200][rnd(5)] + rnd(3) / 2;
+        if (state === 0) { if (!open) outages.push((open = [t, t + len])); else open[1] = t + len; } else if (state === 1) open = null;
+        segs.push([t, t + len, state]); t += len;
+      }
+      if (rnd(5) === 0) outages.splice(rnd(outages.length || 1), 1); // ein Abschnitt ohne passenden Ausfall
+      h._hist = { key: h._histKey("30d"), loading: false, data: { start, end: t, segments: segs, outages, summary: null } };
+      Array.prototype.find = function (...a) { if (this.length > 100 && this === this && Array.isArray(this[0]) && this[0].length === 3 && this[0][2] === 0) searches++; return find.apply(this, a); };
+      let html; try { html = h._historyHtml("30d"); } finally { Array.prototype.find = find; }
+      const box = document.createElement("div"); box.innerHTML = html; const got = [...box.querySelectorAll(".seg[data-dur]")].map((e) => e.dataset.dur + "|" + e.dataset.tip.split("–")[0]);
+      const first = segs.find((s) => s[2] != null); const view = first && t - first[0] < (t - start) * 0.1 ? first[0] : start;
+      const want = segs.filter((s) => s[1] > view && s[2] === 0).map((s) => { const o = outages.find((x) => x[0] <= s[0] + 1 && s[1] <= x[1] + 1) || s; return h._fmtSeconds(o[1] - o[0]) + "|" + h._fmtTime(o[0], true); });
+      tips += want.length; if (got.length !== want.length || got.some((x, i) => x !== want[i])) bad = { run, got: got.length, want: want.length, at: got.findIndex((x, i) => x !== want[i]) };
+    }
+    h._hist = null; h._detailId = null; return { bad, searches, tips };`);
+  check("Verlauf: jeder Abschnitt nennt denselben Ausfall wie die einfache Suche", res.bad === null && res.tips > 1000, JSON.stringify(res));
+  // Früher rund 5300 (je Abschnitt eine); es bleibt je Verlauf höchstens eine über die Abschnitte (Beginn der Daten)
+  check("Verlauf: keine Suche über alle Ausfälle je Abschnitt", res.searches <= 20, String(res.searches));
+  await done("Verlauf");
+}
+
 await b.close();
 console.log(ok ? "ALL PASSED" : "SOME FAILED");
 process.exit(ok ? 0 : 1);
