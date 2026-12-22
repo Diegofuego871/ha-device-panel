@@ -175,6 +175,8 @@ async def test_reconstruct_runs_outside_the_event_loop(recorder_mock, hass: Home
     lamp = _device(hass, "Lampe")
     light = _entity(hass, lamp, "light", "l")
     await _record(hass, freezer, t0, light, "on")
+    await _record(hass, freezer, t0 + timedelta(hours=1), light, "unavailable")
+    await _record(hass, freezer, t0 + timedelta(hours=2), light, "on")
     freezer.move_to(t0 + timedelta(days=1))
     log = await _setup(hass)
     threads: list[int] = []
@@ -186,7 +188,7 @@ async def test_reconstruct_runs_outside_the_event_loop(recorder_mock, hass: Home
     monkeypatch.setattr(backfill, "reconstruct", spy)
     assert await log.async_backfill() == 1
     assert threads and hass.loop_thread_id not in threads
-    assert log.events(lamp.id)[0] == [pytest.approx(t0.timestamp()), ONLINE]
+    assert [e[1] for e in log.events(lamp.id)[:3]] == [ONLINE, OFFLINE, ONLINE]
 
 
 async def test_backfill_skips_chatty_entities(recorder_mock, hass: HomeAssistant, freezer, monkeypatch) -> None:
