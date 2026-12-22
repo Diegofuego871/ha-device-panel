@@ -41,6 +41,20 @@ for (const mobile of [false, true]) {
     await ctx.close();
   }
 
+  // 1b. Ohne Verbindung wartet es zwischen den Versuchen, auch vor dem ersten Erfolg (ohne Startwert lief es hunderte Male je Sekunde); ist die Verbindung
+  // wieder da, kommt das Logo gleich
+  {
+    const { ctx, p, ev, wait, logo, errors, tokenCalls } = await open("&brandsfail=1000000", { mobile });
+    await p.waitForTimeout(3500);
+    const n = await tokenCalls();
+    check(`[${tag}] Token scheitert dauernd: höchstens drei Abfragen in den ersten Sekunden`, n >= 1 && n <= 3, `Abfragen: ${n}`);
+    await p.evaluate(() => { window.__brandCalls = 1000000; });
+    await ev(`r.host._offline = true; r.host._fetch(true)`);
+    check(`[${tag}] Verbindung wieder da: Logo sofort, nicht erst nach der Wartezeit`, await wait(`return ${logo("d")}`, 2500));
+    check(`[${tag}] keine Skriptfehler`, errors.length === 0, errors.join(" | "));
+    await ctx.close();
+  }
+
   // 2. Ein Bild scheitert einmal (Netz weg): nach der Wartezeit wird es neu versucht und erscheint
   {
     let hits = 0;

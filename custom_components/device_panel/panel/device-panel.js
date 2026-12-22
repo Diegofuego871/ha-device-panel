@@ -858,6 +858,8 @@ class DevicePanel extends HTMLElement {
     this._devices = [];
     // Einheit und ungültige Eingabe der Zeit von "Ausfall bei Stille" je Ebene (siehe _silentSubHtml)
     this._silentUi = {};
+    // Fehlversuche beim Logo-Token: bestimmt die Wartezeit bis zum nächsten (ohne Startwert wäre sie null)
+    this._brandTries = 0;
     // Favoriten (seit 2.22.0): Geräte-IDs des Benutzers, gespeichert wie die Ansicht in den HA-Benutzerdaten
     this._favs = new Set();
     this._favUpdated = 0;
@@ -2213,6 +2215,8 @@ class DevicePanel extends HTMLElement {
       this._serverNow = (Number.isFinite(serverNow) ? serverNow : Date.now()) / 1000;
       this._fetchedAt = new Date();
       this._error = null;
+      // Verbindung wieder da: ein fehlendes Logo-Token gleich holen, nicht erst nach der Wartezeit
+      if (this._offline) this._brandWake();
       this._offline = false;
       this._retries = 0;
       this._deepPending = true;
