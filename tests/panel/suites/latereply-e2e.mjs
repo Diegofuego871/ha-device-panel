@@ -138,6 +138,17 @@ for (const fails of [true, false]) {
   await done("Protokoll herunterladen");
 }
 
+// Status-App: was während des Speicherns geändert wird, bleibt offen
+{
+  const { p, ev, done } = await open();
+  await p.evaluate(() => { window.__wsDelay = { "device_panel/set_options": 500 }; });
+  const res = await ev(`const u = h._status; await u.open(); await sl(600); u.resetDraft(); u.setDraft("status_notify", !u.cfg.values.status_notify); const want = !u.cfg.values.status_backup_alert;
+    const wait = u.saveAll(); await sl(50); u.setDraft("status_backup_alert", want); await wait; const mid = [JSON.stringify(u.draft) === JSON.stringify({ status_backup_alert: want }), Boolean(u.ui.saved)];
+    await u.saveAll(); return [...mid, Object.keys(u.draft).length, Boolean(u.ui.saved)];`);
+  check("Status: die zweite Änderung bleibt offen und lässt sich danach speichern", JSON.stringify(res) === "[true,false,0,true]", JSON.stringify(res));
+  await done("Status");
+}
+
 // Laden "Anstieg": das Popup zeichnet neu, während die Zahl getippt wird
 {
   const { ev, done } = await open("&charge=1");

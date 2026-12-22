@@ -493,13 +493,15 @@ export class StatusUi {
     if (this.saving || !this.changes().length || this.anyBad()) return;
     const values = {};
     for (const [key, value] of Object.entries(this.draft)) values[key] = key.endsWith("_limit") || key.endsWith("_minutes") ? Number(String(value).trim()) : value;
+    const sent = { ...this.draft };
     this.saving = true;
     this.ui.saveError = "";
     this.render(true);
     try {
       await this.host._hass.callWS({ type: "device_panel/set_options", values });
-      this.draft = {};
-      this.ui.saved = true;
+      // Was seit dem Senden dazukam oder sich nochmals änderte, bleibt offen
+      for (const [key, value] of Object.entries(sent)) if (this.draft[key] === value) delete this.draft[key];
+      this.ui.saved = !this.changes().length;
     } catch (err) {
       this.ui.saveError = this.h.errText(err);
     }
