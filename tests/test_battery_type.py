@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -97,6 +98,23 @@ async def test_device_setting_roundtrip(hass: HomeAssistant, setup) -> None:  # 
     assert row["battery_type_setting"] == "2× AAA" and row["battery_type_bn"] == "CR2032"
     await async_set_device_settings(hass, a.id, battery_type="")
     assert hass.data[DATA_DEVICE_SETTINGS]["battery_type"] == {}
+
+
+@pytest.mark.parametrize(
+    ("raw", "stored"),
+    [("2\u00d7\u00a0AAA", "2\u00d7 AAA"), ("CR\u200b2032", "CR2032"), ("2\u00d7  AAA", "2\u00d7  AAA"), ("\u200b", None), ("\u00a0\u200b\u00a0", None)],
+)
+async def test_pasted_value_survives_the_restart(hass: HomeAssistant, setup, raw: str, stored: str | None) -> None:  # noqa: F811
+    """Aus dem Web kopiert: geschützte Leerzeichen und unsichtbare Zeichen liess das Laden nicht zu, der Wert war nach dem Neustart weg."""
+    from custom_components.device_panel.const import DATA_DEVICE_SETTINGS, DATA_TYPE_OVERRIDES
+    from custom_components.device_panel.devices import async_load_type_overrides, async_set_device_settings
+
+    a = _device(hass, "Kontakt")
+    await async_set_device_settings(hass, a.id, battery_type=raw)
+    assert hass.data[DATA_DEVICE_SETTINGS]["battery_type"].get(a.id) == stored
+    del hass.data[DATA_DEVICE_SETTINGS], hass.data[DATA_TYPE_OVERRIDES]
+    await async_load_type_overrides(hass)
+    assert hass.data[DATA_DEVICE_SETTINGS]["battery_type"].get(a.id) == stored
 
 
 def test_module_constants() -> None:

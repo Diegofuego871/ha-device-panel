@@ -1877,11 +1877,12 @@ async def async_set_device_settings(hass: HomeAssistant, device_id: str, **chang
             else:
                 settings.setdefault(key, {})[device_id] = int(changes[key])
     if "battery_type" in changes:
-        value = changes["battery_type"]
-        if value is None or not str(value).strip():
+        # Aus dem Web kopiert: geschützte Leerzeichen werden gewöhnliche, unsichtbare Zeichen fallen weg (sonst verwirft das Laden den Wert beim Neustart)
+        value = "".join(" " if c.isspace() else c for c in str(changes["battery_type"] or "") if c.isspace() or c.isprintable()).strip()
+        if not value:
             settings.setdefault("battery_type", {}).pop(device_id, None)
         else:
-            settings.setdefault("battery_type", {})[device_id] = str(value).strip()
+            settings.setdefault("battery_type", {})[device_id] = value
     if "charge_wh" in changes:
         if changes["charge_wh"] is None:
             settings.setdefault("charge_wh", {}).pop(device_id, None)
