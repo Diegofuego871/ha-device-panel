@@ -154,7 +154,7 @@ def _number(key: str) -> NumberSelector:
 
 class OptionsFlowHandler(config_entries.OptionsFlow):
     """
-    Dieselben Einstellungen wie im Panel (Zahnrad), in derselben Reihenfolge.
+    Einstellungen des Panels (Zahnrad) als Dialog, in derselben Reihenfolge; nicht alle, neuere gibt es nur im Panel.
     Kein eigenes __init__: self.config_entry setzt das Framework.
     """
 

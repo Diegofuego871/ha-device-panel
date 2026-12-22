@@ -61,8 +61,8 @@ _PRE_CACHE_KEY = f"{DOMAIN}_latest_prerelease"
 _TIMER_KEY = f"{DOMAIN}_update_timer"
 _TIME_KEY = f"{DOMAIN}_update_check_time"
 # Gemeinsame Panel-Einstellungen der Instanz (nicht pro Benutzer):
-# Vorabversionen anbieten, und welchen HACS-Schalter "Pre-release" das Panel
-# selbst eingeschaltet hat (nur den schaltet es wieder aus).
+# Vorabversionen anbieten, automatisch installieren, und für welche Version die
+# Push-Meldungen "gefunden" und "installiert" schon gesendet sind.
 PANEL_DATA_KEY = f"{DOMAIN}_panel_settings"
 PANEL_STORE_KEY = f"{DOMAIN}.panel"
 PANEL_STORE_DATA_KEY = f"{DOMAIN}_panel_store"
@@ -338,7 +338,7 @@ async def async_notify(hass: HomeAssistant, kind: str, latest: str, installed: s
     installiert (Neustart steht aus). Nur mit eingeschaltetem "update_notify"; Ziel: eigener Empfänger, sonst das globale Ziel.
     Gemerkt wird erst nach dem Versand, damit ein fehlgeschlagener Push beim nächsten Durchgang wieder versucht wird.
     """
-    from . import options_api, push  # noqa: PLC0415 (push und options_api importieren dieses Modul)
+    from . import options_api, push  # noqa: PLC0415 (erst bei Gebrauch geladen)
 
     opts = options_api.effective(hass)
     if not opts[CONF_UPDATE_NOTIFY]:
@@ -427,7 +427,7 @@ async def async_auto_install(hass: HomeAssistant) -> bool:
 
 def _check_time(hass: HomeAssistant) -> str:
     """Eingestellte Uhrzeit der täglichen Prüfung ("" = automatisch)."""
-    from .options_api import effective  # noqa: PLC0415 (options_api importiert dieses Modul)
+    from .options_api import effective  # noqa: PLC0415 (erst bei Gebrauch geladen)
 
     return str(effective(hass)[CONF_UPDATE_CHECK_TIME] or "")
 

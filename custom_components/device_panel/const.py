@@ -4,7 +4,7 @@ from __future__ import annotations
 
 DOMAIN = "device_panel"
 
-# Panel: eingebautes iframe-Panel (siehe docs/LEARNINGS.md).
+# Panel: eigenes Panel ab Home Assistant 2026.9, davor ein eingebautes iframe-Panel (siehe docs/LEARNINGS.md).
 PANEL_URL_PATH = "device-panel"
 PANEL_TITLE = "Device Panel"
 PANEL_ICON = "mdi:home-analytics"
@@ -24,9 +24,10 @@ CARD_URL = f"{PANEL_STATIC_URL_PATH}/card.js?v={PANEL_VERSION}"
 DATA_CARDS = f"{DOMAIN}_cards"
 
 # Mitgeliefertes Bild für Push-Meldungen (Companion-App, "icon_url"), wie in
-# unifi_dynamic. Der Ordner brand/ wird beim Setup als statischer Pfad
+# unifi_dynamic. Der Ordner push/ wird beim Setup als statischer Pfad
 # registriert und ist damit ohne Anmeldung abrufbar, wie /local/. Nur so kann
-# die Companion-App das Bild laden. Nichts zu konfigurieren.
+# die Companion-App das Bild laden. Nichts zu konfigurieren. brand/ ist der
+# Ordner, in dem eine Integration ihr Icon mitbringt (push_icon.py).
 BRAND_DIR = "brand"
 # Eigenes Bild mit Rand: iOS schneidet das Bild einer Push-Meldung in ein
 # abgerundetes Quadrat, das knapp zugeschnittene Brand-Icon verlor die Ecken.
@@ -68,7 +69,7 @@ DATA_PUSH_ICONS = f"{DOMAIN}_push_icons"
 DATA_WS_REGISTERED = f"{DOMAIN}_ws_registered"
 # Zeitpunkt, an dem die Integration beim Start von HA geladen wurde.
 DATA_STARTED_AT = f"{DOMAIN}_started_at"
-# Protokoll der Integration im Arbeitsspeicher (activity.py, seit 1.38.0).
+# Protokoll der Integration (activity.py, seit 1.38.0; seit 2.47.0 auch gespeichert).
 DATA_ACTIVITY = f"{DOMAIN}_activity"
 
 # Ausfall-Erkennung (Optionen, docs/CONCEPT.md, "Überwachung einstellen"):
@@ -408,8 +409,8 @@ NOTIFY_TOPICS = {
 CONF_NOTIFY_CLICK = "notify_click_target"
 # Push bei Ausfall (sofort, sobald ein Gerät als ausgefallen gilt) und bei
 # Rückkehr, Sammelausfall als eine Meldung; Standard aus, damit ein Update
-# nicht ungefragt meldet. Sammelausfall: ab INCIDENT_MIN Geräten im selben
-# Durchlauf der Erkennung.
+# nicht ungefragt meldet. Sammelausfall: ab "notify_group_min" Geräten einer
+# Integration im selben Durchlauf der Erkennung (seit 2.94.0).
 CONF_NOTIFY_OUTAGE = "notify_outage"
 CONF_NOTIFY_ONLINE = "notify_online"
 CONF_NOTIFY_GROUP = "notify_group"
@@ -521,8 +522,6 @@ DATA_PUSHLOG = f"{DOMAIN}_push_log"
 # Versionsprüfung (GitHub-Releases) und Abgleich mit HACS, wie unifi_dynamic.
 GITHUB_REPO = "Diegofuego871/ha-device-panel"
 STORAGE_VERSION = 1
-# Option: täglich nach Updates suchen und eine neue Version unter
-# "Reparaturen" melden. Standard an, wie in unifi_dynamic.
 # KI-Einschätzung eines Geräts (seit 0.33.0): Knopf im Geräte-Popup, nur auf
 # Knopfdruck; standardmässig aus, weil je nach Anbieter Daten in die Cloud
 # gehen. Die KI-Aufgabe (ai_task-Entität) ist wählbar, leer = Standard von HA.
@@ -533,6 +532,8 @@ CONF_AI_PROMPT = "ai_prompt"
 AI_PROMPT_MAX = 12000
 # Antwort der KI abwarten (Sekunden), dann Fehler statt endlosem Warten.
 AI_TIMEOUT = 90
+# Option: täglich nach Updates suchen und eine neue Version unter
+# "Reparaturen" melden. Standard an, wie in unifi_dynamic.
 CONF_UPDATE_CHECK = "update_check"
 DEFAULT_UPDATE_CHECK = True
 # Uhrzeit der täglichen Prüfung (seit 2.25.0): leer = automatisch (zufällig nach dem Start, danach alle 24 Stunden), sonst "HH:MM"

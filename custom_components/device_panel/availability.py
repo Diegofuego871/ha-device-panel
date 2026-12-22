@@ -1,5 +1,6 @@
 """
-Verfügbarkeitsprotokoll: Wechsel online/ausgefallen pro Gerät, 31 Tage.
+Verfügbarkeitsprotokoll: Wechsel online/ausgefallen pro Gerät, 7 bis 365 Tage
+(Einstellung "availability_keep_days").
 
 Eigene Datei (.storage/device_panel.availability), nicht der Recorder (siehe
 docs/CONCEPT.md, "Verfügbarkeitsprotokoll"). Pro Gerät eine Liste von

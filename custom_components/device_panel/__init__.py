@@ -284,8 +284,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         signal_log = SignalLog(hass)
         await signal_log.async_start()
         hass.data[DATA_SIGNAL] = signal_log
-    # Das Protokoll bleibt beim Entladen im Speicher (wie das Aktivitätsprotokoll): jedes Speichern der Einstellungen lädt die
-    # Integration neu, und ausstehende (verzögerte) Schreibvorgänge dürfen dabei nicht verloren gehen.
+    # Das Protokoll bleibt beim Entladen im Speicher (wie das Aktivitätsprotokoll): ausstehende (verzögerte) Schreibvorgänge dürfen beim
+    # Neuladen der Integration nicht verloren gehen.
     if DATA_PROTOCOL not in hass.data:
         protocol_log = Protocol(hass)
         await protocol_log.async_load()
@@ -447,8 +447,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if (ai_memory := hass.data.get(AI_MEMORY_DATA_KEY)) is not None:
         await ai_memory.async_flush()
     activity.record(hass, "debug", "system", "sys_stop", "Device Panel")
-    # Das Protokoll (und der Debug-Schalter) bleibt beim Entladen stehen: Jedes Speichern der Einstellungen lädt die
-    # Integration neu und hätte sonst den Debug-Modus ausgeschaltet. Der Schalter gilt 48 Stunden, auch über Neustarts
+    # Das Protokoll (und der Debug-Schalter) bleibt beim Entladen stehen: ein Neuladen der Integration
+    # hätte sonst den Debug-Modus ausgeschaltet. Der Schalter gilt 48 Stunden, auch über Neustarts
     # von HA (siehe activity.async_restore; entfernt wird er in async_remove_entry).
     return True
 
@@ -1601,7 +1601,7 @@ async def _ws_reset_device_settings(
 @websocket_api.require_admin
 @callback
 def _ws_get_log(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """Protokoll für das Fenster "Protokoll": Einträge, Debug-Schalter, Beginn (nur im Arbeitsspeicher)."""
+    """Protokoll für das Fenster "Protokoll": Einträge, Debug-Schalter, Beginn (seit 2.47.0 auch gespeichert)."""
     connection.send_result(msg["id"], activity.snapshot(hass))
 
 

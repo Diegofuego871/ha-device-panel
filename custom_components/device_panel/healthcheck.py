@@ -206,7 +206,7 @@ def case_available(hass: HomeAssistant, kind: str) -> bool:
     Backup: die Backup-Meldung der Status-App; CPU, Arbeitsspeicher, Festplatte: die Meldung bei hoher Auslastung ist an und es gibt einen Wert in Prozent;
     Stillstand: die Meldung der Status-App bei Stillstand eines Teils.
     """
-    from .options_api import effective  # noqa: PLC0415 (options_api importiert die Update-Prüfung, die dieses Paket früh lädt)
+    from .options_api import effective  # noqa: PLC0415 (erst bei Gebrauch geladen)
     from .system_stats import current_percent  # noqa: PLC0415 (zieht Recorder-Hilfen, erst bei Bedarf)
 
     try:

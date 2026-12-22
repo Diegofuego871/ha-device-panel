@@ -45,7 +45,6 @@ from .options_api import notify_target, effective
 from .scope import entity_label_keys
 
 STORE_KEY = f"{DOMAIN}.updates"
-# Klickziel der Meldung: die Update-Seite von Home Assistant.
 # Entitäten von Home Assistant selbst (Core, Betriebssystem, Supervisor); übrige Hassio-Updates sind Add-ons.
 _CORE_IDS = {
     "update.home_assistant_core_update",

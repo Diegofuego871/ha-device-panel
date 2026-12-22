@@ -34,7 +34,7 @@ from . import ai_memory
 from .battery_guard import get as battery_guard
 from .charge import ChargeNotifier
 from .compat import device_entry_ids
-from .devices import async_list_devices, device_battery_threshold, signal_limit, signal_weak  # noqa: F401 (signal_weak: von Tests und anderen gelesen)
+from .devices import async_list_devices, device_battery_threshold, signal_limit, signal_weak
 from .options_api import effective
 
 # Höchstens so viele andere ausgefallene Geräte der Integration in den Fakten.

@@ -78,7 +78,7 @@ KEEP_HOURS = 31 * 86400
 # Absturz ist verschmerzbar, die Datei ist grösser.
 SAVE_DELAY = 900
 # Weg des Bluetooth-Empfangs (seit 2.40.0, Wunsch des Nutzers): über welchen Empfänger (Adapter oder Proxy) ein Gerät gemeldet wird. Gespeichert
-# werden nur die Wechsel [Zeit, Quelle] (None = Lücke: ausgefallen oder nicht empfangen), so lange wie die Stunden-Blöcke. Rückwirkend lässt
+# werden nur die Wechsel [Zeit, Quelle] (None = Lücke: ausgefallen oder nicht empfangen), so lange wie die eingestellte Aufbewahrung. Rückwirkend lässt
 # sich der Weg nicht herstellen, HA speichert ihn nirgends: er füllt sich ab dem Update.
 VIA_KEEP = DEFAULT_SIGNAL_DAYS * 86400  # Standard der Aufbewahrung
 VIA_CHANGES_MAX = 6

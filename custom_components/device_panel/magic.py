@@ -595,7 +595,6 @@ RULE_SCHEMA = vol.Schema(
         vol.Optional("send_at", default=""): vol.Any("", None, _clock_text),
         vol.Optional("target"): vol.Any(None, "", vol.All(str, vol.Match(_NOTIFY_RE))),
         vol.Optional("enabled", default=True): bool,
-        # Kritische Mitteilung (seit 2.7.0): durchbricht stumm und "Nicht stören"; Lautstärke 1 bis 10 (iOS: 0.1 bis 1.0)
         # Eigener Rücksetzwert (seit 2.8.0): leer = zurückgesetzt, sobald die Bedingung nicht mehr gilt (wie bisher)
         vol.Optional("reset_value", default=None): vol.Any(None, "", _threshold),
         # Zurücksetzen erst nach Dauer (seit 2.17.0): die Bedingung muss so lange nicht mehr gelten (und im Zwischenbereich
@@ -605,6 +604,7 @@ RULE_SCHEMA = vol.Schema(
         vol.Optional("conditions", default=None): vol.Any(None, dict),
         # Push-Aktionen (seit 2.218.0): bis zu drei Knöpfe unter der Meldung (nicht unter "wieder normal")
         vol.Optional("push_actions", default=list): vol.All(list, vol.Length(max=ACTIONS_MAX), [ACTION_SCHEMA]),
+        # Kritische Mitteilung (seit 2.7.0): durchbricht stumm und "Nicht stören"; Lautstärke 1 bis 10 (iOS: 0.1 bis 1.0)
         vol.Optional("critical", default=False): bool,
         vol.Optional("critical_volume", default=push.CRITICAL_VOLUME_MAX): vol.All(int, vol.Range(min=1, max=push.CRITICAL_VOLUME_MAX)),
     }

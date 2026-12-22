@@ -584,7 +584,7 @@ def _hm(text: str) -> tuple[int, int]:
 
 def occurrence_after(routine: dict[str, Any], after: datetime, tz: Any) -> datetime | None:
     """
-    Nächster Zeitpunkt eines wiederholten Routines streng nach "after" (Ortszeit in der Zeitzone tz); None bei einem anderen
+    Nächster Zeitpunkt einer wiederholten Routine streng nach "after" (Ortszeit in der Zeitzone tz); None bei einer anderen
     Routine. Monatlich: ein Tag, den der Monat nicht hat (31.), fällt auf den letzten Tag des Monats.
     """
     if routine.get("kind") != "repeat":
@@ -618,7 +618,7 @@ def occurrence_after(routine: dict[str, Any], after: datetime, tz: Any) -> datet
 
 def once_at(routine: dict[str, Any], tz: Any, after: datetime | None = None) -> datetime | None:
     """
-    Zeitpunkt eines einmaligen Routines. Ohne Datum (seit 2.22.0) gilt das nächste Eintreffen der Uhrzeit nach "after"
+    Zeitpunkt einer einmaligen Routine. Ohne Datum (seit 2.22.0) gilt das nächste Eintreffen der Uhrzeit nach "after"
     (heute, sonst morgen); das gilt nur für die Planung, danach schaltet sich die Routine aus. Ohne "after" und ohne Datum: None.
     """
     hour, minute = _hm(routine["time"])
