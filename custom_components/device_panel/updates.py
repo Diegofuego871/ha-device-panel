@@ -10,7 +10,6 @@ zweimal kommt; optional wird ein offen gebliebenes nach 3 oder 7 Tagen erneut ge
 
 from __future__ import annotations
 
-import logging
 import time
 from typing import Any
 
@@ -44,8 +43,6 @@ from .const import (
 )
 from .options_api import notify_target, effective
 from .scope import entity_label_keys
-
-_LOGGER = logging.getLogger(__name__)
 
 STORE_KEY = f"{DOMAIN}.updates"
 # Klickziel der Meldung: die Update-Seite von Home Assistant.

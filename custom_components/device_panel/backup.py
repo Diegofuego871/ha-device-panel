@@ -89,8 +89,6 @@ DEFAULT_SECTIONS = ("monitor", "display", "devices", "ai")
 # Persönliche Daten pro Benutzer in Home Assistant (frontend.user_data_<id>). Nicht dabei: "core" (Startseite, Seitenleiste:
 # gehört Home Assistant) und "device_panel_start" (Zustand der Startseiten-Umschaltung, nicht der Wunsch des Nutzers)
 _USER_KEYS = ("device_panel_view", "device_panel_apps", "device_panel_favorites", "device_panel_routine_stars")
-# Diese Einträge tragen einen Zeitstempel "updated"; das Panel übernimmt beim Laden den neueren Stand (Browser oder Server)
-_USER_STAMPED = _USER_KEYS
 _USER_MAX_BYTES = 200_000
 
 _AI_KEYS = {CONF_AI_ASSESSMENT, CONF_AI_PROMPT, CONF_AI_TASK}
@@ -659,7 +657,8 @@ async def _users_part(hass: HomeAssistant, items: Any, dry_run: bool, replace: b
             rep["changed"] += 1
             _example(rep, key, "gesetzt" if store.data.get(key) else "–", "wiederhergestellt", device=label)
             if not dry_run:
-                await store.async_set_item(key, {**value, "updated": now} if key in _USER_STAMPED else value)
+                # Mit neuem Zeitstempel: das Panel übernimmt beim Laden den neueren Stand (Browser oder Server)
+                await store.async_set_item(key, {**value, "updated": now})
 
 
 def check_file(data: Any) -> dict[str, Any]:

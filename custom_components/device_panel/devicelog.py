@@ -23,7 +23,6 @@ from .protocol import CHART_WEEKS_MAX, WEEK_FROM_DAYS, _buckets
 
 # Kategorien des Panel-Logs, die ein Gerät betreffen können (Magic Push und Routinen kommen aus den Protokollen)
 EVENT_CATS = ("outage", "battery", "charge", "signal", "updates", "new", "push")
-CATS = ("outage", "battery", "charge", "signal", "updates", "new", "push", "magic", "routine")
 
 
 def _avail_entries(hass: HomeAssistant, device_ids: list[str], since: float, until: float) -> list[dict[str, Any]]:

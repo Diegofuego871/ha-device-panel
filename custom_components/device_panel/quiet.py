@@ -10,7 +10,6 @@ zählen nur einmal: es gilt die letzte Meldung.
 
 from __future__ import annotations
 
-import logging
 import re
 from datetime import datetime, timedelta
 from typing import Any
@@ -23,8 +22,6 @@ from homeassistant.util import dt as dt_util
 
 from . import activity
 from .const import DOMAIN, NOTIFY_NONE, STORAGE_VERSION
-
-_LOGGER = logging.getLogger(__name__)
 
 
 def _push():

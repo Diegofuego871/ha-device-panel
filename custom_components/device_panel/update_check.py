@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import logging
 import random
 import re
 import time
@@ -57,7 +56,6 @@ ERROR_RETRY_SECONDS = 300
 TIMEOUT = ClientTimeout(total=10)
 RATE_LIMIT = "rate_limit"
 
-_LOGGER = logging.getLogger(__name__)
 _CACHE_KEY = f"{DOMAIN}_latest_release"
 _PRE_CACHE_KEY = f"{DOMAIN}_latest_prerelease"
 _TIMER_KEY = f"{DOMAIN}_update_timer"

@@ -19,7 +19,6 @@ ist wählbar (Stand, Bereich, Integration, Hersteller und Modell).
 from __future__ import annotations
 
 import asyncio
-import logging
 import time
 from datetime import timedelta
 from typing import Any
@@ -56,8 +55,6 @@ from .battery_type import battery_notes_types, battery_type_of
 from .devices import async_device_facts, battery, device_battery_threshold, device_settings, monitored_devices, primary_domain
 from .scope import listed
 from .options_api import notify_target, effective
-
-_LOGGER = logging.getLogger(__name__)
 
 STORE_KEY = f"{DOMAIN}.battery"
 CHECK_INTERVAL = timedelta(seconds=60)

@@ -31,9 +31,7 @@ DATA_UPDATE_ERRORS = f"{DOMAIN}_update_errors"
 
 # Merkmale der Update-Entität (homeassistant.components.update.UpdateEntityFeature)
 FEATURE_INSTALL = 1
-FEATURE_PROGRESS = 4
 FEATURE_BACKUP = 8
-FEATURE_RELEASE_NOTES = 16
 
 HOLD_SECONDS = 5 * 60
 # Höchstdauer, die ein einzelnes Update beobachtet wird (dann gilt nur noch die Wartezeit)

@@ -10,7 +10,6 @@ Schnittstelle, bleibt das Feld leer, statt dass die Liste scheitert.
 from __future__ import annotations
 
 import base64
-import logging
 import time
 from collections.abc import Iterator, Mapping
 from datetime import datetime, timedelta
@@ -116,8 +115,6 @@ from .battery_type import battery_notes_types, valid_battery_type
 from .labels import strip_address
 from .scope import configured_labels, first, highest, is_label_key, label_list, listed, lowest, off_wins, pick, scope_of, strictest_time
 from .options_api import battery_threshold, effective, flaky_for, liveness_conn_for, notify_delay_for, notify_target, offline_after_for, signal_default, silent_for, silent_strictest, status_off_for
-
-_LOGGER = logging.getLogger(__name__)
 
 # Verbindungsarten, wie sie das Panel kennt (Texte in panel/strings.js).
 CONN_ZIGBEE = "zigbee"

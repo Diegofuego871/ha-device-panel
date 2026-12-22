@@ -14,7 +14,6 @@ bis sie weggeklickt wird).
 
 from __future__ import annotations
 
-import logging
 import time
 from typing import Any
 
@@ -41,8 +40,6 @@ from .const import (
 from .devices import async_device_facts, primary_domain, shown_devices
 from .scope import listed
 from .options_api import notify_target, effective
-
-_LOGGER = logging.getLogger(__name__)
 
 STORE_KEY = f"{DOMAIN}.new"
 

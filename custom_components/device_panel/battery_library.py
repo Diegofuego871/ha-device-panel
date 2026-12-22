@@ -310,10 +310,6 @@ class BatteryLibrary:
         _LOGGER.debug("Battery library loaded: %s devices", self.count)
         return True
 
-    async def async_forget(self) -> None:
-        """Integration entfernt: gespeicherte Datei löschen."""
-        await self._store.async_remove()
-
     # -- Suche (seit 2.267.0) ---------------------------------------------------------------------------------------
 
     async def async_ensure_loaded(self) -> None:
@@ -378,15 +374,3 @@ def library_type(hass: HomeAssistant, device_id: str) -> str | None:
     from .devices import primary_domain  # noqa: PLC0415 - devices importiert dieses Modul
 
     return library.lookup(device, primary_domain(hass, device))
-
-
-def library_types(hass: HomeAssistant, devices: list[tuple[dr.DeviceEntry, str | None]]) -> dict[str, str]:
-    """Typ je Gerät-ID für die übergebenen Geräte (Gerät, primäre Integration); leer ohne aktive Bibliothek."""
-    library = get(hass)
-    if library is None or not library.active():
-        return {}
-    out: dict[str, str] = {}
-    for device, domain in devices:
-        if (value := library.lookup(device, domain)) is not None:
-            out[device.id] = value
-    return out

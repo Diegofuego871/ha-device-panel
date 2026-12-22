@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import logging
 import re
 import time
 from typing import Any
@@ -53,8 +52,6 @@ RECEIVERS_MAX = 4
 # Längste Anweisung an die KI in Zeichen (seit 2.45.0); darüber werden die Listen der Fakten gekürzt (etwa 4500 Token).
 INSTRUCTIONS_MAX = 18000
 PREVIOUS_TEXT_MAX = 800
-# Bluetooth-Adressen (aa:bb:cc:dd:ee:ff) gehören nicht in die Fakten; HA nennt Proxys oft "Name (Adresse)".
-_LOGGER = logging.getLogger(__name__)
 
 LANGUAGES = {"de": "German (Swiss spelling: always 'ss', never the sharp s)", "en": "English"}
 
