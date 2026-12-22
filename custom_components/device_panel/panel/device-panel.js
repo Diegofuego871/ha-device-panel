@@ -10662,6 +10662,8 @@ class DevicePanel extends HTMLElement {
   // Alles einer Integration oder eines Labels auf den Standard (beim Speichern)
   _resetScope(dom) {
     const st = this._settings;
+    // Eine ungültig getippte Zeit bei Stille gehört dazu: ihr Feld ist danach weg, der Fehler sperrte sonst Speichern
+    delete this._silentUi[`integ:${dom}`];
     for (const key of INTEG_OWN_MAPS) {
       const own = { ...(st.draft[key] || {}) };
       delete own[dom];
@@ -11313,6 +11315,7 @@ class DevicePanel extends HTMLElement {
         // Die Einstellungen der Labels (Schlüssel "label:<ID>") bleiben: sie haben ihren eigenen Abschnitt
         for (const key of INTEG_OWN_MAPS) st.draft[key] = Object.fromEntries(Object.entries(st.draft[key] || {}).filter(([k]) => isLabelKey(k)));
         for (const key of INTEG_OWN_LISTS) st.draft[key] = (st.draft[key] || []).filter(isLabelKey);
+        for (const key of Object.keys(this._silentUi)) if (key.startsWith("integ:") && !isLabelKey(key.slice(6))) delete this._silentUi[key];
         this._renderSettings();
       } else if (action === "integ-reset") {
         // Alles einer Integration auf den Standard (beim Speichern).

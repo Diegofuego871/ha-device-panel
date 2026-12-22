@@ -97,6 +97,21 @@ const ROUTINE = `const ent = (id, domain, actions) => ({ entity_id: id, name: id
   await done("Assistent");
 }
 
+// Einstellungen: ungültige Zeit von "Ausfall bei Stille", danach zurückgesetzt: "Speichern" darf nicht gesperrt bleiben
+{
+  const { ev, done } = await open();
+  const res = await ev(`await h._openSettings(); await sl(500); const [a, z] = Object.keys(h._integrations); const bad = () => Object.keys(h._settingsErrors()).filter((k) => k.startsWith("silent")).join();
+    const set = (...scopes) => { h._silentUi = {}; for (const s of scopes) h._silentUi[s] = { unit: "min", raw: "5", error: true }; };
+    set("integ:" + a); const out = [bad()]; h._resetScope(a); out.push(bad());
+    set("integ:" + a, "integ:" + z); h._resetScope(a); out.push(bad());
+    const all = document.createElement("button"); all.dataset.set = "integ-reset-all"; r.querySelector("dialog.settings").appendChild(all);
+    set("integ:" + a, "integ:" + z); all.click(); await sl(50); out.push(bad());
+    // Labels und der globale Wert haben ihren eigenen Abschnitt: ihr Fehler bleibt
+    set("integ:label:x", "global"); all.click(); await sl(50); out.push(bad()); h._silentUi = {}; return out;`);
+  check("Stille: Fehler fällt mit dem Zurücksetzen weg, nur für das Zurückgesetzte", JSON.stringify(res) === '["silent_after_integrations","","silent_after_integrations","","silent_after_integrations,silent_after"]' || JSON.stringify(res) === '["silent_after_integrations","","silent_after_integrations","","silent_after,silent_after_integrations"]', JSON.stringify(res));
+  await done("Stille");
+}
+
 await b.close();
 console.log(ok ? "ALL PASSED" : "SOME FAILED");
 process.exit(ok ? 0 : 1);
