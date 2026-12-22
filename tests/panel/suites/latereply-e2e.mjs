@@ -45,6 +45,28 @@ async function open(query = "", path = "ha-sim.html?lang=de&theme=light") {
   await done("KI");
 }
 
+// Umbenennen: die Antwort (Fehler oder Erfolg) kommt, wenn schon das nächste Gerät offen ist
+for (const fails of [true, false]) {
+  const { ev, done } = await open();
+  const res = await ev(`const [a, z] = h._devices; h._openDevice(a.id); await sl(300); const call = h._hass.callWS;
+    h._hass.callWS = async (m) => { if (m.type.endsWith("rename_device")) { await sl(400); if (${fails}) throw new Error("weg"); return { name: "Neu", name_custom: "Neu" }; } return call(m); };
+    h._rename = { value: "Neu" }; const wait = h._renameSave("Neu"); await sl(50); h._closeDevice(); await sl(50);
+    h._openDevice(z.id); await sl(150); h._rename = { value: "Entwurf" }; h._devForce = true; h._renderDevice();
+    await wait; await sl(100); h._hass.callWS = call;
+    return { value: h._rename?.value, busy: Boolean(h._rename?.busy), error: h._rename?.error || null, name: a.name, open: h._detailId === z.id, field: !!r.querySelector("dialog.device .dn-input") };`);
+  check(`Umbenennen (${fails ? "gescheitert" : "gelungen"}): das nächste Gerät behält sein eigenes Feld`, res.value === "Entwurf" && !res.busy && !res.error && res.open && res.field, JSON.stringify(res));
+  await done("Umbenennen");
+}
+{
+  const { ev, done } = await open();
+  const rename = await ev(`const [a, z] = h._devices; h._openDevice(a.id); await sl(300); const call = h._hass.callWS;
+    h._hass.callWS = async (m) => { if (m.type.endsWith("rename_device")) { await sl(400); throw new Error("weg"); } return call(m); };
+    h._rename = { value: "Neu" }; const wait = h._renameSave("Neu"); await sl(50); h._closeDevice(); await wait; h._hass.callWS = call; h._openDevice(z.id); await sl(200);
+    return [h._rename, !!r.querySelector("dialog.device .dn-input")];`);
+  check("Umbenennen gescheitert, danach ein anderes Gerät: kein leeres Namensfeld", rename[0] === null && rename[1] === false, JSON.stringify(rename));
+  await done("Umbenennen danach");
+}
+
 // Laden "Anstieg": das Popup zeichnet neu, während die Zahl getippt wird
 {
   const { ev, done } = await open("&charge=1");

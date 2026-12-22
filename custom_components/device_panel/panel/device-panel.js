@@ -7434,7 +7434,8 @@ class DevicePanel extends HTMLElement {
     const name = String(value).trim();
     // Unverändert: nichts senden
     if (name === d.name || (!name && !d.name_custom)) return this._renameCancel();
-    this._rename = { ...this._rename, value: name, busy: true, error: null };
+    // Dieses Umbenennen merken: kommt die Antwort erst nach dem Schliessen, gehört _rename schon dem nächsten Gerät (oder ist leer)
+    const mine = (this._rename = { ...this._rename, value: name, busy: true, error: null });
     this._devForce = true;
     this._renderDevice();
     this._renderRenameSheet();
@@ -7442,10 +7443,12 @@ class DevicePanel extends HTMLElement {
       const res = await this._hass.callWS({ type: "device_panel/rename_device", device_id: id, name });
       d.name = res.name;
       d.name_custom = res.name_custom;
-      this._rename = null;
-      this._closeRenameSheet();
+      if (this._rename === mine) {
+        this._rename = null;
+        this._closeRenameSheet();
+      }
     } catch (err) {
-      this._rename = { ...this._rename, busy: false, error: errText(err) };
+      if (this._rename === mine) this._rename = { ...mine, busy: false, error: errText(err) };
     }
     this._devForce = true;
     this._renderDevice();
