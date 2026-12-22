@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 import time
 from datetime import timedelta
 from typing import Any
@@ -399,6 +400,42 @@ async def test_history_without_recorder_and_with_rows(hass: HomeAssistant, setup
     with patch("homeassistant.components.recorder.get_instance", return_value=_Empty()):
         result = await magic_history.async_history(hass, temp, "below", 12, 600, now=now)
     assert result["available"] and result["empty"] and result["count"] == 0
+
+
+async def test_history_is_evaluated_outside_the_event_loop(hass: HomeAssistant, setup, monkeypatch) -> None:  # noqa: F811
+    """Die Auswertung des Rückblicks (beliebig viele Zeilen) läuft nicht im Event Loop und liefert dasselbe wie die reine Rechnung."""
+    device = _device(hass, "Klima")
+    temp = _sensor(hass, device, "temp", "14", "temperature", "°C")
+    window = _sensor(hass, device, "window", "off", "window", domain="binary_sensor")
+    now = time.time()
+    rows = [(now - 5000, "14"), (now - 3000, "11"), (now - 1000, "14")]
+    opened = [(now - 5000, "on")]
+    hass.config.components.add("recorder")
+
+    class _Instance:
+        async def async_add_executor_job(self, func, *args):
+            return list(rows) if func is magic_history._states else {temp: list(rows), window: list(opened)}
+
+    in_loop: list[str] = []
+    for name in ("points", "evaluate", "evaluate_tree"):
+        def spy(*args: Any, _name: str = name, _orig: Any = getattr(magic_history, name)) -> Any:
+            if threading.get_ident() == hass.loop_thread_id:
+                in_loop.append(_name)
+            return _orig(*args)
+
+        monkeypatch.setattr(magic_history, name, spy)
+    tree = {"op": "and", "items": [
+        {"entity_id": temp, "kind": "below", "value": 12, "reset_value": None}, {"entity_id": window, "kind": "is", "value": "on", "reset_value": None},
+    ]}
+    with patch("homeassistant.components.recorder.get_instance", return_value=_Instance()):
+        single = await magic_history.async_history(hass, temp, "below", 12, 600, now=now)
+        both = await magic_history.async_history(hass, temp, "below", 12, 600, now=now, conditions=tree)
+    assert in_loop == []
+    start = now - magic_history.SPAN
+    want = magic_history.evaluate(rows, "below", 12, 600, now)
+    assert (single["intervals"], single["fires"], single["count"]) == want and single["count"] == 1
+    assert single["points"] == both["points"] == magic_history.points(rows, start, now)
+    assert both["count"] == 1 and both["leaves"][0]["intervals"] == [[rows[1][0], rows[2][0]]] and both["leaves"][1]["intervals"] == [[opened[0][0], None]]
 
 
 # -- Befehle -------------------------------------------------------------------------

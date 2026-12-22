@@ -283,8 +283,12 @@ async def async_history(
     if not usable:
         return result
     result["empty"] = False
-    result["points"] = points(rows, start, now)
-    result["intervals"], result["fires"], result["count"] = evaluate(rows, kind, value, for_s, now, reset_value, reset_for_s)
+
+    # Im Executor: die Zahl der Zeilen ist nicht begrenzt, ein Sensor im Sekundentakt hielte sonst den Event Loop an
+    def compute() -> tuple[list[list[float]], tuple[list[list[Any]], list[dict[str, Any]], int]]:
+        return points(rows, start, now), evaluate(rows, kind, value, for_s, now, reset_value, reset_for_s)
+
+    result["points"], (result["intervals"], result["fires"], result["count"]) = await hass.async_add_executor_job(compute)
     return result
 
 
@@ -322,7 +326,12 @@ async def _async_history_tree(
     if entity_ids and not any(r[1] not in IGNORED for rows in rows_by.values() for r in rows):
         return result
     result["empty"] = False
-    result["points"] = points(rows_by.get(entity_ids[0], []), start, now) if entity_ids else []
-    result["intervals"], result["fires"], result["count"], spans = evaluate_tree(rows_by, tree, for_s, now, start, reset_for_s)
+
+    # Im Executor wie in async_history
+    def compute() -> tuple[list[list[float]], tuple[list[list[Any]], list[dict[str, Any]], int, list[list[list[Any]]]]]:
+        shown = points(rows_by.get(entity_ids[0], []), start, now) if entity_ids else []
+        return shown, evaluate_tree(rows_by, tree, for_s, now, start, reset_for_s)
+
+    result["points"], (result["intervals"], result["fires"], result["count"], spans) = await hass.async_add_executor_job(compute)
     result["leaves"] = [{"entity_id": leaf["entity_id"], "kind": leaf["kind"], "intervals": spans[i]} for i, leaf in enumerate(leaves)]
     return result
