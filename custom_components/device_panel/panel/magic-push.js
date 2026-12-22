@@ -1226,11 +1226,13 @@ export class MagicPush {
   // Schritt 0: die Geräte des Panels (ohne ausgeschaltete) mit Suche
   deviceRows() {
     const q = String(this.wiz?.devQuery || "").trim().toLowerCase();
+    // Ein Vergleicher je Aufruf (die Sprache kann wechseln) statt eines neuen je Vergleich
+    const order = new Intl.Collator(this.host._locale() || undefined, { sensitivity: "base" });
     return (this.host._devices || [])
       .filter((d) => !d.disabled)
       .map((d) => ({ id: d.id, name: d.name || d.id, sub: [d.area, d.integration?.name].filter(Boolean).join(" · "), type: d.type || "other" }))
       .filter((x) => !q || `${x.name} ${x.sub}`.toLowerCase().includes(q))
-      .sort((a, b) => a.name.localeCompare(b.name, this.host._locale() || undefined, { sensitivity: "base" }));
+      .sort((a, b) => order.compare(a.name, b.name));
   }
 
   step0Html() {

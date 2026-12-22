@@ -143,6 +143,8 @@ const REPO_URL_RE = /^https:\/\/github\.com\/diegofuego871\/ha-device-panel(?:[/
 // Formatierer je Sprache und Optionen zwischenspeichern (seit 2.204.1): Number/Date.toLocale…String mit Optionen baut bei jedem Aufruf einen neuen
 // Intl-Formatierer; die Liste rief das je Zeichnen einige hundert Mal auf. Das Ergebnis ist dasselbe (gleiche Sprache, gleiche Optionen).
 const FMT_CACHE = new Map();
+// Vergleich mit Zahlen im Text ("Kanal 2" vor "Kanal 10"): localeCompare mit Optionen baute für jeden Vergleich einen neuen
+const NUM_COLLATOR = new Intl.Collator(undefined, { numeric: true });
 // Führte der Browser die Adresse beim Antippen als Code oder fremdes Dokument aus? Das Schema bestimmt der Browser selbst (er überliest Tabulatoren
 // und Steuerzeichen darin); eine ungültige Adresse führt nirgendshin und bleibt.
 function runsCode(url) {
@@ -2813,7 +2815,7 @@ class DevicePanel extends HTMLElement {
       const x = this._sortValue(a, sort);
       const y = this._sortValue(b, sort);
       if (x == null || y == null) return x == null && y == null ? byName(a, b) : x == null ? 1 : -1;
-      const c = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true });
+      const c = typeof x === "number" && typeof y === "number" ? x - y : NUM_COLLATOR.compare(String(x), String(y));
       return c ? c * sign : byName(a, b);
     };
   }

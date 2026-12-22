@@ -112,6 +112,23 @@ const ROUTINE = `const ent = (id, domain, actions) => ({ entity_id: id, name: id
   await done("Stille");
 }
 
+// Sortieren nach einer Spalte und nach Namen: ein Vergleicher für alle statt eines neuen je Vergleich, gleiche Reihenfolge
+{
+  const { ev, done } = await open();
+  const res = await ev(`let n = 7; const rnd = (k) => (n = (n * 48271) % 2147483647) % k; const chars = [..."aAäÄbBzZéß0129 -_🙂".replace("ß", "ss")]; const word = () => Array.from({ length: 1 + rnd(6) }, () => chars[rnd(chars.length)]).join("");
+    const list = Array.from({ length: 400 }, (_, i) => ({ id: String(i), name: word(), model: word(), online: true }));
+    const native = String.prototype.localeCompare; let slow = 0; String.prototype.localeCompare = function (...a) { if (a.length > 1) slow++; return native.apply(this, a); };
+    const view = h._view; const value = h._sortValue.bind(h); Object.defineProperty(h, "_view", { value: { ...view, sort: "model", dir: "asc" }, configurable: true }); h._sortValue = (d, key) => (key === "model" ? d.model : value(d, key));
+    const got = [...list].sort(h._sortCmp()).map((d) => d.id).join(); const fast = slow; delete h._view; h._sortValue = value;
+    const want = [...list].sort((a, b) => native.call(a.model, b.model, undefined, { numeric: true }) || native.call(a.name, b.name)).map((d) => d.id).join();
+    slow = 0; const devices = h._devices; h._devices = list; h._magic.wiz = { devQuery: "" }; const rows = h._magic.deviceRows().map((d) => d.id).join(); const magic = slow; h._devices = devices; h._magic.wiz = null; String.prototype.localeCompare = native;
+    const wantRows = [...list].sort((a, b) => native.call(a.name, b.name, h._locale() || undefined, { sensitivity: "base" })).map((d) => d.id).join();
+    return { same: got === want, fast, rows: rows === wantRows, magic };`);
+  check("Sortieren: gleiche Reihenfolge wie einzeln verglichen", res.same && res.rows, JSON.stringify(res));
+  check("Sortieren: kein neuer Vergleicher je Vergleich", res.fast === 0 && res.magic === 0, JSON.stringify(res));
+  await done("Sortieren");
+}
+
 await b.close();
 console.log(ok ? "ALL PASSED" : "SOME FAILED");
 process.exit(ok ? 0 : 1);
