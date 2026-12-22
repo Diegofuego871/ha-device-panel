@@ -1539,7 +1539,14 @@ class DevicePanel extends HTMLElement {
     // Tipp auf eine Meldung, während das Panel schon offen ist: HA ändert
     // nur die Adresse, das iframe bleibt.
     this._onLocation = () => this._deepLink();
-    this._topWindow()?.addEventListener("location-changed", this._onLocation);
+    const top = this._topWindow();
+    top?.addEventListener("location-changed", this._onLocation);
+    // Im iframe (Home Assistant vor 2026.9) verschwindet der Rahmen ohne disconnectedCallback: der Zuhörer am äusseren Fenster bliebe stehen und
+    // hielte das alte Panel im Speicher. pageshow setzt ihn wieder, wenn die Seite aus dem Zwischenspeicher des Browsers zurückkommt.
+    this._onPageHide = () => top?.removeEventListener("location-changed", this._onLocation);
+    this._onPageShow = () => top?.addEventListener("location-changed", this._onLocation);
+    window.addEventListener("pagehide", this._onPageHide);
+    window.addEventListener("pageshow", this._onPageShow);
   }
 
   disconnectedCallback() {
@@ -1562,7 +1569,9 @@ class DevicePanel extends HTMLElement {
     window.removeEventListener("pageshow", this._onWake);
     window.removeEventListener("focus", this._onWake);
     this._narrowQuery.removeEventListener("change", this._onNarrow);
-    this._topWindow()?.removeEventListener("location-changed", this._onLocation);
+    window.removeEventListener("pagehide", this._onPageHide);
+    window.removeEventListener("pageshow", this._onPageShow);
+    this._onPageHide();
   }
 
   _topWindow() {

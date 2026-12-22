@@ -47,6 +47,33 @@ async function open(query = "", path = "ha-sim.html?lang=de&theme=light") {
   await done("Updates");
 }
 
+// iframe-Panel (Home Assistant vor 2026.9): das Fenster von Home Assistant bleibt stehen, der Rahmen verschwindet beim Verlassen des Panels
+{
+  const { p, done } = await open("&iframe=1");
+  const counts = await p.evaluate(async () => {
+    const sl = (n) => new Promise((x) => setTimeout(x, n));
+    const set = new Set();
+    const add = window.addEventListener.bind(window), del = window.removeEventListener.bind(window);
+    window.addEventListener = (t, fn, o) => { if (t === "location-changed") set.add(fn); return add(t, fn, o); };
+    window.removeEventListener = (t, fn, o) => { if (t === "location-changed") set.delete(fn); return del(t, fn, o); };
+    const src = document.getElementById("panel-frame").src;
+    const out = [];
+    for (let i = 0; i < 2; i++) {
+      const frame = document.createElement("iframe");
+      frame.src = src;
+      document.body.appendChild(frame);
+      for (let n = 0; n < 100 && !frame.contentDocument?.querySelector("device-panel")?.shadowRoot?.querySelector(".dev"); n++) await sl(100);
+      const open = set.size;
+      frame.remove();
+      await sl(100);
+      out.push([open, set.size]);
+    }
+    return out;
+  });
+  check("iframe: offen hört das Panel auf die Adresse, entfernt nicht mehr", JSON.stringify(counts) === "[[1,0],[1,0]]", JSON.stringify(counts));
+  await done("iframe");
+}
+
 await b.close();
 console.log(ok ? "ALL PASSED" : "SOME FAILED");
 process.exit(ok ? 0 : 1);
