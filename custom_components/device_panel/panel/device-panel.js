@@ -1558,7 +1558,7 @@ class DevicePanel extends HTMLElement {
     window.clearInterval(this._timer);
     window.clearInterval(this._tick);
     window.clearInterval(this._liveTimer);
-    window.clearTimeout(this._logRetry);
+    window.clearInterval(this._quick);
     window.clearTimeout(this._devRetry);
     window.clearInterval(this._brandTimer);
     window.clearTimeout(this._brandRetry);

@@ -103,6 +103,14 @@ async function open(query = "", path = "ha-sim.html?lang=de&theme=light") {
   await done("iframe");
 }
 
+// Panel ausgehängt: auch der Takt alle 3 Sekunden (Zahl der Updates) endet; wieder eingehängt läuft er
+{
+  const { ev, done } = await open();
+  const counts = await ev(`let n = 0; h._quickState = () => { n++; }; const home = h.parentNode; h.remove(); await sl(3600); const off = n; home.appendChild(h); await sl(3600); return [off, n > off];`);
+  check("ausgehängt: kein Takt, wieder eingehängt: Takt", counts[0] === 0 && counts[1] === true, JSON.stringify(counts));
+  await done("ausgehängt");
+}
+
 await b.close();
 console.log(ok ? "ALL PASSED" : "SOME FAILED");
 process.exit(ok ? 0 : 1);
