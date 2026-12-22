@@ -2,17 +2,23 @@
 
 from __future__ import annotations
 
+import asyncio
+import json
 import time
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.storage import Store
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
 
+from custom_components.device_panel import update_check
 from custom_components.device_panel.const import DATA_AVAILABILITY, DOMAIN
+from custom_components.device_panel.devices import async_set_device_settings, device_settings
 
 
 @pytest.fixture
@@ -273,3 +279,53 @@ async def test_charge_overrides_listed_and_reset(hass: HomeAssistant, setup, has
     res = await _ws(client, next(ids), type=f"{DOMAIN}/reset_device_settings", charge=[uhr.id])
     assert res["result"]["charge"] == 1
     assert await listed() == {}
+
+
+@pytest.mark.parametrize("key", ["device_panel.devices", "device_panel.panel"])
+async def test_the_later_of_two_overlapping_writes_stays(hass: HomeAssistant, setup, key: str) -> None:
+    """Zwei fast gleichzeitige Änderungen, die erste schreibt langsam: auf der Platte steht am Schluss die spätere."""
+    device = _device(hass, "Thermostat")
+    first = asyncio.Event()
+    begun: list[int] = []
+    written: list[Any] = []
+    original = Store._async_write_data
+
+    async def slow(self: Store, data: dict[str, Any]) -> None:
+        if self.key != key:
+            return await original(self, data)
+        begun.append(1)
+        if len(begun) == 1:
+            await first.wait()
+        written.append(json.loads(json.dumps(data["data"])))
+        return await original(self, data)
+
+    if key.endswith("devices"):
+        changes = [async_set_device_settings(hass, device.id, battery=20), async_set_device_settings(hass, device.id, battery=30)]
+    else:
+        changes = [update_check.async_set_panel_settings(hass, {"prerelease": True}), update_check.async_set_panel_settings(hass, {"prerelease": False})]
+    with patch.object(Store, "_async_write_data", slow):
+        one = asyncio.ensure_future(changes[0])
+        await asyncio.sleep(0)
+        two = asyncio.ensure_future(changes[1])
+        for _ in range(20):
+            await asyncio.sleep(0)
+        first.set()
+        await asyncio.gather(one, two)
+    assert written[-1].get("battery", {}).get(device.id, 30) == 30 and written[-1].get("prerelease", False) is False
+
+
+async def test_removing_the_integration_forgets_the_files(hass: HomeAssistant, setup, hass_storage) -> None:
+    """Entfernen und neu einrichten ohne Neustart: die Dateien sind weg, der neue Eintrag beginnt leer und speichert wieder."""
+    device = _device(hass, "Thermostat")
+    await async_set_device_settings(hass, device.id, battery=20)
+    await update_check.async_set_panel_settings(hass, {"auto_update": True})
+    await hass.config_entries.async_remove(setup.entry_id)
+    await hass.async_block_till_done()
+    assert "device_panel.devices" not in hass_storage and "device_panel.panel" not in hass_storage
+    entry = MockConfigEntry(domain=DOMAIN, title="Device Panel")
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert device_settings(hass)["battery"] == {} and update_check.panel_settings(hass)["auto_update"] is False
+    await async_set_device_settings(hass, device.id, battery=25)
+    assert hass_storage["device_panel.devices"]["data"]["battery"] == {device.id: 25}

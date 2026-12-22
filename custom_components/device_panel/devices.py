@@ -1457,10 +1457,14 @@ def effective_type(
 # -- Typ von Hand (eigene Datei, eine Instanz pro HA) ---------------------------
 
 DEVICES_STORE_KEY = f"{DOMAIN}.devices"
+DATA_DEVICES_STORE = f"{DOMAIN}_devices_store"
 
 
 def _types_store(hass: HomeAssistant) -> Store[dict[str, Any]]:
-    return Store(hass, STORAGE_VERSION, DEVICES_STORE_KEY)
+    """Ein Store für die Datei: nur mit seiner gemeinsamen Sperre bleibt bei zwei fast gleichzeitigen Schreibvorgängen der spätere Stand."""
+    if DATA_DEVICES_STORE not in hass.data:
+        hass.data[DATA_DEVICES_STORE] = Store(hass, STORAGE_VERSION, DEVICES_STORE_KEY)
+    return hass.data[DATA_DEVICES_STORE]
 
 
 async def async_load_type_overrides(hass: HomeAssistant) -> None:

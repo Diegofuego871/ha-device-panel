@@ -158,6 +158,7 @@ from .monitor_pause import MonitorPauseWatch, async_set_pause
 from .restart_pending import async_pending as async_restart_needed
 from .update_queue import DATA_UPDATE_QUEUE, available as update_available, get_queue as get_update_queue
 from .devices import (
+    DATA_DEVICES_STORE,
     DEVICES_STORE_KEY,
     async_catalog,
     async_device_detail,
@@ -476,7 +477,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     if isinstance(state := hass.data.get(DATA_PUSH_ICONS), dict):
         state["missing"].clear()
     # Geladene Stände vergessen: ein neues Einrichten ohne Neustart beginnt leer.
-    for key in (DATA_ACTIVITY, DATA_TYPE_OVERRIDES, DATA_DEVICE_SETTINGS, DATA_CONNECTION_OVERRIDES, AI_MEMORY_DATA_KEY, update_check.PANEL_DATA_KEY):
+    for key in (DATA_ACTIVITY, DATA_TYPE_OVERRIDES, DATA_DEVICE_SETTINGS, DATA_CONNECTION_OVERRIDES, AI_MEMORY_DATA_KEY, update_check.PANEL_DATA_KEY, DATA_DEVICES_STORE, update_check.PANEL_STORE_DATA_KEY):
         hass.data.pop(key, None)
 
 

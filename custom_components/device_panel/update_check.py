@@ -67,6 +67,7 @@ _TIME_KEY = f"{DOMAIN}_update_check_time"
 # selbst eingeschaltet hat (nur den schaltet es wieder aus).
 PANEL_DATA_KEY = f"{DOMAIN}_panel_settings"
 PANEL_STORE_KEY = f"{DOMAIN}.panel"
+PANEL_STORE_DATA_KEY = f"{DOMAIN}_panel_store"
 PANEL_DEFAULTS: dict[str, Any] = {"prerelease": False, "auto_update": False, "notified": {}}
 RESTART_ISSUE_ID = "restart_required"
 # HACS braucht für Download und Entpacken etwas; danach gilt der Versuch als gescheitert.
@@ -488,7 +489,10 @@ def async_stop_daily(hass: HomeAssistant) -> None:
 
 
 def _panel_store(hass: HomeAssistant) -> Store[dict[str, Any]]:
-    return Store(hass, STORAGE_VERSION, PANEL_STORE_KEY)
+    """Ein Store für die Datei (wie devices._types_store): bei zwei fast gleichzeitigen Schreibvorgängen bleibt der spätere Stand."""
+    if PANEL_STORE_DATA_KEY not in hass.data:
+        hass.data[PANEL_STORE_DATA_KEY] = Store(hass, STORAGE_VERSION, PANEL_STORE_KEY)
+    return hass.data[PANEL_STORE_DATA_KEY]
 
 
 async def async_load_panel_settings(hass: HomeAssistant) -> dict[str, Any]:
