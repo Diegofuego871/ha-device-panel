@@ -257,9 +257,10 @@ export class WizardUi {
     const d = s.d;
     const x = saved.d;
     const list = (v, known) => (Array.isArray(v) ? v.filter((i) => typeof i === "string" && (!known || known.has(i))) : []);
-    d.exI = new Set(list(x.exI, new Set(s.data.integrations.map((i) => i.domain))));
+    // Schon gespeicherte Ausschlüsse gelten als bekannt, auch wenn Integration oder Gerät gerade fehlt (deaktiviert): sonst gingen sie verloren
+    d.exI = new Set(list(x.exI, new Set([...s.data.integrations.map((i) => i.domain), ...(s.base?.exclude_integrations || [])])));
     d.exT = new Set(list(x.exT));
-    d.exD = new Set(list(x.exD, new Set(s.data.devices.map((i) => i.id))));
+    d.exD = new Set(list(x.exD, new Set([...s.data.devices.map((i) => i.id), ...(s.base?.exclude_devices || [])])));
     if (typeof x.target === "string" && (s.opts.notify_targets || []).some((t) => t.value === x.target)) d.target = x.target;
     for (const id of MSG_ROWS) if (typeof x.on?.[id] === "boolean") d.on[id] = x.on[id];
     for (const k of VALUE_KEYS) if (typeof x.v?.[k] === "string" && x.v[k].length <= 6) d.v[k] = x.v[k];

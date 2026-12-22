@@ -83,6 +83,20 @@ const ROUTINE = `const ent = (id, domain, actions) => ({ entity_id: id, name: id
   await done("Zweites Ziel");
 }
 
+// Einrichtungsassistent fortsetzen: Ausschlüsse von Integrationen und Geräten, die gerade nicht in der Liste stehen (deaktiviert), bleiben
+{
+  const { ev, done } = await open();
+  const res = await ev(`const w = h._wizard; const base = { exclude_integrations: ["hue", "alt"], exclude_types: [], exclude_devices: ["d1", "deaktiviert"], updates_kinds: ["devices"], charge_integrations: [], wizard_draft: null, offline_after: 5 };
+    const fresh = () => { w.s = { step: "messages", base, d: null, opts: { limits: {}, notify_targets: [], catalog: { updates: [] }, overrides: {} }, data: { integrations: [{ domain: "hue", name: "Hue", devices: 1 }, { domain: "shelly", name: "S", devices: 1 }], devices: [{ id: "d1", domain: "hue", type: "x", name: "1" }, { id: "s1", domain: "shelly", type: "x", name: "2" }], labels: [] }, q: {} }; w.s.d = w.draftFrom(base); };
+    fresh(); const saved = JSON.parse(JSON.stringify({ step: "messages", d: w.serialize(w.s.d) }));
+    fresh(); w.restore(saved); const same = [[...w.s.d.exI].sort().join(), [...w.s.d.exD].sort().join()];
+    // Wieder eingeschaltet und unbekannt Gewordenes: bleibt weg
+    fresh(); w.restore({ ...saved, d: { ...saved.d, exI: ["hue", "nie_gesehen"], exD: ["d1"] } }); const less = [[...w.s.d.exI].join(), [...w.s.d.exD].join()]; w.s = null; return [...same, ...less];`);
+  check("Assistent: Ausschlüsse nach dem Fortsetzen vollständig", res[0] === "alt,hue" && res[1] === "d1,deaktiviert", JSON.stringify(res));
+  check("Assistent: Abgewähltes und Unbekanntes kommt nicht dazu", res[2] === "hue" && res[3] === "d1", JSON.stringify(res));
+  await done("Assistent");
+}
+
 await b.close();
 console.log(ok ? "ALL PASSED" : "SOME FAILED");
 process.exit(ok ? 0 : 1);
