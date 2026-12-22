@@ -515,11 +515,10 @@ export class ProtocolUi {
   }
 
   fmtStamp(sec) {
-    const loc = this.host._locale();
     const d = new Date(sec * 1000);
     try {
-      const day = d.toLocaleDateString(loc, { day: "2-digit", month: "2-digit", year: "numeric" });
-      const time = d.toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      const day = this.host._logFmt("stamp", { day: "2-digit", month: "2-digit", year: "numeric" }, sec);
+      const time = this.host._logFmt("time", { hour: "2-digit", minute: "2-digit", second: "2-digit" }, sec);
       return `${day} · ${time}`;
     } catch {
       return d.toISOString().replace("T", " ").slice(0, 19);

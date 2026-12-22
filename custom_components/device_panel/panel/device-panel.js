@@ -3874,11 +3874,17 @@ class DevicePanel extends HTMLElement {
     this._protocol.open({ kind });
   }
 
+  // Zeitangaben der Protokolle mit gemerktem Formatierer. Ein gemerkter behält die Zeitzone vom ersten Aufruf; darum gehört der Abstand zu UTC zum
+  // Schlüssel (wer die Zeitzone bei offener Seite wechselt, sähe sonst "Heute" in der neuen und die Uhrzeit in der alten)
+  _logFmt(key, opts, sec) {
+    return fmtDate(this._locale(), `log-${key}|${new Date().getTimezoneOffset()}`, opts, sec);
+  }
+
   _logTime(e) {
     const d = new Date(e.at * 1000);
     let time;
     try {
-      time = d.toLocaleTimeString(this._locale(), { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      time = this._logFmt("time", { hour: "2-digit", minute: "2-digit", second: "2-digit" }, e.at);
     } catch {
       time = d.toISOString().slice(11, 19);
     }
@@ -3893,7 +3899,7 @@ class DevicePanel extends HTMLElement {
     today.setDate(today.getDate() - 1);
     if (key(d) === key(today)) return this._t("logYesterday");
     try {
-      return d.toLocaleDateString(this._locale(), { weekday: "short", day: "numeric", month: "numeric", year: "numeric" });
+      return this._logFmt("day", { weekday: "short", day: "numeric", month: "numeric", year: "numeric" }, e.at);
     } catch {
       return d.toISOString().slice(0, 10);
     }

@@ -129,6 +129,19 @@ const ROUTINE = `const ent = (id, domain, actions) => ({ entity_id: id, name: id
   await done("Sortieren");
 }
 
+// Zeitangaben im Protokoll: ein gemerkter Formatierer statt eines neuen je Zeile, gleicher Text
+for (const lang of ["de", "en"]) {
+  const { ev, done } = await open("", `ha-sim.html?lang=${lang}&theme=light`);
+  const res = await ev(`const u = h._protocol; const loc = h._locale(); const at = Array.from({ length: 300 }, (_, i) => 1.7e9 + i * 654321.5); at.push(NaN);
+    const want = at.map((x) => { const d = new Date(x * 1000); return [d.toLocaleDateString(loc, { day: "2-digit", month: "2-digit", year: "numeric" }) + " · " + d.toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit", second: "2-digit" }), d.toLocaleTimeString(loc, { hour: "2-digit", minute: "2-digit", second: "2-digit" }), d.toLocaleDateString(loc, { weekday: "short", day: "numeric", month: "numeric", year: "numeric" })]; });
+    let slow = 0; const keep = {}; for (const k of ["toLocaleDateString", "toLocaleTimeString"]) { keep[k] = Date.prototype[k]; Date.prototype[k] = function (...a) { slow++; return keep[k].apply(this, a); }; }
+    const got = at.map((x) => [u.fmtStamp(x), h._logTime({ at: x }), h._logDay({ at: x })]); Object.assign(Date.prototype, keep);
+    const bad = want.findIndex((w, i) => w.join("|") !== got[i].join("|")); return { bad, slow, first: got[0], want: want[bad] || null, got: got[bad] || null };`);
+  check(`Zeitangaben (${lang}): gleicher Text wie einzeln formatiert`, res.bad === -1, JSON.stringify(res));
+  check(`Zeitangaben (${lang}): kein neuer Formatierer je Zeile`, res.slow === 0, String(res.slow));
+  await done("Zeitangaben");
+}
+
 await b.close();
 console.log(ok ? "ALL PASSED" : "SOME FAILED");
 process.exit(ok ? 0 : 1);
