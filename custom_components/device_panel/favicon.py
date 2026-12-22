@@ -52,7 +52,10 @@ def valid_url(url: str) -> str | None:
     url = (url or "").strip()
     if not url or len(url) > MAX_URL_LENGTH or any(c.isspace() for c in url):
         return None
-    parts = urlsplit(url)
+    try:
+        parts = urlsplit(url)
+    except ValueError:  # kaputte IPv6-Adresse ("http://[abc")
+        return None
     return url if parts.scheme in ("http", "https") and parts.hostname else None
 
 
@@ -140,7 +143,10 @@ def icon_links(html: str, base: str) -> list[str]:
     for _rank, href in sorted(parser.links, key=lambda x: x[0]):
         if href.startswith("data:"):
             continue
-        full = urljoin(base, href)
+        try:
+            full = urljoin(base, href)
+        except ValueError:  # kaputte IPv6-Adresse: nur diesen Link auslassen
+            continue
         if valid_url(full) and full not in out and _allowed(full, urlsplit(base).hostname):
             out.append(full)
     return out[:MAX_CANDIDATES]

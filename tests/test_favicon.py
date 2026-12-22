@@ -63,6 +63,22 @@ async def test_fetch_from_link_in_head(hass: HomeAssistant, aioclient_mock) -> N
     assert await favicon.async_fetch_favicon(hass, "https://nas.example/start") == _uri("image/png", PNG)
 
 
+def test_broken_ipv6_link_is_skipped_not_raised() -> None:
+    assert favicon.valid_url("http://[abc") is None
+    html = '<link rel="icon" href="http://[kaputt/y.png"><link rel="icon" href="/ok.png">'
+    assert favicon.icon_links(html, "http://a.example/") == ["http://a.example/ok.png"]
+
+
+async def test_fetch_with_broken_ipv6_addresses(hass: HomeAssistant, aioclient_mock) -> None:
+    """Kaputter Link auf der Seite: /favicon.ico gilt; kaputte eingegebene Adresse: der Fehler "ungültige Adresse"."""
+    aioclient_mock.get("https://x.example/", text='<head><link rel="icon" href="http://[kaputt"></head>')
+    aioclient_mock.get("https://x.example/favicon.ico", content=ICO)
+    assert await favicon.async_fetch_favicon(hass, "https://x.example/") == _uri("image/x-icon", ICO)
+    with pytest.raises(favicon.FaviconError) as err:
+        await favicon.async_fetch_favicon(hass, "http://[abc")
+    assert err.value.code == "invalid_url"
+
+
 async def test_fetch_falls_back_to_favicon_ico(hass: HomeAssistant, aioclient_mock) -> None:
     aioclient_mock.get("http://router.local/", text="<html><head><title>Router</title></head></html>")
     aioclient_mock.get("http://router.local/favicon.ico", content=ICO)
