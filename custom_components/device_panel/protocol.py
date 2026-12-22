@@ -14,6 +14,7 @@ late, trace (Liste von {s: Schritt, v: Angaben}); das Panel macht daraus die Sä
 from __future__ import annotations
 
 import bisect
+import heapq
 import json
 import logging
 import time
@@ -165,13 +166,28 @@ class Protocol:
             while len(entries) > max_entries:
                 self._drop_oldest(item_id)
                 changed.add(item_id)
-        while sum(self._bytes.values()) > max_bytes:
-            nonempty = [i for i, e in self._data.items() if e]
-            if not nonempty:
-                break
-            oldest = min(nonempty, key=lambda i: self._data[i][0]["at"])
-            self._drop_oldest(oldest)
-            changed.add(oldest)
+        total = sum(self._bytes.values())
+        if total > max_bytes:
+            # Summe mitführen, den ältesten über alle aus einem Heap nehmen und je Protokoll erst am Schluss kürzen: eine tiefere Grenze entfernt tausende
+            # Einträge, je Eintrag alles neu abzusuchen hielt Home Assistant sekundenlang an. Bei gleicher Zeit gilt die Reihenfolge der Protokolle.
+            ids = list(self._data)
+            heap = [(self._data[item_id][0]["at"], n) for n, item_id in enumerate(ids) if self._data[item_id]]
+            heapq.heapify(heap)
+            dropped: dict[str, int] = {}
+            while heap and total > max_bytes:
+                _at, n = heap[0]
+                entries, pos = self._data[ids[n]], dropped.get(ids[n], 0)
+                size = min(self._bytes.get(ids[n], 0), entry_size(entries[pos]))
+                self._bytes[ids[n]] = self._bytes.get(ids[n], 0) - size
+                total -= size
+                dropped[ids[n]] = pos + 1
+                if pos + 1 < len(entries):
+                    heapq.heapreplace(heap, (entries[pos + 1]["at"], n))
+                else:
+                    heapq.heappop(heap)
+            for item_id, count in dropped.items():
+                del self._data[item_id][:count]
+                changed.add(item_id)
         for item_id in changed:
             self._schedule(item_id)
 

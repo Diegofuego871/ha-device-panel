@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import random
 import time
 from typing import Any
 
@@ -72,6 +73,49 @@ async def test_size_limit_drops_oldest_across_items(hass: HomeAssistant, setup) 
     before = log.usage()["bytes"]
     log.enforce()
     assert log.usage()["bytes"] == before
+
+
+async def test_size_limit_drops_the_same_entries_as_one_by_one(hass: HomeAssistant, monkeypatch) -> None:
+    """Kürzen nach MB: genau die Einträge des einfachen Verfahrens (immer der älteste über alle fällt weg), aber höchstens ein Durchgang über alle Protokolle."""
+
+    def one_by_one(log: protocol.Protocol, cap: int) -> None:
+        while sum(log._bytes.values()) > cap:
+            nonempty = [i for i, e in log._data.items() if e]
+            if not nonempty:
+                break
+            log._drop_oldest(min(nonempty, key=lambda i: log._data[i][0]["at"]))
+
+    class Sums(dict):
+        """Zählt, wie oft über alle Grössen summiert wird."""
+
+        count = 0
+
+        def values(self):  # noqa: ANN202
+            self.count += 1
+            return super().values()
+
+    rnd = random.Random(3)
+    for run in range(15):
+        want, got = protocol.Protocol(hass), protocol.Protocol(hass)
+        for i in range(rnd.randint(1, 20)):
+            # Wenige verschiedene Zeiten: auch der Gleichstand muss gleich ausgehen; jeder dritte Durchlauf mit gestörter Reihenfolge
+            entries = [{"at": float(rnd.randint(1, 400)), "k": "run", "title": "x" * rnd.randint(1, 300)} for _ in range(rnd.randint(0, 80))]
+            if run % 3:
+                entries.sort(key=lambda e: e["at"])
+            for log in (want, got):
+                log._data[f"r{i}"] = list(entries)
+                log._bytes[f"r{i}"] = sum(protocol.entry_size(e) for e in entries)
+        before = {i: len(e) for i, e in got._data.items()}
+        cap = rnd.choice([0, 1000, 20000, 60000, 10**9])
+        one_by_one(want, cap)
+        scheduled: list[str] = []
+        monkeypatch.setattr(got, "limits", lambda cap=cap: (cap, 10**9))
+        monkeypatch.setattr(got, "_schedule", scheduled.append)
+        got._bytes = Sums(got._bytes)
+        got.enforce()
+        assert got._data == want._data and got._bytes == want._bytes, run
+        assert got._bytes.count == 1
+        assert set(scheduled) == {i for i, e in got._data.items() if len(e) != before[i]}
 
 
 async def test_options_change_shrinks_immediately(hass: HomeAssistant, setup) -> None:  # noqa: F811
