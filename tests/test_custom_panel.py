@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
 from unittest.mock import AsyncMock
 
 import pytest
@@ -78,6 +80,18 @@ async def test_falls_back_to_iframe_panel_without_safe_area(hass: HomeAssistant,
     assert panel.component_name == "iframe"
     assert panel.config == {"url": PANEL_PAGE_URL}
     assert panel.require_admin is True
+
+
+def test_no_module_is_imported_without_the_cache_buster() -> None:
+    """Ein statischer Import trägt kein ?v=: nach einem Update käme die alte Datei aus dem Zwischenspeicher neben der neuen, das Panel bliebe leer."""
+    folder = Path(__file__).parent.parent / "custom_components" / "device_panel" / "panel"
+    bad = [
+        f"{path.name}:{number}: {line.strip()}"
+        for path in sorted(folder.glob("*.js"))
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+        if re.match(r"\s*(import\s*[\w{*\"']|export\s[^=(]*\sfrom\s)", line)
+    ]
+    assert not bad, "\n".join(bad)
 
 
 @pytest.mark.parametrize("name", ["entry.js", "frame.js"])

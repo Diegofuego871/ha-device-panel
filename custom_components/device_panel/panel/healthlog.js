@@ -8,7 +8,8 @@
  * nur gezeichnet. Ladeanzeige nach der Regel für Grafiken: der Reiter wechselt sofort, die alte Grafik bleibt gedimmt, die Punkte stehen darüber; überholte Antworten
  * werden verworfen, geholte Zeiträume 30 Sekunden behalten. Die URL steht ganz im Reiter "Dienst" (Ausnahme vom Geheimnis-Grundsatz); das Protokoll kennt sie nicht.
  */
-import { applySuffix, suggest, validUrl } from "./healthcheck.js";
+// Dynamisch und mit dem Cache-Buster wie alle anderen Module: ein statischer Import holte nach einem Update die alte Datei aus dem Zwischenspeicher
+const { applySuffix, suggest, validUrl } = await import(`./healthcheck.js${new URL(import.meta.url).search}`);
 
 const RANGES = [3, 12, 24, 168, 720, 4320, 8760];
 const RANGE_LABEL = { 3: "hlR3h", 12: "hlR12h", 24: "hlR1d", 168: "hlR7d", 720: "hlR30d", 4320: "hlR6m", 8760: "hlR1y" };
