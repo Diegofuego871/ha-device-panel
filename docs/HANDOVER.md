@@ -11,6 +11,13 @@ Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 
 - `charge.py` `known_rechargeable`: Lademeldung gilt (global + Gerät/Integration), oder am Gerät ausdrücklich "Ein", oder Live-Aktivität für das Gerät an; `rechargeable()` und `charging_of()` nutzen sie (vorher nur `enabled()` mit globalem Schalter). Test `test_rechargeable_by_device_charge_or_live`.
 
+## Stand (2.267.1, dunkles Band im Geräte-Fenster: Ursache behoben)
+
+- Ursache: `.dev-tabs::after` ohne Bezugsrahmen, seit die Leiste am Handy `static` war (2.243.0); auf Android sichtbar seit 2.261.1. Jetzt `relative` und ohne Schatten bis 600 px. Einzelheiten in `docs/LEARNINGS.md`.
+- Gleicher Fehler in der Chip-Leiste (`.chips .chip-pin.too-wide`, am Handy), vom Layout-Wächter gefunden und mitbehoben.
+- `morph.js`: Kapsel `.seg-pill` bleibt beim Abgleich nur in `.sub-tabs`/`.mon-tabs` stehen. Simulator: `watchLayout` (`?layoutwatch=0` schaltet ab, `window.__layoutEscapes`); `lib.mjs` `decodePng` liest Bildschirmfotos; Suite `layout-e2e`.
+- Offen (Nutzer entscheidet): Glas-Effekt auf Touch-Geräten wurde in 2.261.1 wegen der falschen Diagnose entfernt und könnte zurück.
+
 ## Stand (2.267.0, Bibliothek durchsuchen im Geräte-Fenster)
 
 - Nutzer: im Geräte-Fenster die Bibliothek durchsuchen und einen Eintrag als Typ setzen. WS `device_panel/battery_library_search` (Admin; `BatteryLibrary.search`, `async_ensure_loaded` lädt einmal bei Bedarf auch mit Battery Notes, höchstens ein Versuch pro Minute). Panel: `_btLibHtml`/`_btLibResHtml`/`_btLibSearch` (Zustand `this._btLib`, 250 ms warten, überholte Antworten verwerfen, 60 s Zwischenspeicher), Auswahl = eigener Wert über `_setDeviceSettings`. Simulator: `window.__btLibEntries`, `__btLibDelay`, `__btLibCalls`.

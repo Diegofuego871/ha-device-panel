@@ -2679,8 +2679,126 @@
     };
     doc.head.appendChild(script);
   }
+  // Layout-Wächter (seit 2.267.1): findet "entlaufene" absolut positionierte Kästen und wirft dafür einen Seitenfehler; fast jede Suite prüft
+  // "keine Fehler" und wird so zum Wächter, in jedem Fenster und jeder Breite, die die Tests öffnen. Anlass: Der Auslauf-Schatten der Reiterleiste
+  // (.dev-tabs::after, position: absolute; top: 100 %) verlor am Handy seinen Bezugsrahmen, als die Leiste dort "static" wurde (2.243.0). Er bezog sich
+  // auf das ganze Fenster, lag an dessen unterem Rand und scrollte als dunkles Band durch Kacheln und Zeilen (iPhone und Android, bis 2.267.0).
+  //   Regel A: ein ::before/::after mit position: absolute braucht ein Element, das selbst Bezugsrahmen ist (positioniert, transform …).
+  //   Regel B: ein Element mit position: absolute darf als Bezugsrahmen keinen scrollenden Kasten haben (sonst hängt es an dessen sichtbarer Höhe
+  //            und scrollt trotzdem mit dem Inhalt).
+  //   Regel K: die gleitende Kapsel (.seg-pill) steht nur direkt in einer Reiterleiste (.sub-tabs, .mon-tabs).
+  // Geprüft werden nur Elemente, die eine Regel mit position: absolute trifft (aus dem Stylesheet gelesen), darum kostet ein Lauf wenige Millisekunden.
+  // ?layoutwatch=0 schaltet ihn ab; window.__layoutEscapes sammelt die Funde, window.__layoutAudit() prüft sofort und gibt den aktuellen Stand zurück.
+  function watchLayout() {
+    window.__layoutEscapes = [];
+    if (params.get("layoutwatch") === "0") return;
+    const frame = document.getElementById("panel-frame");
+    const seen = new Set();
+    let win = null, el = null, lists = null, sheetKey = "", timer = 0;
+    const splitList = (text) => {
+      const out = []; let depth = 0, cur = "", quote = null;
+      for (const ch of text) {
+        if (quote) { cur += ch; if (ch === quote) quote = null; continue; }
+        if (ch === '"' || ch === "'") { quote = ch; cur += ch; continue; }
+        if (ch === "(" || ch === "[") depth++;
+        if (ch === ")" || ch === "]") depth--;
+        if (ch === "," && depth === 0) { out.push(cur.trim()); cur = ""; } else cur += ch;
+      }
+      if (cur.trim()) out.push(cur.trim());
+      return out;
+    };
+    // Aus dem Stylesheet: welche Selektoren setzen position: absolute, getrennt nach Pseudo-Element und echtem Element
+    const collect = (root) => {
+      const pseudo = new Map(), abs = new Set();
+      const walk = (rules) => {
+        for (const rule of rules) {
+          if (rule.selectorText && rule.style && rule.style.position === "absolute") {
+            for (const raw of splitList(rule.selectorText)) {
+              // :host(...) trifft in querySelectorAll nichts: weglassen (mehr Treffer schaden nicht, entschieden wird am berechneten Stil)
+              const sel = raw.replace(/:host(\([^)]*\))?/g, "").trim();
+              const m = sel.match(/^(.*?)::?(before|after)$/i);
+              if (m) { const host = m[1].trim(); if (host) { if (!pseudo.has(host)) pseudo.set(host, new Set()); pseudo.get(host).add("::" + m[2].toLowerCase()); } }
+              else if (sel && !/::/.test(sel)) abs.add(sel);
+            }
+          }
+          if (rule.cssRules && rule.cssRules.length) walk(rule.cssRules);
+        }
+      };
+      for (const sheet of root.styleSheets) { try { walk(sheet.cssRules); } catch (err) { /* fremdes Stylesheet */ } }
+      return { pseudo, abs };
+    };
+    const makesCb = (node) => {
+      const cs = win.getComputedStyle(node);
+      return cs.position !== "static" || cs.transform !== "none" || cs.perspective !== "none" || cs.filter !== "none" || (cs.backdropFilter && cs.backdropFilter !== "none")
+        || (cs.translate && cs.translate !== "none") || (cs.rotate && cs.rotate !== "none") || (cs.scale && cs.scale !== "none")
+        || /paint|layout|strict|content/.test(cs.contain) || /transform|perspective|filter|translate|rotate|scale/.test(cs.willChange)
+        || (cs.containerType && cs.containerType !== "normal");
+    };
+    const up = (node) => node.parentElement || (node.parentNode && node.parentNode.host) || null;
+    const cbOf = (node) => { for (let n = node; n && n.nodeType === 1; n = up(n)) if (makesCb(n)) return n; return null; };
+    const scrolls = (node) => { const cs = win.getComputedStyle(node); return /auto|scroll/.test(`${cs.overflowY} ${cs.overflowX}`); };
+    const name = (node) => {
+      if (!node || node.nodeType !== 1) return "Dokument";
+      const cls = typeof node.className === "string" ? node.className.trim().split(/\s+/).filter(Boolean).slice(0, 3).join(".") : "";
+      return node.tagName.toLowerCase() + (cls ? "." + cls : "");
+    };
+    const path = (node) => { const out = []; for (let n = node, i = 0; n && n.nodeType === 1 && i < 3; n = up(n), i++) out.unshift(name(n)); return out.join(" > "); };
+    const audit = () => {
+      timer = 0;
+      const root = el && el.shadowRoot;
+      if (!root) return [];
+      const key = [...root.styleSheets].map((x) => { try { return x.cssRules.length; } catch (err) { return -1; } }).join();
+      if (!lists || key !== sheetKey) { lists = collect(root); sheetKey = key; }
+      const found = [];
+      const query = (sel) => { try { return root.querySelectorAll(sel); } catch (err) { found.push({ rule: "selector", what: sel, detail: String(err.message || err) }); return []; } };
+      for (const [sel, pseudos] of lists.pseudo) {
+        for (const node of query(sel)) {
+          if (!node.getClientRects().length) continue;
+          for (const ps of pseudos) {
+            const cs = win.getComputedStyle(node, ps);
+            if (cs.position !== "absolute" || cs.display === "none" || !cs.content || cs.content === "none" || cs.content === "normal") continue;
+            if (!makesCb(node)) found.push({ rule: "A", what: `${path(node)}${ps}`, detail: `Bezugsrahmen ${name(cbOf(up(node)))}, top ${cs.top}, bottom ${cs.bottom}` });
+          }
+        }
+      }
+      for (const node of [...new Set([...lists.abs].flatMap((sel) => [...query(sel)]).concat([...root.querySelectorAll('[style*="absolute"]')]))]) {
+        if (!node.getClientRects().length || win.getComputedStyle(node).position !== "absolute") continue;
+        const cb = cbOf(up(node));
+        if (cb && scrolls(cb)) found.push({ rule: "B", what: path(node), detail: `Bezugsrahmen ${name(cb)} scrollt` });
+      }
+      // Regel K: die gleitende Kapsel (seg.js) gehört nur in eine Reiterleiste; der Abgleich (morph.js) liess sie bis 2.267.0 in Elementen stehen,
+      // die vorher eine Leiste waren (verwaist, absolut positioniert, oben links im Fenster)
+      for (const node of root.querySelectorAll(".seg-pill")) {
+        const parent = node.parentElement;
+        if (!parent || !(parent.classList.contains("sub-tabs") || parent.classList.contains("mon-tabs"))) found.push({ rule: "K", what: path(node), detail: "Kapsel ausserhalb einer Reiterleiste" });
+      }
+      for (const f of found) {
+        const k = `${f.rule}|${f.what}`;
+        if (seen.has(k)) continue;
+        seen.add(k);
+        window.__layoutEscapes.push(f);
+        const text = `Layout-Wächter, Regel ${f.rule}: ${f.what} (${f.detail})`;
+        setTimeout(() => { throw new Error(text); }, 0);
+      }
+      return found;
+    };
+    window.__layoutAudit = () => audit();
+    const schedule = () => { if (!timer) timer = setTimeout(audit, 250); };
+    // Das Element entsteht je nach Art des Panels zu verschiedenen Zeiten: warten, bis es samt Schattenbaum da ist
+    const start = setInterval(() => {
+      const doc = frame.contentDocument;
+      const node = doc && doc.querySelector("device-panel");
+      if (!node || !node.shadowRoot) return;
+      clearInterval(start);
+      win = frame.contentWindow; el = node;
+      new win.MutationObserver(schedule).observe(node.shadowRoot, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "open", "hidden", "style"] });
+      win.addEventListener("resize", schedule);
+      schedule();
+    }, 100);
+  }
   if (params.get("iframe") === "1") document.getElementById("panel-frame").src = "/device_panel/panel/panel.html?v=1";
   else mountCustomPanel();
+  watchLayout();
 </script>
 </body>
 </html>

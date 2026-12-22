@@ -7,6 +7,17 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.267.1] - 2026-12-22
+
+Korrektur: kein dunkles Band mehr quer durch Kacheln und Zeilen des Geräte-Fensters am Handy. Diesmal ist die tatsächliche Ursache behoben.
+
+### Behoben
+
+- **Dunkles Band quer durch Kacheln und Zeilen (iPhone und Android):** Die Reiterleiste des Geräte-Fensters hat unten einen kurzen Schatten, damit der Inhalt unter der klebenden Leiste weich ausläuft. Seit 2.243.0 klebt die Leiste am Handy nicht mehr, und der Schatten verlor seinen Halt: Er lag am unteren Rand des ganzen Fensters statt an der Leiste und scrollte mit dem Inhalt mit. Beim Öffnen war er knapp unter dem Bildschirm versteckt; nach dem Scrollen lief ein dunkles Band durch das, was gerade dort stand. Am Handy ist die Leiste jetzt wieder der Bezug und hat keinen Schatten, weil dort nichts unter ihr durchläuft. Auf Android kam das Band erst mit 2.261.1, das den Glas-Effekt entfernte, der den Schatten verdeckt hatte. Die früheren Korrekturen (2.254.2, 2.256.1, 2.261.1 bis 2.261.3, 2.263.0) gingen von einem Zeichenfehler des Browsers aus und behoben die Ursache nicht.
+- **Dunkler Streifen in der Chip-Leiste der Liste (Handy):** Ein angehefteter Chip, der zum Anheften zu breit ist, hatte denselben Fehler: Sein Schatten hing an der ganzen Leiste und lief beim Schieben als dunkler Streifen durch die Chips. Er hat jetzt keinen Schatten mehr.
+- **Dunkler Fleck oben links im Geräte-Fenster:** Nach dem Wechsel von "Einstellungen" zurück zur "Übersicht" konnte die gleitende Markierung einer Reiterleiste in einer Kachel zurückbleiben und oben links im Fenster liegen, am Computer sichtbar als dunkler Fleck hinter dem Kopf. Die Markierung bleibt jetzt nur noch in einer Reiterleiste stehen.
+- **Tests:** neue Suite `layout-e2e` (liest das Bildschirmfoto und prüft Spalten durch jede Kachel bei 11 Fensterhöhen; Reiterleiste auf Handy, Tablet und Computer; keine zurückgebliebene Markierung), dazu eine Layout-Prüfung im Simulator, die solche verirrten Elemente in jeder Suite meldet.
+
 ## [2.267.0] - 2026-12-21
 
 Die öffentliche Bibliothek gleich im Geräte-Fenster durchsuchen und einen Batterietyp mit einem Tipp übernehmen.
@@ -7034,6 +7045,7 @@ Erste Vorabversion.
   GitHub Actions für die Prüfungen von HACS und hassfest sowie die Tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.267.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.267.1
 [2.267.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.267.0
 [2.266.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.266.0
 [2.265.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.265.0

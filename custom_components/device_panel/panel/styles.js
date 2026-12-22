@@ -1693,7 +1693,10 @@ button.pill.live.off:hover { background: var(--dp-hover); }
   .chips .chip-pin { position: sticky; left: -12px; z-index: 2; flex: none; display: flex; align-items: center; gap: 8px; margin-left: -12px; padding: 0 12px; background: var(--dp-bg); }
   .chips .chip-pin::after { content: ""; position: absolute; right: -14px; top: 0; bottom: 0; width: 14px; background: linear-gradient(90deg, rgba(0,0,0,.28), transparent); opacity: 0; transition: opacity .15s; pointer-events: none; }
   .chips.scrolled .chip-pin::after { opacity: 1; }
-  .chips .chip-pin.too-wide { position: static; }
+  /* Zu breit zum Anheften: rollt mit. "relative" statt "static" und ohne Schatten (seit 2.267.1), sonst hinge der Schatten an der ganzen Leiste und
+     liefe beim Schieben als dunkler Streifen durch die Chips (gleicher Fehler wie bei .dev-tabs, siehe dort) */
+  .chips .chip-pin.too-wide { position: relative; left: auto; z-index: auto; }
+  .chips .chip-pin.too-wide::after { display: none; }
   .foot .tap { display: none; }
   dialog.device, dialog.stat-dlg, dialog.settings, dialog.area-sheet, dialog.pulse-dlg, dialog.prompt-dlg, dialog.notes-dlg { width: 100%; max-width: 100%; margin: auto 0 0; border-radius: 22px 22px 0 0; }
   dialog.area-sheet, dialog.pulse-dlg, dialog.prompt-dlg, dialog.notes-dlg { max-height: 92%; }
@@ -1845,9 +1848,9 @@ dialog.device[open] > .dlg-body, dialog.settings[open] > .dlg-body, dialog.stat-
    Felder oder Werte ändern sich. Farben aus den Theme-Variablen (hell und dunkel). Ohne Unterstützung für backdrop-filter oder bei
    "Transparenz reduzieren" bleiben die Blätter deckend wie bisher. */
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-  /* Nur mit Maus (seit 2.261.1): WebKit auf iPhone und iPad zeichnet eine Unschärfe (backdrop-filter) in einem scrollenden Fenster nicht sauber; dunkle
-     Querlinien liefen durch Zeilen und Kacheln (zuerst die Kachel "Zuletzt gemeldet", dann die Einstellungen des Geräts). Auf Touch-Geräten sind
-     Fenster und Leisten darum deckend wie bei "Transparenz reduzieren"; am Handy bedecken die Fenster den Bildschirm ohnehin fast ganz. */
+  /* Nur mit Maus (seit 2.261.1): Auf Touch-Geräten sind Fenster und Leisten deckend wie bei "Transparenz reduzieren"; am Handy bedecken die Fenster den
+     Bildschirm ohnehin fast ganz. Der damalige Anlass, dunkle Querlinien auf dem iPhone, kam nicht von der Unschärfe, sondern vom Schatten der
+     Reiterleiste (behoben in 2.267.1, siehe .dev-tabs am Handy). */
   @media not (prefers-reduced-transparency: reduce) {
   @media (hover: hover) and (pointer: fine) {
     dialog.device, dialog.settings, dialog.log-dlg, dialog.rtall-dlg, dialog.mgall-dlg, dialog.status-dlg, dialog.updapp-dlg, dialog.charges-dlg { background: color-mix(in srgb, var(--dp-card) 64%, transparent);
@@ -1860,9 +1863,8 @@ dialog.device[open] > .dlg-body, dialog.settings[open] > .dlg-body, dialog.stat-
     dialog.device .dev-tabs::after { display: none; }
     dialog.device .dlg-actions, dialog.settings .dlg-actions, dialog.log-dlg .dlg-actions, dialog.rtall-dlg .dlg-actions, dialog.mgall-dlg .dlg-actions, dialog.status-dlg .dlg-actions, dialog.updapp-dlg .dlg-actions, dialog.charges-dlg .dlg-actions { border-top: none; padding-top: 24px;
       background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--dp-card) 92%, transparent) 42%); }
-    /* Der Fuss hat keine Unschärfe mehr (seit 2.254.2, Bilder des Nutzers vom iPhone): Safari zieht die Kante einer Unschärfe 3 × Radius über das
-       Element hinaus (bei 14 px also 42 px). Diese Kante lief als dunkle Linie quer durch die letzte Zeile jedes Fensters, zuletzt durch die Kachel
-       "Zuletzt gemeldet". Der Verlauf allein deckt den Inhalt darunter genug ab (darum etwas kräftiger als vorher, 92 statt 85 %). */
+    /* Der Fuss hat keine Unschärfe (seit 2.254.2), nur einen Verlauf; er deckt den Inhalt darunter genug ab (92 %). Die dunkle Linie, derentwegen sie
+       entfernt wurde, kam vom Schatten der Reiterleiste (siehe .dev-tabs am Handy). */
     dialog.device .dlg-btn, dialog.settings .dlg-btn { background: color-mix(in srgb, var(--dp-text) 8%, transparent); border-color: color-mix(in srgb, var(--dp-text) 12%, transparent); }
     dialog.device .dlg-btn.primary, dialog.settings .dlg-btn.primary { background: var(--dp-primary); border-color: transparent; }
     dialog.device .tile, dialog.device .st-tile, dialog.settings .nf-note, dialog.settings .pv { background: color-mix(in srgb, var(--dp-text) 9%, transparent); border-color: color-mix(in srgb, var(--dp-text) 14%, transparent); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--dp-text) 12%, transparent); }
@@ -1892,9 +1894,7 @@ dialog.device[open] > .dlg-body, dialog.settings[open] > .dlg-body, dialog.stat-
 .hero > *, .mlist { border-radius: 22px; box-shadow: 0 8px 26px -10px rgba(0,0,0,0.45); }
 .cards .gh { margin: 22px 6px 8px; font-size: 13px; font-weight: 700; letter-spacing: 0.05em; }
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-  /* Nur mit Maus (seit 2.261.1): WebKit auf iPhone und iPad zeichnet eine Unschärfe (backdrop-filter) in einem scrollenden Fenster nicht sauber; dunkle
-     Querlinien liefen durch Zeilen und Kacheln (zuerst die Kachel "Zuletzt gemeldet", dann die Einstellungen des Geräts). Auf Touch-Geräten sind
-     Fenster und Leisten darum deckend wie bei "Transparenz reduzieren"; am Handy bedecken die Fenster den Bildschirm ohnehin fast ganz. */
+  /* Nur mit Maus (seit 2.261.1): auf Touch-Geräten deckend, siehe oben */
   @media not (prefers-reduced-transparency: reduce) {
   @media (hover: hover) and (pointer: fine) {
     .chips { background: color-mix(in srgb, var(--dp-bg) 66%, transparent); -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%); }
@@ -2338,9 +2338,14 @@ dialog.magic-dlg[open] > .mgw-body.two { display: flex; gap: 22px; overflow: hid
 .dev-tabs .sub-tab.two::before { grid-row: 1 / span 2; align-self: center; }
 .dev-tabs .sub-tab.two .tab-l, .dev-tabs .sub-tab.two .tab-s { grid-column: 2; }
 /* Handy (seit 2.243.0, docs/mockups/dev-tabs-v1, Variante A): die Reiter des Geräte-Fensters wie die Leisten der Einstellungen: drei Spalten, zwei Zeilen,
-   Symbol über der Beschriftung, alle Beschriftungen sichtbar (mit der Zahl darunter). Die Leiste klebt dort nicht mehr oben (zwei Zeilen wären zu hoch). */
+   Symbol über der Beschriftung, alle Beschriftungen sichtbar (mit der Zahl darunter). Die Leiste klebt dort nicht mehr oben (zwei Zeilen wären zu hoch).
+   Seit 2.267.1 "relative" statt "static" und ohne den Auslauf-Schatten: Mit "static" war die Leiste kein Bezugsrahmen mehr für ihr absolut gesetztes
+   ::after (top: 100 %). Der Schatten bezog sich darum auf das ganze Fenster, lag an dessen unterem Rand und scrollte mit dem Inhalt mit: ein dunkles
+   Band quer durch die Kacheln und Zeilen, genau dort, wo beim Öffnen der untere Bildschirmrand war (iPhone seit 2.243.0, Android seit 2.261.1). Ohne Kleben
+   läuft auch nichts mehr unter der Leiste durch, der Schatten hat dort keinen Zweck. "top" und "z-index" der klebenden Leiste gelten hier nicht. */
 @media (max-width: 600px) {
-  .dev-tabs { position: static; }
+  .dev-tabs { position: relative; top: auto; z-index: auto; }
+  .dev-tabs::after { display: none; }
   dialog.device .dev-tabs .sub-tabs { display: grid; grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }
   .dev-tabs .sub-tab { flex-direction: column; gap: 5px; min-height: 56px; padding: 0 4px; font-size: 12.5px; font-weight: 500; line-height: 1.15; }
   .dev-tabs .sub-tab::before { margin: 0; font-size: 15px; }

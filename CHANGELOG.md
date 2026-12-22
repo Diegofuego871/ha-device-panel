@@ -7,6 +7,17 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.267.1] - 2026-12-22
+
+Fix: no more dark band across tiles and rows of the device window on the phone. This time the actual cause is fixed.
+
+### Fixed
+
+- **Dark band across tiles and rows (iPhone and Android):** the tab bar of the device window has a short shadow below it, so that content fades out softly under the sticky bar. Since 2.243.0 the bar no longer sticks on the phone, and the shadow lost its anchor: it was placed at the bottom edge of the whole window instead of at the bar, and scrolled along with the content. When opening the window it was hidden just below the screen; after scrolling, a dark band ran across whatever was there. On the phone the bar is now the anchor again and has no shadow, since nothing passes under it there. On Android the band only appeared with 2.261.1, which removed the glass effect that had hidden the shadow. The earlier corrections (2.254.2, 2.256.1, 2.261.1 to 2.261.3, 2.263.0) assumed a drawing error of the browser and did not fix the cause.
+- **Dark stripe in the chip row of the list (phone):** a pinned chip that is too wide to stay pinned had the same fault: its shadow hung on the whole row and moved through the chips as a dark stripe when swiping. It no longer has a shadow.
+- **Dark patch at the top left of the device window:** after switching from "Settings" back to "Overview", the sliding highlight of a tab bar could remain in a tile and sit at the top left of the window, on the computer visible as a dark patch behind the header. The highlight now only stays inside a tab bar.
+- **Tests:** new suite `layout-e2e` (reads the screenshot and checks columns through every tile at 11 window heights; tab bar on phone, tablet and computer; no leftover highlight), and a layout check in the simulator that reports such misplaced elements in every suite.
+
 ## [2.267.0] - 2026-12-21
 
 Search the public library right in the device window and take over a battery type with one tap.
@@ -6933,6 +6944,7 @@ First pre-release.
   GitHub Actions for HACS/hassfest validation and tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.267.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.267.1
 [2.267.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.267.0
 [2.266.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.266.0
 [2.265.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.265.0

@@ -1,7 +1,7 @@
 // Abgleich statt Ersetzen (seit 2.261.2 im Panel, seit 2.261.3 als eigenes Modul für alle Fenster): Statt innerHTML gleicht morphInto den vorhandenen Baum
-// mit dem neuen ab und ändert nur, was sich unterscheidet (Text, Attribute, fehlende oder überzählige Knoten). Grund: WebKit (iPhone, iPad) zeichnete nach
-// dem Ersetzen eines ganzen, gescrollten Fensters Streifen nicht neu; dunkle Querlinien blieben quer durch Zeilen stehen (Kachel "Zuletzt gemeldet",
-// Einstellungen des Geräts, Fortschritt in der App "Updates"). Formularfelder bekommen wie bei innerHTML den Stand aus dem neuen HTML.
+// mit dem neuen ab und ändert nur, was sich unterscheidet (Text, Attribute, fehlende oder überzählige Knoten). So bleiben
+// Fokus, Scrollposition und laufende Animationen erhalten. (Eingeführt wurde er gegen dunkle Querlinien auf dem iPhone; deren Ursache war der Schatten
+// der Reiterleiste, behoben in 2.267.1.) Formularfelder bekommen wie bei innerHTML den Stand aus dem neuen HTML.
 
 // Zuletzt geschriebenes HTML je Element (setHtml im Panel, setInner hier): gleich geblieben heisst nichts tun
 export const lastHtml = new WeakMap();
@@ -51,13 +51,19 @@ function sameNode(a, b) {
   return a.nodeType === b.nodeType && a.nodeName === b.nodeName && (a.nodeType !== 1 || a.namespaceURI === b.namespaceURI);
 }
 // Von Skripten eingefügte Elemente, die nicht im HTML stehen und stehen bleiben müssen: die gleitende Kapsel der Reiter (seg.js) liefe sonst bei jedem
-// Neuzeichnen neu an und spränge mitten in der Fahrt zurück
-const keep = (n) => n?.nodeType === 1 && n.classList.contains("seg-pill");
-const skipKept = (n) => {
-  while (keep(n)) n = n.nextSibling;
-  return n;
-};
+// Neuzeichnen neu an und spränge mitten in der Fahrt zurück. Stehen bleibt sie nur in einer Reiterleiste (seit 2.267.1): Wird aus dem Element der Leiste
+// beim Abgleich etwas anderes (Reiterwechsel: aus einer Leiste der Einstellungen wurde die Beschriftung einer Kachel), blieb die Kapsel sonst als
+// verwaister, absolut positionierter Kasten darin zurück und hing oben links im Fenster (am Desktop ein dunkler Fleck hinter dem Glas der Kopfzeile).
+const isBar = (el) => el?.nodeType === 1 && (el.classList.contains("sub-tabs") || el.classList.contains("mon-tabs"));
+const isPill = (n) => n?.nodeType === 1 && n.classList.contains("seg-pill");
 function morphChildren(from, to) {
+  // "from" trägt hier schon die neuen Attribute (morphElement setzt sie zuerst): ob es eine Leiste ist, entscheidet der neue Stand
+  const bar = isBar(from);
+  const keep = (n) => bar && isPill(n);
+  const skipKept = (n) => {
+    while (keep(n)) n = n.nextSibling;
+    return n;
+  };
   const want = [...to.childNodes];
   let cur = skipKept(from.firstChild);
   for (const b of want) {

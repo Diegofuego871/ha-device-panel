@@ -551,10 +551,23 @@ auftritt (HA-Frontend, nicht das Panel).
   Liegt der Stand auf einem anderen Branch, zeigt der Tag auf den falschen
   Commit (so geschehen bei `v0.1.0b1`). Deshalb nur auf `main` arbeiten.
 
-- **Keine Unschärfe (`backdrop-filter`) in scrollenden Fenstern auf Touch-Geräten** (seit 2.261.1): WebKit (iPhone, iPad) zeichnet sie in einem
-  scrollenden Fenster mit dunklen Querlinien durch Zeilen und Kacheln; einzelne Unschärfen zu entfernen verschiebt die Linie nur. Glas nur mit
-  `(hover: hover) and (pointer: fine)`, auf Touch deckend wie bei "Transparenz reduzieren". Chromium-Tests zeigen das nicht.
+- **Dunkles Band am Handy: ein absolut positioniertes Pseudo-Element ohne Bezugsrahmen** (behoben in 2.267.1, nach mehreren Fehlversuchen seit 2.254.2). `.dev-tabs::after`
+  (`position: absolute; top: 100%`) hing an der klebenden Reiterleiste. Seit 2.243.0 war die Leiste am Handy `position: static`, damit kein Bezugsrahmen mehr: Der
+  Schatten bezog sich auf `dialog.device`, lag an dessen unterem Rand (Lage = Höhe des Fensters minus `scrollTop`) und scrollte mit. Merksatz: Wer `sticky` oder
+  `relative` auf `static` setzt, prüft alle absolut positionierten Kinder und `::before`/`::after`; im Zweifel `relative`.
+  - **Warum es so lange dauerte:** Vermutet wurde ein Zeichenfehler von WebKit (Unschärfe, `innerHTML`, wachsende Kachel). Belegt war das nie, "Chromium zeigt das nicht"
+    galt als Bestätigung. Chromium zeigte es sehr wohl, nur hatte kein Test gescrollt und das Bild angesehen. Zuerst das Bildschirmfoto des Nutzers Pixel für Pixel
+    messen: hier ein Verlauf von genau 12 px von der Kartenfarbe ins Durchsichtige, den es im CSS genau einmal gab.
+  - **Eine Korrektur ohne nachgestellten Fehler ist keine:** erst im Simulator zeigen, dann beheben, dann zeigen, dass die Prüfung mit dem alten Stand rot ist.
+  - `@media not (prefers-reduced-transparency: reduce)` gilt in Browsern, die die Abfrage nicht kennen, nie. Dort war der Glas-Effekt nie aktiv (iPhone des Nutzers:
+    Band schon am 4.12. sichtbar, obwohl der Glas-Block den Schatten ausblendete). 2.261.1 nahm das Glas auf allen Touch-Geräten weg und machte den Schatten damit
+    auch auf Android sichtbar.
+  - Der Layout-Wächter im Simulator (`watchLayout`, Regeln A, B und K) meldet solche Kästen in jeder Suite als Seitenfehler; `layout-e2e` prüft am Bild.
 
-- **Kein komplettes Ersetzen gescrollter Fenster** (seit 2.261.2): `setHtml` gleicht ab (`morphHtml`) statt `innerHTML` zu setzen. WebKit (iPhone) liess nach
-  dem Ersetzen dunkle Querstreifen stehen. Beim Abgleich: Formularwerte aus dem neuen HTML übernehmen (wie innerHTML), `lastHtml` der abgeglichenen Elemente
-  löschen (Teil-Updates wie `_paintSeen` schreiben sonst nicht neu), ein verschachtelter Aufruf (blur beim Entfernen) erst danach.
+- **Keine Unschärfe (`backdrop-filter`) auf Touch-Geräten** (seit 2.261.1): Glas nur mit `(hover: hover) and (pointer: fine)`. Der damalige Grund (dunkle Linien) war
+  falsch, siehe oben; geblieben ist es, weil die Fenster am Handy den Bildschirm ohnehin fast ganz bedecken.
+
+- **Abgleich statt Ersetzen** (seit 2.261.2, `morph.js`): `setHtml` gleicht ab statt `innerHTML` zu setzen. Die dunklen Linien kamen nicht vom Ersetzen (siehe oben); der
+  Abgleich bleibt, weil Fokus, Scrollposition und laufende Animationen erhalten bleiben. Dabei: Formularwerte aus dem neuen HTML übernehmen (wie innerHTML), `lastHtml`
+  der abgeglichenen Elemente löschen (Teil-Updates wie `_paintSeen` schreiben sonst nicht neu), ein verschachtelter Aufruf (blur beim Entfernen) erst danach. Von
+  Skripten eingefügte Elemente (Kapsel `.seg-pill`) nur dort stehen lassen, wo sie hingehören: Der Abgleich macht aus einer Leiste auch einmal eine Kachel.

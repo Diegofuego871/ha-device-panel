@@ -1,7 +1,51 @@
 // Gemeinsame Einstellungen der Panel-Suiten.
 import { mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { inflateSync } from "node:zlib";
 import { chromium } from "playwright-core";
+
+// Bildschirmfoto lesen (seit 2.267.1): PNG von page.screenshot() in Pixel wandeln, damit eine Suite prüfen kann, was wirklich gemalt ist (zum Beispiel
+// ob quer durch eine Kachel ein Band läuft). Nur was Playwright liefert: 8 Bit, RGB oder RGBA, ohne Interlacing. Kein Paket nötig (zlib von Node).
+export function decodePng(buf) {
+  if (buf.length < 24 || buf.readUInt32BE(0) !== 0x89504e47) throw new Error("kein PNG");
+  let pos = 8, width = 0, height = 0, depth = 0, type = 0, interlace = 0;
+  const idat = [];
+  while (pos + 8 <= buf.length) {
+    const len = buf.readUInt32BE(pos);
+    const name = buf.toString("latin1", pos + 4, pos + 8);
+    const data = buf.subarray(pos + 8, pos + 8 + len);
+    if (name === "IHDR") { width = data.readUInt32BE(0); height = data.readUInt32BE(4); depth = data[8]; type = data[9]; interlace = data[12]; }
+    else if (name === "IDAT") idat.push(data);
+    else if (name === "IEND") break;
+    pos += 12 + len;
+  }
+  if (depth !== 8 || (type !== 2 && type !== 6) || interlace) throw new Error(`PNG nicht lesbar: Tiefe ${depth}, Art ${type}, Interlacing ${interlace}`);
+  const bpp = type === 6 ? 4 : 3;
+  const stride = width * bpp;
+  const raw = inflateSync(Buffer.concat(idat));
+  const out = new Uint8Array(height * stride);
+  for (let y = 0; y < height; y++) {
+    const filter = raw[y * (stride + 1)];
+    const line = y * (stride + 1) + 1;
+    const o = y * stride;
+    for (let x = 0; x < stride; x++) {
+      const left = x >= bpp ? out[o + x - bpp] : 0;
+      const up = y ? out[o - stride + x] : 0;
+      const corner = x >= bpp && y ? out[o - stride + x - bpp] : 0;
+      let v = raw[line + x];
+      if (filter === 1) v += left;
+      else if (filter === 2) v += up;
+      else if (filter === 3) v += (left + up) >> 1;
+      else if (filter === 4) {
+        const p = left + up - corner;
+        const pa = Math.abs(p - left), pb = Math.abs(p - up), pc = Math.abs(p - corner);
+        v += pa <= pb && pa <= pc ? left : pb <= pc ? up : corner;
+      }
+      out[o + x] = v & 255;
+    }
+  }
+  return { width, height, at: (x, y) => { const i = y * stride + x * bpp; return [out[i], out[i + 1], out[i + 2]]; } };
+}
 
 // Chromium: eigener Pfad über CHROMIUM_PATH, sonst der von
 // "npx playwright-core install chromium" installierte Browser.
