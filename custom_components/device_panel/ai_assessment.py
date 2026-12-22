@@ -510,7 +510,10 @@ def build_instructions(facts: dict[str, Any], language: str, template: str = "")
 NEXT_MARKER = "NEXT:"
 NEXT_MAX = 3
 NEXT_LENGTH = 60
-_NEXT_RE = re.compile(r"^[\s*_#>-]*NEXT\s*:[\s*_]*(?P<items>.*?)[\s*_]*$", re.IGNORECASE)
+# So viel eines Vorschlags wird bereinigt; angezeigt werden davon höchstens NEXT_LENGTH Zeichen
+NEXT_RAW_MAX = 1000
+_NEXT_RE = re.compile(r"^[\s*_#>-]*NEXT\s*:[\s*_]*", re.IGNORECASE)
+_NEXT_BULLET_RE = re.compile(r"^\s*(?:\d+[.)]\s+|[-–•*_]+\s*)")
 
 
 def next_instruction(language: str) -> str:
@@ -524,6 +527,14 @@ def next_instruction(language: str) -> str:
     )
 
 
+def _rstrip(text: str, chars: str) -> str:
+    """Leerraum und chars am Ende weg. Von Hand: ein Muster wie "[…]+$" beginnt an jeder Stelle neu und wird bei langen Folgen quadratisch langsam."""
+    end = len(text)
+    while end and (text[end - 1].isspace() or text[end - 1] in chars):
+        end -= 1
+    return text[:end]
+
+
 def split_next(text: str) -> tuple[str, list[str]]:
     """Die Zeile "NEXT: …" am Ende abtrennen: (Text ohne sie, Vorschläge). Ohne Zeile bleibt der Text, die Liste ist leer."""
     lines = text.rstrip().split("\n")
@@ -534,11 +545,13 @@ def split_next(text: str) -> tuple[str, list[str]]:
         if not match:
             return text, []
         items: list[str] = []
-        for raw in match.group("items").split("|"):
-            item = clean(re.sub(r"^\s*(?:\d+[.)]\s+|[-–•*_]+\s*)|[\s\"„“”*_]+$", "", raw).strip(' "„“”'))
+        for raw in _rstrip(lines[i][match.end() :], "*_").split("|"):
+            item = clean(_rstrip(_NEXT_BULLET_RE.sub("", raw), '"„“”*_').strip(' "„“”')[:NEXT_RAW_MAX])
             if item and item.lower() not in {x.lower() for x in items}:
                 items.append(item[:NEXT_LENGTH])
-        return "\n".join(lines[:i]).rstrip(), items[:NEXT_MAX]
+            if len(items) == NEXT_MAX:
+                break
+        return "\n".join(lines[:i]).rstrip(), items
     return text, []
 
 

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import random
+import re
 from typing import Any
 
 import pytest
@@ -163,6 +165,31 @@ def test_split_next_parses_the_suggestion_line() -> None:
     assert split_next("Nur Text.\nZweite Zeile") == ("Nur Text.\nZweite Zeile", [])
     assert split_next("NEXT: A? | B?\nund danach noch Text") == ("NEXT: A? | B?\nund danach noch Text", [])
     assert split_next("") == ("", []) and split_next("NEXT:") == ("", [])
+
+
+def test_split_next_same_result_as_the_former_patterns() -> None:
+    """Die Zeile wird ohne überlappende Muster zerlegt (eine entartete Antwort hielt Home Assistant an); das Ergebnis bleibt dasselbe."""
+    from custom_components.device_panel import ai_assessment as ai  # noqa: PLC0415
+
+    line_re = re.compile(r"^[\s*_#>-]*NEXT\s*:[\s*_]*(?P<items>.*?)[\s*_]*$", re.IGNORECASE)
+
+    def former(line: str) -> list[str]:
+        items: list[str] = []
+        for raw in line_re.match(line).group("items").split("|"):  # type: ignore[union-attr]
+            item = ai.clean(re.sub(r"^\s*(?:\d+[.)]\s+|[-–•*_]+\s*)|[\s\"„“”*_]+$", "", raw).strip(' "„“”'))
+            if item and item.lower() not in {x.lower() for x in items}:
+                items.append(item[: ai.NEXT_LENGTH])
+        return items[: ai.NEXT_MAX]
+
+    rnd = random.Random(7)
+    parts = [" ", "  ", "*", "**", "_", "|", "|", '"', "„", "“", "1. ", "2)", "-", "•", "a", "B", "Wie lange?", "\t", "\u00a0", ":", "NEXT:", "(AA:BB:CC:00:00:01)", "x" * 70, "\r", "é"]
+    for _ in range(5000):
+        line = (rnd.choice(["NEXT:", "**next:**", "> Next :", "- NEXT:"]) + "".join(rnd.choice(parts) for _ in range(rnd.randint(0, 25)))).rstrip()
+        assert ai.split_next("Antwort\n" + line) == ("Antwort", former(line)), repr(line)
+    # Entartet (früher Minuten): lange Folgen von Leerzeichen und Sternen, sehr viele Einträge
+    assert ai.split_next("A\nNEXT:" + "* " * 100_000 + "x" + " *" * 100_000 + "y")[0] == "A"
+    assert ai.split_next("A\nNEXT: a" + " *" * 100_000 + " | b" + " " * 200_000 + "c | d") == ("A", ["a", "b", "d"])
+    assert ai.split_next("A\nNEXT: " + "|".join(str(i) for i in range(100_000)))[1] == ["0", "1", "2"]
 
 
 async def test_assessment_and_ask_deliver_suggestions(hass: HomeAssistant, setup, hass_ws_client, monkeypatch) -> None:
