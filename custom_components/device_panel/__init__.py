@@ -442,6 +442,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     update_check.async_stop_daily(hass)
     if (library := hass.data.pop(battery_library.DATA_KEY, None)) is not None:
         await library.async_stop()
+    # Letzte KI-Einschätzungen: bleiben im Speicher, Offenes wird jetzt geschrieben
+    if (ai_memory := hass.data.get(AI_MEMORY_DATA_KEY)) is not None:
+        await ai_memory.async_flush()
     activity.record(hass, "debug", "system", "sys_stop", "Device Panel")
     # Das Protokoll (und der Debug-Schalter) bleibt beim Entladen stehen: Jedes Speichern der Einstellungen lädt die
     # Integration neu und hätte sonst den Debug-Modus ausgeschaltet. Der Schalter gilt 48 Stunden, auch über Neustarts

@@ -11,9 +11,9 @@ import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
-from custom_components.device_panel import ai_assessment
+from custom_components.device_panel import ai_assessment, ai_memory
 from custom_components.device_panel.ai_assessment import AiError, build_facts, split_answer
 from custom_components.device_panel.const import DATA_AVAILABILITY, DOMAIN
 from custom_components.device_panel.devices import async_list_devices
@@ -254,3 +254,26 @@ async def test_real_ai_task_call(hass: HomeAssistant, setup, hass_ws_client) -> 
     await _set_options(hass, hass_ws_client, {"ai_task_entity": "ai_task.weg"})
     await client.send_json({"id": 2, "type": f"{DOMAIN}/ai_assess", "device_id": lamp.id, "language": "de"})
     assert (await client.receive_json())["error"]["code"] == "no_ai_task"
+
+
+async def test_last_assessment_is_written_before_unload(hass: HomeAssistant, hass_storage, freezer) -> None:
+    """Der verzögerte Schreibvorgang (10 s) darf die Datei nach dem Entfernen nicht neu anlegen; ein Neuladen behält die Einschätzung."""
+    entry = MockConfigEntry(domain=DOMAIN, title="Device Panel", options={})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    memory = await ai_memory.async_get(hass)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    assert ai_memory.STORE_KEY not in hass_storage  # nichts Offenes: keine leere Datei
+    memory.set("dev", "Titel", "Text", None, None)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass_storage[ai_memory.STORE_KEY]["data"]["devices"]["dev"]["text"] == "Text"
+    assert (await ai_memory.async_get(hass)).get("dev")["title"] == "Titel"
+    memory.set("dev", "Titel", "Neuer Text", None, None)
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    freezer.tick(timedelta(seconds=30))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert ai_memory.STORE_KEY not in hass_storage

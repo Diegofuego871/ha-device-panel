@@ -31,6 +31,7 @@ class AiMemory:
         self.hass = hass
         self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, STORE_KEY)
         self._data: dict[str, dict[str, Any]] = {}
+        self._pending = False
 
     async def async_load(self) -> None:
         stored = await self._store.async_load() or {}
@@ -61,11 +62,24 @@ class AiMemory:
         if len(self._data) > MAX_DEVICES:
             for dev, _item in sorted(self._data.items(), key=lambda kv: kv[1]["at"])[: len(self._data) - MAX_DEVICES]:
                 del self._data[dev]
-        self._store.async_delay_save(lambda: {"devices": self._data}, 10)
+        self._save()
+
+    def _save(self) -> None:
+        self._pending = True
+        self._store.async_delay_save(self._content, 10)
+
+    def _content(self) -> dict[str, Any]:
+        self._pending = False
+        return {"devices": self._data}
+
+    async def async_flush(self) -> None:
+        """Beim Entladen: Offenes sofort schreiben. Ein verzögerter Termin legte die Datei nach dem Entfernen der Integration neu an."""
+        if self._pending:
+            await self._store.async_save(self._content())
 
     def forget(self, device_id: str) -> None:
         if self._data.pop(device_id, None) is not None:
-            self._store.async_delay_save(lambda: {"devices": self._data}, 10)
+            self._save()
 
 
 async def async_get(hass: HomeAssistant) -> AiMemory:
