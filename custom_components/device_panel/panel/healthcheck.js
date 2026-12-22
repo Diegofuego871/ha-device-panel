@@ -477,7 +477,8 @@ export class HealthCheckUi {
         fail_suffix: String(f.suffix || "").trim(), dashboard: String(f.dash || "").trim(), cases: [...f.cases],
       });
       this._apply(res);
-      this.closeForm();
+      // Inzwischen kann ein anderes Formular offen sein
+      if (this.form === f) this.closeForm();
       this.host._toast(this.t("hcSaved"));
       this._changed();
       this.host._hl?.afterSave?.(res.id);

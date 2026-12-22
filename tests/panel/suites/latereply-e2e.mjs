@@ -82,6 +82,50 @@ for (const fails of [true, false]) {
   await done("HealthCheck-Protokoll");
 }
 
+// Speichern, schliessen, ein zweites Formular öffnen: die Antwort zum ersten lässt das zweite offen
+{
+  const { ev, done } = await open();
+  const hc = await ev(`const u = h._hc; const call = h._hass.callWS; h._hass.callWS = async (m) => { if (m.type.endsWith("healthcheck_save")) { await sl(400); return { id: "x", items: [] }; } return call(m); };
+    u.openForm(); Object.assign(u.form, { name: "Eins", url: "https://a.example/x" }); u.problems = () => ({}); u._apply = () => {}; u._changed = () => {};
+    const wait = u.submit(); u.closeForm(); await sl(50); u.openForm(); u.form.name = "Zwei"; await wait; h._hass.callWS = call;
+    const out = [u.form?.name || null, r.querySelector("dialog.hc-form-dlg").open]; u.closeForm();
+    // Dasselbe Formular schliesst weiterhin
+    h._hass.callWS = async (m) => (m.type.endsWith("healthcheck_save") ? { id: "x", items: [] } : call(m)); u.openForm(); Object.assign(u.form, { name: "Drei", url: "https://a.example/x" }); await u.submit(); h._hass.callWS = call;
+    return [...out, u.form == null && !r.querySelector("dialog.hc-form-dlg").open];`);
+  check("HealthCheck-Dienst: das zweite Formular bleibt, das eigene schliesst", JSON.stringify(hc) === '["Zwei",true,true]', JSON.stringify(hc));
+  const rg = await ev(`const u = h._rg; const call = h._hass.callWS; h._hass.callWS = async (m) => { if (m.type.endsWith("recipient_group_add")) { await sl(400); return { own: [], ha: [] }; } return call(m); };
+    u.problems = () => null; u._apply = () => {}; u._changed = () => {};
+    u.openForm(); Object.assign(u.form, { name: "Eins", members: ["notify.a", "notify.b"] }); const wait = u.save(); u.closeForm(); await sl(50); u.openForm(); u.form.name = "Zwei"; await wait; h._hass.callWS = call;
+    const out = [u.form?.name || null, r.querySelector("dialog.rg-form-dlg").open]; u.closeForm();
+    h._hass.callWS = async (m) => (m.type.endsWith("recipient_group_add") ? { own: [], ha: [] } : call(m)); u.openForm(); Object.assign(u.form, { name: "Drei", members: ["notify.a", "notify.b"] }); await u.save(); h._hass.callWS = call;
+    return [...out, u.form == null && !r.querySelector("dialog.rg-form-dlg").open];`);
+  check("Empfängergruppe: ebenso", JSON.stringify(rg) === '["Zwei",true,true]', JSON.stringify(rg));
+  await done("Formulare");
+}
+{
+  // Dashboard-Karte: Pause für A senden, schliessen, für B öffnen
+  const ctx = await b.newContext({ viewport: { width: 1200, height: 900 } });
+  const p = await ctx.newPage();
+  await p.goto("http://127.0.0.1:8950/card-sim.html");
+  await p.waitForTimeout(1500);
+  const card = await p.evaluate(async () => {
+    const sl = (n) => new Promise((x) => setTimeout(x, n));
+    const all = [];
+    const walk = (root) => { for (const e of root.querySelectorAll("*")) { if (e._openPause) all.push(e); if (e.shadowRoot) walk(e.shadowRoot); } };
+    walk(document);
+    const k = all[0];
+    if (!k) return null;
+    k._canOpen = () => true;
+    k._hass = { ...k._hass, callService: () => sl(400) };
+    k._openPause("a", "A"); const wait = k._applyPause(); k._closePause(); await sl(50); k._openPause("b", "B"); await wait;
+    const out = [k._dlg.open, k._pz?.id || null];
+    await k._applyPause();
+    return [...out, k._pz == null];
+  });
+  check("Karte: das Fenster für das zweite Gerät bleibt, das eigene schliesst", JSON.stringify(card) === '[true,"b",true]', JSON.stringify(card));
+  await ctx.close();
+}
+
 // Laden "Anstieg": das Popup zeichnet neu, während die Zahl getippt wird
 {
   const { ev, done } = await open("&charge=1");

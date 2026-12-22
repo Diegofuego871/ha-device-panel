@@ -443,7 +443,8 @@ class DevicePanelBaseCard extends HTMLElement {
     this._renderPause();
     try {
       await this._hass.callService("device_panel", "pause_monitoring", data);
-      this._closePause();
+      // Inzwischen kann das Fenster für ein anderes Gerät offen sein
+      if (this._pz === z) this._closePause();
     } catch (err) {
       // Die Meldung kommt von Home Assistant, in der Sprache des Benutzers (Abweisung, unbekanntes Gerät, Datum in der Vergangenheit): nicht selbst übersetzen
       if (this._pz === z) {

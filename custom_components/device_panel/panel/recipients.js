@@ -301,7 +301,8 @@ export class RecipientGroupsUi {
         ? await this.host._hass.callWS({ type: "device_panel/recipient_group_update", group_id: f.id, members: f.members })
         : await this.host._hass.callWS({ type: "device_panel/recipient_group_add", name: f.name.trim(), members: f.members });
       this._apply(res);
-      this.closeForm();
+      // Inzwischen kann ein anderes Formular offen sein
+      if (this.form === f) this.closeForm();
       this._changed();
       this.host._refreshSettingsTargets?.();
     } catch (err) {
