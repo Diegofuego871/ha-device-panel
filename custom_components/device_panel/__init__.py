@@ -349,7 +349,7 @@ def _history_limits(hass: HomeAssistant) -> dict[str, tuple[Any, Any]]:
 
 async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Optionen geändert (Panel oder Optionsdialog): kein Reload nötig."""
-    # Tägliche Prüfung ein-/ausgeschaltet oder zu einer anderen Uhrzeit (die Meldung dazu am Schluss)
+    # Tägliche Prüfung zu einer anderen Uhrzeit: Zeitgeber neu setzen. Ein- und Ausschalten wirkt erst über die Meldung am Schluss
     update_check.async_reschedule_daily(hass)
     # Bibliothek der Batterietypen: eingeschaltet lädt sie gleich (seit 2.264.0)
     if (library := battery_library.get(hass)) is not None:

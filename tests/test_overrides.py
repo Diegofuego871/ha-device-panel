@@ -290,14 +290,16 @@ async def test_the_later_of_two_overlapping_writes_stays(hass: HomeAssistant, se
     written: list[Any] = []
     original = Store._async_write_data
 
-    async def slow(self: Store, data: dict[str, Any]) -> None:
+    # Ältere HA-Versionen übergeben zuerst noch den Pfad, die Daten stehen immer zuletzt
+    async def slow(self: Store, *args: Any) -> None:
+        data = args[-1]
         if self.key != key:
-            return await original(self, data)
+            return await original(self, *args)
         begun.append(1)
         if len(begun) == 1:
             await first.wait()
         written.append(json.loads(json.dumps(data["data"])))
-        return await original(self, data)
+        return await original(self, *args)
 
     if key.endswith("devices"):
         changes = [async_set_device_settings(hass, device.id, battery=20), async_set_device_settings(hass, device.id, battery=30)]

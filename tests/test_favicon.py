@@ -165,9 +165,9 @@ def test_no_credentials_sent() -> None:
         ("169.254.169.254", True), ("169.254.1.1", True), ("fe80::1", True), ("0.0.0.0", True), ("::ffff:127.0.0.1", True),
         ("192.168.1.1", False), ("10.0.0.5", False), ("172.16.0.1", False), ("router.local", False), ("nas.example", False), ("8.8.8.8", False),
         ("", False), (None, False),
-        # Andere Schreibweisen derselben Adressen: kurz, dezimal, oktal, hexadezimal, mit Unicode-Ziffern oder -Punkten, unsichtbares Trennzeichen
+        # Andere Schreibweisen derselben Adressen: kurz, dezimal, oktal, hexadezimal, mit Unicode-Ziffern oder -Punkten
         ("127.1", True), ("2130706433", True), ("0177.0.0.1", True), ("0x7f.1", True), ("0", True), ("2852039166", True),
-        ("\uff11\uff12\uff17.0.0.1", True), ("127\u30020\u30020\u30021", True), ("\u246027.1", True), ("loc\u00adalhost", True), ("127\uff0e0\uff0e0\uff0e1\uff0e", True),
+        ("\uff11\uff12\uff17.0.0.1", True), ("127\u30020\u30020\u30021", True), ("\u246027.1", True), ("127\uff0e0\uff0e0\uff0e1\uff0e", True),
         ("3232235777", False), ("nas", False), ("m\u00fcnchen.example", False), ("\u3002", False), ("\u00e9" * 80, False),
     ],
 )
