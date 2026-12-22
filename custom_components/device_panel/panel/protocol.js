@@ -915,21 +915,21 @@ export class ProtocolUi {
     this.renderFoot();
   }
 
-  tableText(all = null) {
+  tableText(all = null, kind = this.s.kind) {
     const s = this.s;
     const rows = all || s.data?.entries || [];
     return rows
       .map((e) => {
-        if (s.kind === "system") {
+        if (kind === "system") {
           const d = new Date(e.at * 1000);
           const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")} ${d.toTimeString().slice(0, 8)}`;
           return `${stamp} [${e.level.toUpperCase()}] [${this.catLabel(e.cat)}] ${e.title ? `${e.title}: ` : ""}${e.text}${e.detail ? ` (${e.detail})` : ""}`;
         }
-        if (s.kind === "all") {
+        if (kind === "all") {
           const [title, line] = this.allText(e);
           return [this.fmtStamp(e.at), this.t(`prC_${e.cat}`), e.dname || "", title, line].filter((x, i) => x || i < 2).join(" | ");
         }
-        if (s.kind === "magic") {
+        if (kind === "magic") {
           const [res] = this.magicResult(e);
           return [this.fmtStamp(e.at), this.magicKind(e), e.name, e.title || "", e.body || "", res, e.value || "", e.err ? this.errText(e.err) : ""].filter((x, i) => x || i < 3).join(" | ");
         }
@@ -948,16 +948,17 @@ export class ProtocolUi {
     this.renderFoot();
     const rows = [];
     try {
-      const span = this.span();
+      // Anfrage und Reiter vom Start: Umschalten während des Ladens ändert die Datei nicht
+      const { kind } = s;
+      const base = this.query(DOWNLOAD_PAGE, 0);
       for (let page = 0; page < DOWNLOAD_PAGES_MAX; page++) {
-        const msg = this.query(DOWNLOAD_PAGE, rows.length, span);
-        const r = await this.host._hass.callWS(msg);
+        const r = await this.host._hass.callWS(rows.length ? { ...base, offset: rows.length } : base);
         if (this.s !== s) return;
         const got = r.entries || [];
         rows.push(...got);
         if (!got.length || rows.length >= (r.total || 0)) break;
       }
-      this.host._downloadText(this.tableText(rows), `device-panel-${s.kind}-${this.host._bkDate()}.txt`);
+      this.host._downloadText(this.tableText(rows, kind), `device-panel-${kind}-${this.host._bkDate()}.txt`);
     } catch (err) {
       s.error = this.h.errText(err);
     }

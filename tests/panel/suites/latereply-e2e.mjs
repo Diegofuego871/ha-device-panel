@@ -126,6 +126,18 @@ for (const fails of [true, false]) {
   await ctx.close();
 }
 
+// Protokoll herunterladen und dabei den Reiter wechseln: die Datei bleibt bei der Ansicht vom Start
+{
+  const { ev, done } = await open();
+  const res = await ev(`const u = h._protocol; u.open({ kind: "system" }); await sl(600); u.stopPoll(); const call = h._hass.callWS; const seen = []; let file = null;
+    const save = h._downloadText; h._downloadText = (text, name) => { file = [text.split("\\n").length, text.split("\\n")[0].includes("[INFO]"), name.replace(/\\d{4}-\\d{2}-\\d{2}.*/, "DATUM")]; };
+    h._hass.callWS = async (m) => { if (!m.type.endsWith("protocol_get")) return call(m); if (m.limit < 500) return { total: 0, entries: [], items: [] }; seen.push([m.kind, m.offset || 0, m.filter ?? null, m.q || ""]); await sl(150); return { total: 3, entries: [{ at: 1, level: "info", cat: "system", text: "z", title: "", name: "n" }] }; };
+    const wait = u.download(); await sl(60); u.s.kind = "routine"; u.s.filter = "failed"; u.s.q = "x"; await wait; h._hass.callWS = call; h._downloadText = save; const err = u.s.error; u.close(); return { seen, file, err };`);
+  check("Protokoll: alle Seiten fragen dieselbe Ansicht ab", res.seen.length === 3 && res.seen.every(([k, , fl, q], i) => k === "system" && fl === res.seen[0][2] && q === "" && res.seen[i][1] === i), JSON.stringify(res));
+  check("Protokoll: Name und Zeilen der Datei gehören zum Reiter vom Start", JSON.stringify(res.file) === '[3,true,"device-panel-system-DATUM"]' && !res.err, JSON.stringify(res.file));
+  await done("Protokoll herunterladen");
+}
+
 // Laden "Anstieg": das Popup zeichnet neu, während die Zahl getippt wird
 {
   const { ev, done } = await open("&charge=1");
