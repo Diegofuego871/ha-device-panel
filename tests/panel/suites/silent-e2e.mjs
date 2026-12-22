@@ -58,7 +58,7 @@ for (const lang of ["de", "en"]) {
     await openDev("e", false);
     const tile = await ev(`const t=r.querySelector("dialog.device .seen-tile"); return t ? t.querySelector(".tile-k").textContent + "|" + t.querySelector(".tile-v").textContent : ""`);
     check(`[${tag}] Kachel "${T.tile}" mit "${T.ago}" und genauer Zeit`, tile.startsWith(`${T.tile}|`) && tile.includes(T.ago) && tile.includes("5") && await ev(`return !!r.querySelector("dialog.device .seen-tile small")`), tile);
-    // 2.254.2 (Bilder des Nutzers vom iPhone): der Fuss des Fensters hat keine Unschärfe mehr (Safari zog ihre Kante als Linie durch die letzte Kachel)
+    // 2.254.2 (Bilder des Nutzers vom iPhone): der Fuss des Fensters hat keine Unschärfe mehr (vermutet wurde sie als Ursache der dunklen Linie; es war der Schatten der Reiterleiste, 2.267.1)
     // (Seit 2.261.1 am Handy ganz ohne Glas: der Fuss ist deckend, ohne Verlauf)
     check(`[${tag}] Fuss des Fensters ohne Unschärfe`, await ev(`const cs = getComputedStyle(r.querySelector("dialog.device .dlg-actions")); return (cs.backdropFilter === "none" || !cs.backdropFilter) && (cs.webkitBackdropFilter === "none" || !cs.webkitBackdropFilter)`));
     // 2.256.1: ändert sich nur die Zeit der letzten Meldung, baut sich das Fenster nicht neu auf; nur die Kachel wird nachgeführt
@@ -69,7 +69,7 @@ for (const lang of ["de", "en"]) {
     const kept = await ev(`return { head: r.querySelector("dialog.device .dlg-head").__keep === 1, text: r.querySelector("dialog.device .seen-tile .tile-v").textContent }`);
     check(`[${tag}] neue Zeit: nur die Kachel wird nachgeführt, das Fenster bleibt stehen`, kept.head && kept.text.includes(lang === "de" ? "2 Std." : "2 h"), JSON.stringify(kept));
     // 2.261.2: auch ein echter Neuaufbau (Reiter "Einstellungen": "Zuletzt gemeldet: vor …" steht im Fenster) ersetzt nicht mehr alles; die Zeilen bleiben
-    // dieselben Elemente, nur der Text ändert sich (WebKit liess nach dem Ersetzen dunkle Querstreifen stehen)
+    // dieselben Elemente, nur der Text ändert sich (Fokus und Scrollposition bleiben)
     await ev(`r.host._devTab = "set"; r.host._renderDevice()`);
     await wait(`return !!r.querySelector("dialog.device .dev-set")`);
     await ev(`r.querySelector("dialog.device .dev-set").__keep = 1; r.querySelector("dialog.device .dlg-body").__keep = 1`);

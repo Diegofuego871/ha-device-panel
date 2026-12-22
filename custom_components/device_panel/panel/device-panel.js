@@ -5554,11 +5554,9 @@ class DevicePanel extends HTMLElement {
     if (d.created_at) tiles.push(this._tile(this._t("added"), `${escape(this._fmtTime(Date.parse(d.created_at) / 1000, true, true))}${d.new ? `<small>${escape(this._t("newTag"))}</small>` : ""}`));
     // Zuletzt gemeldet (seit 2.252.0): immer sichtbar, weil die Angabe bei der Wahl der Zeit für "Ausfall bei Stille" hilft. Seit 2.256.0 nennt die Kachel
     // die Entität nicht mehr (drei Zeilen waren am Handy zu viel; Wunsch des Nutzers 2026-12-07): ein Tipp führt zum Reiter "Entitäten", wo sie kurz aufleuchtet.
-    // Seit 2.256.1 steht hier nur das Gerüst: Zeit, Entität und Hinweis setzt _paintSeen nach jedem Aufbau in die Kachel. Sonst änderte sich das HTML des
-    // ganzen Fensters jede Minute ("vor 4 Min." → "vor 5 Min.") und bei jeder Meldung des Geräts, und das Fenster baute sich jedes Mal komplett neu auf.
-    // Safari zog dabei eine dunkle Linie durch die letzte Kachelreihe (Bilder des Nutzers vom iPhone, nur bei dieser Kachel).
-    // Seit 2.262.3 wieder mit Inhalt: ein leeres Gerüst, das erst danach gefüllt wurde, liess die Kachel nach dem ersten Zeichnen wachsen; WebKit übermalte den
-    // neuen unteren Teil nicht (dunkle Kante quer durch "gerade eben"). Seit 2.261.2 ändert ein neues "vor 5 Min." dank Abgleich (morph.js) nur den Text.
+    // Seit 2.262.3 kommt die Kachel gleich mit Inhalt; davor (seit 2.256.1) stand hier nur das Gerüst, und sie wuchs nach dem ersten Zeichnen. Ein neues
+    // "vor 5 Min." ändert dank Abgleich (morph.js, seit 2.261.2) nur den Text; _paintSeen führt ihn zwischen zwei Aufbauten nach. Beides galt einmal der
+    // dunklen Linie auf dem iPhone; deren Ursache war der Schatten der Reiterleiste (behoben in 2.267.1, siehe LEARNINGS).
     const hasEnt = Boolean(d.last_seen && d.last_seen_entity?.entity_id);
     const seenLabel = hasEnt ? this._t("seenOpen", d.last_seen_entity.name || d.last_seen_entity.entity_id) : "";
     tiles.push(
@@ -5842,7 +5840,7 @@ class DevicePanel extends HTMLElement {
   }
 
   // "vor 5 Std." bzw. "vor über 5 Std.", wenn die Merkliste den Zeitpunkt nur schätzt (erste Beobachtung nach der Einrichtung)
-  // Inhalt der Kachel "Zuletzt gemeldet" (seit 2.256.1 ausserhalb des HTML des Fensters, siehe _deviceSectionHtml): nur die Kachel wird nachgeführt
+  // Inhalt der Kachel "Zuletzt gemeldet" (steht auch im HTML des Fensters, siehe _deviceSectionHtml): zwischen zwei Aufbauten wird nur sie nachgeführt
   _paintSeen(dlg, d) {
     const tile = d ? dlg.querySelector(".seen-tile") : null;
     const v = tile?.querySelector("[data-seen-v]");

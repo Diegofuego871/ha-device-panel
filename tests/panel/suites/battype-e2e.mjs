@@ -1,6 +1,6 @@
 // Batterietyp (2.263.0, Issue #10): Spalte bzw. Kartenfeld standardmässig aus; der Filter-Chip erscheint erst mit der Spalte; Filter nach Typ;
 // Kachel in der Übersicht mit Herkunft; eigenes Feld im Reiter Einstellungen › Batterie (Battery-Notes-Wert als Platzhalter, eigener Wert gilt zuerst,
-// leer = zurück); Kachel "Zuletzt gemeldet" kommt gleich mit Inhalt (sonst wächst sie nachträglich, WebKit hinterlässt Linien). Deutsch und Englisch, Desktop und Handy.
+// leer = zurück); Kachel "Zuletzt gemeldet" kommt gleich mit Inhalt (sonst wächst sie nachträglich). Deutsch und Englisch, Desktop und Handy.
 import { chromium } from "playwright-core";
 import { launchOptions, savePending } from "../lib.mjs";
 

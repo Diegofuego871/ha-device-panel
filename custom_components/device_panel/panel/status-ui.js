@@ -569,7 +569,7 @@ export class StatusUi {
     // Auswahl nicht zerstören, solange sie geöffnet ist (Neuzeichnen alle 10 Sekunden)
     if (!force && this.host.shadowRoot.activeElement?.matches?.("[data-st-target], [data-st-pickq], [data-st-limit], [data-st-minutes], [data-st-bktime], [data-st-bkmin]")) return;
     const scroll = body.closest(".dlg-body")?.scrollTop || 0;
-    // Abgleich statt Ersetzen (seit 2.261.3): das Fenster zeichnet sich regelmässig neu; WebKit liess nach dem Ersetzen Querstreifen stehen
+    // Abgleich statt Ersetzen (seit 2.261.3): das Fenster zeichnet sich regelmässig neu; so bleiben Fokus, Scrollposition und Animationen
     this.h.setInner(body, this.html());
     const sc = body.closest(".dlg-body");
     if (sc) sc.scrollTop = scroll;

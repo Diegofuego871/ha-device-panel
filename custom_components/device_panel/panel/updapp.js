@@ -363,7 +363,7 @@ export class UpdApp {
       this.h.setInner(foot, closeBtn());
       return;
     }
-    // Abgleich statt Ersetzen (seit 2.261.3): die Ansicht wird alle 3 Sekunden neu berechnet; WebKit liess nach dem Ersetzen Querstreifen stehen
+    // Abgleich statt Ersetzen (seit 2.261.3): die Ansicht wird alle 3 Sekunden neu berechnet; so bleiben Fokus, Scrollposition und Animationen
     let bodyHtml = "";
     let footHtml = "";
     if (run) {
