@@ -55,6 +55,25 @@ async function open(query = "", path = "ha-sim.html?lang=de&theme=light") {
   await done("Pause");
 }
 
+// Assistent der Routinen ohne Fenster: zwei Lampen und eine Szene, jeweils an einem eigenen Gerät
+const ROUTINE = `const ent = (id, domain, actions) => ({ entity_id: id, name: id, domain, actions, options: [], available: true, state: "off" });
+  const ents = { A: [ent("light.a", "light", ["on", "off"])], B: [ent("light.b", "light", ["on", "off"])], S: [ent("scene.s", "scene", ["activate"])] };
+  const call = h._hass.callWS; h._hass.callWS = async (m) => (m.type.endsWith("routine_devices") ? { devices: [{ id: "A", entities: 1 }, { id: "B", entities: 1 }, { id: "S", entities: 1 }] } : m.type.endsWith("routine_get") ? { entities: ents[m.device_id], routines: [], targets: [], limits: {} } : /routine_(preview|save)$/.test(m.type) ? {} : call(m));
+  const u = h._routines; u.paint = () => {}; u.inScope = () => true; const click = (ds) => u.onClick({ target: { closest: () => ({ dataset: ds }) } });
+  const choose = async (device, entity) => { click({ rt: "dev", id: device }); await u.chooseDevice(); click({ rt: "pick", id: entity }); await sl(20); };
+  await u.startNewFromAll(); await choose("A", "light.a");`;
+
+// Ziel entfernen, das sich zurückschalten liess: übrig bleibt eine Szene
+{
+  const { ev, done } = await open();
+  const res = await ev(`${ROUTINE} Object.assign(u.wiz.draft, { backKind: "duration", back_s: 600 }); await u.addTarget(); await choose("S", "scene.s"); const before = u.wiz.draft.backKind;
+    click({ rt: "tg-del", i: "0" }); await sl(20); return [before, u.targets().map((x) => x.entity_id).join(), u.wiz.draft.backKind, u.wiz.draft.back_s, u.payload().back_kind];`);
+  check("Routine: nur noch eine Szene, kein Zurückschalten mehr", JSON.stringify(res) === '["duration","scene.s","none",0,"none"]', JSON.stringify(res));
+  const keep = await ev(`${ROUTINE} Object.assign(u.wiz.draft, { backKind: "duration", back_s: 600 }); await u.addTarget(); await choose("B", "light.b"); click({ rt: "tg-del", i: "0" }); await sl(20); return [u.targets().map((x) => x.entity_id).join(), u.wiz.draft.backKind, u.wiz.draft.back_s];`);
+  check("Routine: bleibt eine Lampe, bleibt das Zurückschalten", JSON.stringify(keep) === '["light.b","duration",600]', JSON.stringify(keep));
+  await done("Ziel entfernen");
+}
+
 await b.close();
 console.log(ok ? "ALL PASSED" : "SOME FAILED");
 process.exit(ok ? 0 : 1);

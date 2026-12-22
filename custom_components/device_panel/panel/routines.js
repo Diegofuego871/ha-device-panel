@@ -1197,6 +1197,12 @@ export class RoutineUi {
       d.tg = [];
       w.cur = 0;
     }
+    // Übrig bleibt, was sich nicht zurückschalten lässt (Szene): die Seite dazu ist weg, also auch der Wert (wie beim Wählen eines Ziels)
+    if (this.noBack()) {
+      d.back_s = 0;
+      d.backKind = "none";
+      d.backOwn = { text: "", unit: 60 };
+    }
     this.requestPreview();
   }
 
