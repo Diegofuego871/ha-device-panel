@@ -408,6 +408,20 @@ def test_every_store_is_classified() -> None:
     assert not unknown, f"neue Ablage ohne Entscheidung (Sicherung oder Laufzeit?): {sorted(unknown)}"
 
 
+async def test_unusable_ids_are_skipped_one_by_one(hass: HomeAssistant, setup) -> None:  # noqa: F811
+    """Eine Liste oder ein Objekt als Kennung (beschädigte Datei): der Eintrag fällt weg, die Vorschau und die übrigen Einträge bleiben."""
+    good = {"id": "abc123abc123", "name": "Gut", "url": "https://hc.example/ping", "suffix": "", "interval": 300, "cases": []}
+    data = {"format": backup.FORMAT, "format_version": 1, "sections": {"monitor": {
+        "options": {},
+        "healthchecks": [{"id": ["a"], "name": "Dienst"}, good],
+        "recipient_groups": [{"id": {"a": 1}, "name": "Gruppe"}, {"id": None}],
+    }}}
+    report = await backup.async_import(hass, data, None, dry_run=True)
+    part = report["sections"]["monitor"]
+    assert [s["what"] for s in part["skipped"] if s["reason"] == "invalid"] == ["Dienst", "Gruppe", "?"]
+    assert part["changed"] == 1
+
+
 async def test_charge_rec_in_backup(hass: HomeAssistant, setup) -> None:  # noqa: F811
     """"Ladungen aufzeichnen" am Gerät (2.207.0: ein/aus, automatisch ohne Eintrag) gehört zur Sicherung: sichern, zurücksetzen, wiederherstellen, ungültigen Wert überspringen."""
     from custom_components.device_panel.devices import async_set_device_settings

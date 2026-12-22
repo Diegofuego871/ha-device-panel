@@ -684,7 +684,8 @@ async def _healthchecks_part(hass: HomeAssistant, items: Any, dry_run: bool, rep
     clean = {i["id"]: i for i in valid_healthcheck_items(items)}
     for raw in items:
         hid = raw.get("id") if isinstance(raw, dict) else None
-        if hid not in clean:
+        # Der Typ zuerst: eine Liste oder ein Objekt als Kennung lässt sich nicht nachschlagen und bräche sonst die ganze Vorschau ab
+        if not isinstance(hid, str) or hid not in clean:
             rep["skipped"].append({"what": str(raw.get("name") or hid or "?") if isinstance(raw, dict) else "?", "reason": "invalid"})
     result = dict(current) if not replace else {}
     for hid, item in clean.items():
@@ -720,7 +721,7 @@ async def _recipient_groups_part(hass: HomeAssistant, items: Any, dry_run: bool,
     clean = {g["id"]: g for g in valid_groups(items)}
     for raw in items:
         gid = raw.get("id") if isinstance(raw, dict) else None
-        if gid not in clean:
+        if not isinstance(gid, str) or gid not in clean:
             rep["skipped"].append({"what": str(raw.get("name") or gid or "?") if isinstance(raw, dict) else "?", "reason": "invalid"})
     result = dict(current) if not replace else {}
     own_services = {service_name(g["name"]) for g in current.values()}
