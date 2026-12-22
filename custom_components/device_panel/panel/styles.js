@@ -37,7 +37,6 @@ export const PANEL_CSS = `
   --dp-bar-off: color-mix(in srgb, var(--dp-text) 14%, transparent);
   --dp-input: var(--dp-card);
   --dp-shadow: 0 10px 30px rgba(0,0,0,0.18);
-  --dp-shadow-s: 0 1px 2px rgba(0,0,0,0.08);
   /* Stufen (gut -> schlecht), wie Ping/WLAN in unifi_dynamic */
   --dp-tier4: var(--dp-success);
   --dp-tier3: color-mix(in srgb, var(--dp-success) 50%, #eba43f);
@@ -109,7 +108,7 @@ button { font: inherit; color: inherit; }
    ihm her. Er schwillt kurz an, rast mit Anlauf los und bremst vor dem Ziel (eine einzige Kurve), blitzt beim Ankommen gross und hell auf, und ein Ring breitet sich aus.
    Punkt und Schweif drehen um die Knopfmitte mit derselben Kurve und denselben Schlüsselbildern, so bleibt der Kopf des Schweifs genau auf dem Punkt.
    --cs ist die Knopfgrösse (42 px, am Handy 38 px), --cr der Abstand des Punktes von der Mitte je Achse (der Punkt liegt bei 45 Grad). */
-.gear-btn.has-dot, .apps-btn.has-dot, .app-pin.has-dot, .dlg-act.has-dot { --cm: var(--dp-error); --cd: 0s; --cs: 42px; --cr: calc(var(--cs) / 2 - 9px); }
+.gear-btn.has-dot, .apps-btn.has-dot, .app-pin.has-dot, .dlg-act.has-dot { --cm: var(--dp-error); --cs: 42px; --cr: calc(var(--cs) / 2 - 9px); }
 .apps-btn.has-dot.dot-warn, .app-pin.has-dot.dot-warn { --cm: var(--dp-warning); }
 .apps-btn.has-dot.dot-info, .app-pin.has-dot.dot-info { --cm: var(--dp-primary); }
 /* Schweif: Ring um die Knopfmitte, dessen 3-px-Band genau auf der Bahn des Punktes liegt (Radius 1,414 × --cr). Der Kopf liegt bei 358 Grad des Verlaufs; mit 47 Grad Drehung
@@ -378,9 +377,6 @@ dialog.area-sheet .arow.in { padding-left: 16px; }
 dialog.settings .vrow { min-height: 44px; padding-left: 0; border-bottom: 1px solid var(--dp-divider); border-radius: 0; font-size: 14.5px; }
 dialog.settings .vlist .vrow:last-child { border-bottom: 0; }
 dialog.settings .vrow.lift { border-radius: 10px; }
-.dlg-actions.split { justify-content: space-between; }
-.dlg-actions.split .dlg-btn { flex: 0 0 auto; }
-.dlg-actions.split .dlg-btn.primary { min-width: 120px; }
 .dlg-btn.text { padding: 0 8px; border-color: transparent; color: var(--dp-primary); font-weight: 500; }
 .vrow.lift { position: relative; z-index: 2; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
 .vfoot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; padding: 8px 10px 0;
@@ -660,7 +656,6 @@ dialog.device .dlg-head > .dlg-sep { margin: 8px 2px 0; }
 .dlg-body { padding: 4px 22px 18px; }
 .dlg-body h3 { display: flex; align-items: center; gap: 8px; margin: 18px 0 8px; font-size: 12px; font-weight: 500; color: var(--dp-text2);
   text-transform: uppercase; letter-spacing: .05em; }
-.h3-count { padding: 0 7px; border-radius: 99px; background: var(--dp-subtle); letter-spacing: 0; }
 .dlg-note { margin: 8px 0; color: var(--dp-text2); font-size: 14px; }
 .dlg-note.small { font-size: 12px; color: var(--dp-text3); }
 .dlg-error { margin: 8px 0; padding: 10px 12px; border-radius: 10px; background: var(--dp-error-soft); color: var(--dp-error); font-size: 14px; }
@@ -881,14 +876,12 @@ button.ai-head:focus-visible { outline: 2px solid #7c4dff; outline-offset: -2px;
 .ovr-x:focus-visible, .ovr-all:focus-visible { outline: 2px solid var(--dp-primary); outline-offset: 1px; }
 /* Batterie pro Integration: Zeilen wie die Ausschlüsse, rechts Auswahl und
    bei eigener Schwelle das Feld (Variante B, docs/mockups/battery-v2). */
-.opt.bat-own { border-bottom: none; padding-bottom: 2px; }
 .bat-ctl { display: flex; align-items: center; gap: 8px; margin-left: auto; min-width: 0; }
 .bat-ctl .opt-select { flex: 0 0 190px; }
 .bat-ctl .opt-input { flex: none; }
 .ex-row.bat-row .opt-input input { width: 40px; }
 .ex-row.bat-row.changed .opt-input, .ex-row.bat-row.changed .opt-select select { border-color: var(--dp-primary); box-shadow: inset 0 0 0 1px var(--dp-primary); }
 .ex-row.bat-row.invalid .opt-input { border-color: var(--dp-error); box-shadow: inset 0 0 0 1px var(--dp-error); }
-.bat-empty { padding: 4px 0 8px; }
 /* Auswahl (Push-Ziel, Klickziel) wie unifi_dynamic. */
 .opt-select { position: relative; flex: 0 1 260px; min-width: 0; }
 .opt-select select { width: 100%; height: 36px; padding: 0 30px 0 10px; border: 1px solid var(--dp-divider); border-radius: 9px;
@@ -1159,7 +1152,6 @@ button.ai-head:focus-visible { outline: 2px solid #7c4dff; outline-offset: -2px;
 .lane-ic.upd { background: var(--dp-primary-soft); color: var(--dp-primary); }
 .lane-t { flex: 1; font-weight: 600; }
 .lane-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.lane-diff { margin-top: 8px; color: var(--dp-text2); font-size: 12.5px; }
 .mon-chip { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 11px; border: 1px solid var(--dp-divider); border-radius: 14px;
   background: var(--dp-card); color: var(--dp-text2); font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; white-space: nowrap; }
 .mon-chip.on { border-color: var(--dp-primary); background: var(--dp-primary); color: var(--dp-on-primary, #fff); }
@@ -1178,13 +1170,10 @@ button.ai-head:focus-visible { outline: 2px solid #7c4dff; outline-offset: -2px;
 .mtl-mk i { display: block; width: 14px; height: 14px; margin: 0 auto 5px; border: 2px solid var(--dp-error); border-radius: 50%; background: var(--dp-card); box-sizing: border-box; }
 .mtl.mtl-b .mtl-mk i { border-color: var(--dp-warning); }
 .mtl-mk.mk-p i, .mtl.mtl-b .mtl-mk.mk-p i { border-color: var(--dp-primary); background: var(--dp-primary); }
-.mtl-mk.mk-both i { border-color: var(--dp-error); background: var(--dp-primary); box-shadow: inset 0 0 0 2px var(--dp-card); }
 /* Meldung aus (seit 2.0.8, Wunsch des Nutzers, docs/mockups/off-marker-v1, B): grauer Ring mit Schrägstrich statt gestricheltem Ring, der wie ein Pixelfehler aussah;
    bei den Balken (Ausfall, Neu) steht er am Ende der gestrichelten Linie */
 .mtl-mk.mk-off i, .mtl.mtl-b .mtl-mk.mk-off i { position: relative; border-color: var(--dp-text3); border-style: solid; }
 .mtl-mk.mk-off i::before, .ptl-row.mk-off .ptl-track i::before { content: ""; position: absolute; left: 50%; top: 50%; width: 14px; height: 2px; border-radius: 1px; background: var(--dp-text3); transform: translate(-50%, -50%) rotate(-45deg); }
-.mtl-mk.mk-ghost { opacity: .55; }
-.mtl-mk.mk-ghost i { border-style: dashed; }
 .mtl-mk b { display: block; color: var(--dp-text); font-size: 11.5px; font-weight: 600; }
 .mtl-mk > span:not(.opt-input) { display: block; }
 .mtl-bar + .mtl-mk { width: 72px; }
@@ -1343,7 +1332,6 @@ button.ver-link { border: none; background: none; font: inherit; font-size: 13px
   font-size: 12.5px; line-height: 1.4; }
 .ver-hint-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 8px; }
 .ver-hint-acts .ver-btn { color: var(--dp-text); }
-.ver-hint-err { margin-top: 6px; color: var(--dp-error); }
 .ver-hint-link { padding: 0; border: none; background: none; color: inherit; font-weight: 500; text-decoration: underline; cursor: pointer; }
 .ver.rst { background: color-mix(in srgb, var(--dp-warning) 12%, var(--dp-subtle)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dp-warning) 35%, transparent); }
 .ver.rst .ver-ic { background: var(--dp-warning-soft); color: var(--dp-warning); }
@@ -1428,7 +1416,6 @@ button.tile.tile-link .cbtn { position: absolute; right: 10px; bottom: 10px; }
 .entities li.entity:focus-visible { outline: 2px solid var(--dp-primary); outline-offset: -2px; }
 .ent-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .ent-name small { display: block; color: var(--dp-text3); font-size: 12px; }
-.ent-name small.cat { display: inline; margin-left: 6px; }
 :host([light]) dialog.device .tile.has-upd { border-color: var(--dp-primary); box-shadow: 0 0 0 1px var(--dp-primary) inset; background: color-mix(in srgb, var(--dp-primary) 8%, var(--dp-card)); } /* helles Thema setzt sonst alle Kacheln auf "ohne Schatten" zurück */
 .chips.ent-chips { position: static; margin: 4px 0 10px; padding: 0; background: none; gap: 6px; }
 .ent-chips .chip { height: 30px; padding: 0 10px; font-size: 13px; gap: 5px; }
@@ -1976,11 +1963,10 @@ a.dlg-btn { display: inline-flex; align-items: center; justify-content: center; 
 @media (max-width: 700px) {
   .mg-acts { gap: 0 2px; margin-top: 2px; padding-left: 38px; font-size: 15px; }
   .mg-card .rt-ran { margin-left: 38px; }
-  .mg-acts .linkbtn, .mg-dfoot .linkbtn { min-height: 44px; padding: 0 12px; }
+  .mg-acts .linkbtn { min-height: 44px; padding: 0 12px; }
   /* Vier Aktionen (Bearbeiten, Ausführen, Löschen, Herz; seit 2.74.0) passen auf 390 px in eine Zeile: etwas weniger Rand links und rechts */
   .mg-acts .linkbtn { padding: 0 7px; }
   .mg-acts .linkbtn.fav { margin-left: 10px; }
-  .mg-dfoot { padding: 0 14px 0 44px; font-size: 15px; }
 }
 .dlg-btn.danger { border-color: var(--dp-error); color: var(--dp-error); }
 .mg-confirm { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--dp-error-soft); }
@@ -2087,8 +2073,6 @@ input.mg-pill { cursor: text; }
 .mg-rline.off .mg-t b { opacity: .72; }
 .mg-badge { flex: none; min-width: 22px; height: 22px; padding: 0 7px; box-sizing: border-box; display: grid; place-items: center; border-radius: 99px; background: var(--dp-primary-soft); color: var(--dp-primary); font-size: 12px; font-weight: 600; }
 .mg-dcard .mg-card { margin: 0; padding: 12px 14px 12px 12px; border-radius: 0; background: none; border-top: 1px solid var(--dp-divider); }
-.mg-dfoot { padding: 8px 14px 10px 56px; border-top: 1px solid var(--dp-divider); font-size: 13px; }
-.mg-dfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 24px; }
 .mg-devic { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--dp-subtle); color: var(--dp-text2); }
 .mg-devic.emo { font-size: 17px; }
 .mg-devic.off { background: var(--dp-error-soft); color: var(--dp-error); }
@@ -3219,7 +3203,7 @@ dialog.learn-dlg.lrn-embed { position: relative; inset: auto; margin: 0; width: 
 :host([data-anim="off"]) .hc-heart.bad { animation: none; }
 @media (prefers-reduced-motion: reduce) { .hc-heart.bad { animation: none; } }
 .hc-sum-st.bad .hc-sdot { background: var(--dp-error); }
-.hc-bad, .hc-err { color: var(--dp-error); }
+.hc-err { color: var(--dp-error); }
 .hc-sum-btns { flex: 1 1 100%; display: flex; flex-wrap: nowrap; gap: 8px; }
 .hc-sum-btns .dlg-btn { flex: 1 1 0; min-width: 0; justify-content: center; }
 @media (max-width: 520px) { .hc-sum-btns .dlg-btn { padding: 0 8px; white-space: nowrap; } }
@@ -3255,7 +3239,6 @@ dialog.hc-dlg::backdrop, dialog.hc-form-dlg::backdrop, dialog.hl-dlg::backdrop ,
 .hc-case-chip.off { opacity: .45; }
 .hc-case-chip svg { margin-top: 2px; flex: none; }
 .hc-cl { flex: none; font-weight: 600; white-space: nowrap; }
-.hc-cs { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; color: var(--dp-text2); font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .hc-state { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 .hc-state::before { content: ""; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--dp-text3); }
 .hc-state.ok::before { background: var(--dp-success); }
@@ -3280,11 +3263,6 @@ dialog.hc-dlg::backdrop, dialog.hc-form-dlg::backdrop, dialog.hl-dlg::backdrop ,
 .hc-ex { margin-bottom: 14px !important; }
 .hc-field { display: flex; flex-direction: column; gap: 6px; margin: 10px 0 14px; }
 .hc-label { font-size: 14px; font-weight: 600; }
-.hc-cases { display: flex; flex-direction: column; gap: 10px; }
-.hc-case { display: flex; align-items: flex-start; gap: 12px; padding: 12px; border: 1px solid var(--dp-divider); border-radius: 14px; background: var(--dp-subtle); }
-.hc-case-ic { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--dp-warning-soft); color: var(--dp-warning); }
-.hc-case-b { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.hc-case-act { flex: none; display: flex; flex-direction: column; gap: 6px; }
 .hc-offer { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .hc-prev { overflow-wrap: anywhere; }
 .hc-chk-head { margin: 4px 0 6px; }
@@ -3298,8 +3276,6 @@ dialog.hc-dlg::backdrop, dialog.hc-form-dlg::backdrop, dialog.hl-dlg::backdrop ,
 .hc-chk.off { cursor: default; }
 .hc-chk.off input { cursor: default; }
 .hc-chk.off .hc-chk-t b { color: var(--dp-text3); }
-.hc-addcase { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 4px; }
-.hc-addcase .hc-in { flex: 1 1 200px; width: auto; }
 .hc-int { display: flex; gap: 10px; }
 .hc-int .hc-in { width: auto; flex: 1 1 auto; }
 .hc-presets { margin: 4px 0 6px; }
