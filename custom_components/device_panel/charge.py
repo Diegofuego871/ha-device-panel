@@ -133,6 +133,12 @@ def estimate_finish(points: list[list[float]], level: float, full: float, now: f
     return finish, rate * 60, span / 60
 
 
+def _mark(st: dict[str, Any]) -> tuple[dict[str, Any], int, list[float] | None]:
+    """Abbild eines Eintrags, um eine Änderung zu erkennen; von den Messpunkten genügen Zahl und letzter Punkt (sie wachsen nur hinten)."""
+    pts = st.get("pts")
+    return {k: v for k, v in st.items() if k != "pts"}, -1 if pts is None else len(pts), list(pts[-1]) if pts else None
+
+
 def _thin(pts: list[list[float]], now: float) -> None:
     """
     Höchstens ETA_POINTS_MAX Messpunkte (seit 2.204.1): statt der ältesten fällt jeder zweite Punkt vor dem Fenster der Restzeit weg. Der erste
@@ -391,6 +397,7 @@ class ChargeNotifier:
             if not pts or pts[-1][1] != level:
                 pts.append([now, level])
                 _thin(pts, now)
+                self._save()  # step() speichert nur bei geändertem Stand
         self._live_eval(dev, now)
         device = dr.async_get(self.hass).async_get(dev)
         name = (device.name_by_user or device.name or dev) if device is not None else dev
@@ -436,6 +443,7 @@ class ChargeNotifier:
             self._state[dev] = {"min": level, "min_at": now, "last": level, "peak": level, "done": level >= full, **({} if level >= full else {"pts": [[now, level]]})}
             self._save()
             return None
+        before = _mark(st)
         prev = st["last"]
         st["last"] = level
         if level > prev:
@@ -481,7 +489,9 @@ class ChargeNotifier:
             if not pts or pts[-1][1] != level:
                 pts.append([now, level])
                 _thin(pts, now)
-        self._save()
+        # Nur bei einer Änderung: manche Sensoren melden alle paar Sekunden denselben Stand, und jedes Schreiben betrifft die ganze Datei
+        if _mark(st) != before:
+            self._save()
         return result
 
     def _record_charge(self, dev: str, st: dict[str, Any], now: float, rise: float | None = None) -> None:

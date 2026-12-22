@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import time
 from datetime import timedelta
 from typing import Any
@@ -844,3 +845,42 @@ async def test_level_debug_line_is_throttled(hass: HomeAssistant) -> None:
         await hass.async_block_till_done()
     texts = [e["text"] for e in activity.snapshot(hass)["entries"] if e["title"] == "Saugroboter" and e["cat"] == "charge"]
     assert len([t for t in texts if t.startswith("level ")]) == 1
+
+
+async def test_same_level_does_not_write(hass: HomeAssistant, freezer) -> None:
+    """Gleiche Meldungen schreiben die Datei nicht neu; ein neuer Stand und ein neuer Punkt der laufenden Ladung (Ladeanzeige) schreiben."""
+    _device_, entity = _device(hass, "Handy", 50)
+    await _setup(hass)
+    notifier = hass.data[DATA_CHARGE]
+    saves: list[int] = []
+    notifier._save = lambda: saves.append(1)  # type: ignore[method-assign]
+    _bat(hass, entity, 55)
+    await hass.async_block_till_done()
+    assert saves, "ein neuer Stand wird gespeichert"
+    saves.clear()
+    for volt in range(20):
+        freezer.tick(timedelta(seconds=10))
+        hass.states.async_set(entity, "55", {"device_class": "battery", "unit_of_measurement": "%", "voltage": volt})
+        await hass.async_block_till_done()
+    assert saves == []
+    # Die laufende Ladung kennt noch keinen Stand: der gleiche Wert ist ihr erster Punkt und muss auf die Platte
+    notifier._sessions[_device_.id] = {"start": time.time(), "pts": []}
+    freezer.tick(timedelta(seconds=10))
+    hass.states.async_set(entity, "55", {"device_class": "battery", "unit_of_measurement": "%", "voltage": 99})
+    await hass.async_block_till_done()
+    assert len(saves) == 1 and notifier._sessions[_device_.id]["pts"] == [[time.time(), 55]]
+
+
+def test_step_writes_only_changes() -> None:
+    """Jede Änderung am Eintrag des Geräts wird gespeichert, unveränderte Meldungen nicht (Vergleich mit einer Kopie des ganzen Eintrags)."""
+    n = ChargeNotifier.__new__(ChargeNotifier)
+    n._chg, n._sessions, n._state, n._charges = {}, {}, {}, {}
+    n._may_record = lambda dev: True  # type: ignore[method-assign]
+    saves: list[int] = []
+    n._save = lambda: saves.append(1)  # type: ignore[method-assign]
+    levels = [40, 40, 30, 30, 55, 55, 70, 69, 69, 100, 100, 99, 99, 80, 80, 85, 60, 60, 100, 100]
+    for i, level in enumerate(levels * 20):
+        before = copy.deepcopy((n._state, n._charges))
+        saves.clear()
+        n.step("d", level, i * 60, OPTS)
+        assert bool(saves) == (before != (n._state, n._charges)), (i, level)
