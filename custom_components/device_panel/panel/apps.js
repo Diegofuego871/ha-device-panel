@@ -205,7 +205,7 @@ export class AppLauncher {
     this.host = host;
     this.h = deps;
     this.data = defaults();
-    this.ui = { edit: false, q: "", all: false, form: null, snack: null };
+    this.ui = { edit: false, q: "", form: null, snack: null };
     this.loaded = false;
     this.dirty = false;
   }

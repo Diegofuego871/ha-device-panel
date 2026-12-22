@@ -634,7 +634,7 @@ export class WizardUi {
   // Schritt 1: Integrationen
   integrationsHtml() {
     const { escape } = this.h;
-    const { data, d } = this.s;
+    const { data } = this.s;
     const total = data.devices.length;
     return `<h2 class="wz-h2">${escape(this.t("wzITitle"))}</h2><p class="wz-p">${escape(this.t("wzIText", data.integrations.length, total))}</p>
       ${this.searchHtml("integ", data.integrations.length >= SEARCH_MIN)}<div data-wz-list>${this.integListHtml()}</div>`;
@@ -958,7 +958,7 @@ export class WizardUi {
   // Schritt 6: Zusammenfassung
   doneHtml() {
     const { escape, mdi } = this.h;
-    const { d, data, opts } = this.s;
+    const { d, data } = this.s;
     const t = (k, ...a) => this.t(k, ...a);
     const types = new Set(this.afterIntegrations().map((x) => x.type));
     const typesOn = [...types].filter((k) => !d.exT.has(k)).length;
@@ -981,7 +981,7 @@ export class WizardUi {
   // --- Speichern ------------------------------------------------------------------
 
   values() {
-    const { d, base, opts, data } = this.s;
+    const { d, base } = this.s;
     const n = (k) => Number(String(d.v[k]).trim());
     const values = {
       exclude_integrations: [...d.exI].sort(),

@@ -633,7 +633,6 @@ export class RoutineUi {
     const t = (k, ...a) => this.t(k, ...a);
     const confirming = this.ui.confirmId === rt.id;
     const domain = rt.domain || this.domainOf(rt.entity_id);
-    const name = rt.entity_name || rt.entity_id;
     const running = rt.running && rt.due;
     let left;
     if (running) {

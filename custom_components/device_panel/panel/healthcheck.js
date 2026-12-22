@@ -398,7 +398,7 @@ export class HealthCheckUi {
       return `<label class="hc-chk${on ? "" : " off"}"><input type="checkbox" data-hc="f-case" data-kind="${k}" ${f.cases.includes(k) ? "checked" : ""} ${on ? "" : "disabled"}>
         <span class="hc-chk-t"><b>${escape(this.caseLabel(k))}</b>${on ? "" : `<small>${escape(this.t(`hcOff_${k}`))}</small>`}</span></label>`;
     }).join("");
-    dlg.innerHTML = `<form class="hc-form" data-hc-form novalidate>
+    dlg.innerHTML = `<form class="hc-form" novalidate>
       <div class="dlg-head"><span class="dlg-avatar app app-health">${mdi("heartPulse", 28)}</span><div class="dlg-title"><h2>${escape(this.t(f.id ? "hcEditTitle" : "hcAddTitle"))}</h2></div>
         <button type="button" class="dlg-close" data-hc="f-cancel" title="${escape(this.t("close"))}" aria-label="${escape(this.t("close"))}">${mdi("close", 18)}</button></div>
       <div class="dlg-body"><p class="dlg-note">${escape(this.t("hcFormHint"))}</p>

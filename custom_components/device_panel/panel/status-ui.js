@@ -782,7 +782,7 @@ export class StatusUi {
     const tickRow = `<div class="avail-ticks bh-ticks st-sys-ticks" data-st-ticks>${ticks
       .map((tk) => `<span class="${tk.minor ? "minor" : ""}" style="left:${tk.pos.toFixed(2)}%">${escape(tk.label)}</span>`)
       .join("")}<span class="now-label">${escape(this.t("stSysNow"))}</span></div>`;
-    return `<div class="st-sys-plot" data-st-plot="${escape(m.id)}"><svg class="bh-svg" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">${grid}<path class="bh-area" d="${area}"/><path class="bh-line" d="${line}" vector-effect="non-scaling-stroke"/></svg>${labels}</div>${tickRow}`;
+    return `<div class="st-sys-plot"><svg class="bh-svg" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">${grid}<path class="bh-area" d="${area}"/><path class="bh-line" d="${line}" vector-effect="non-scaling-stroke"/></svg>${labels}</div>${tickRow}`;
   }
 
   // Marken des Zeitstrahls je Zeitraum (die Hilfsfunktion des Panels kennt 24h, 7d, 30d, 90d, 180d und 365d)
@@ -897,7 +897,7 @@ export class StatusUi {
     const tickRow = `<div class="avail-ticks bh-ticks st-sys-ticks" data-st-ticks>${ticks
       .map((tk) => `<span class="${tk.minor ? "minor" : ""}" style="left:${tk.pos.toFixed(2)}%">${escape(tk.label)}</span>`)
       .join("")}<span class="now-label">${escape(this.t("stSysNow"))}</span></div>`;
-    return `<div class="st-sys-plot" data-st-plot="net"><svg class="bh-svg" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">${grid}${
+    return `<div class="st-sys-plot"><svg class="bh-svg" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">${grid}${
       inn.length ? `<path class="bh-area nw-a-in" d="${area}"/><path class="bh-line nw-l-in" d="${path(inn)}" vector-effect="non-scaling-stroke"/>` : ""
     }${out.length ? `<path class="bh-line nw-l-out" d="${path(out)}" vector-effect="non-scaling-stroke"/>` : ""}</svg>${labels}</div>${tickRow}`;
   }

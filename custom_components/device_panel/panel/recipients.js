@@ -36,7 +36,6 @@ export class RecipientGroupsUi {
     this.q = "";
     this.filter = "all";
     this.form = null; // offenes Formular: { id, name, members: [Dienste], error, saving }
-    this.reopenWizard = false;
   }
 
   t(key, ...args) {
@@ -202,7 +201,7 @@ export class RecipientGroupsUi {
   openForm(id = null) {
     const group = id ? this.own.find((g) => g.id === id) : null;
     if (!group && this.own.length >= this.max) return;
-    this.form = { id: group?.id || null, name: group?.name || "", members: [...(group?.members || [])], existing: [...(group?.members || [])], error: "", saving: false };
+    this.form = { id: group?.id || null, name: group?.name || "", members: [...(group?.members || [])], error: "", saving: false };
     this.renderForm(true);
     const dlg = this.formDlg;
     if (!dlg) return;

@@ -97,7 +97,6 @@ export class ProtocolUi {
     // und lassen den Filter aufheben oder wechseln (docs/mockups/protocol-filter-v1)
     this.s = {
       kind,
-      itemId: "",
       deviceId,
       name,
       // Zusammenhang der anderen Reiter: alles, alle Meldungen oder alle Routinen des Geräts (ohne Gerät: aller Geräte)
@@ -625,7 +624,7 @@ export class ProtocolUi {
     return out;
   }
 
-  magicRow(e, i, device) {
+  magicRow(e) {
     const s = this.s;
     const [res, tone] = this.magicResult(e);
     const key = `${e.id}|${e.at}`;
@@ -645,7 +644,7 @@ export class ProtocolUi {
         <span class="c-val${hasMsg ? " has-arrow" : ""}"><span>${this.esc(e.value || "–")}</span>${hasMsg ? `<span class="pr-arrow" aria-hidden="true">${this.h.mdi("chevronDown", 18)}</span>` : ""}</span></button>${msg}</div>`;
   }
 
-  routineRow(e, i, device) {
+  routineRow(e, i) {
     const [res, tone] = this.routineResult(e);
     const late = this.lateText(e);
     const src = this.t(`prSrc_${e.src}`) || e.src || "";
@@ -691,8 +690,7 @@ export class ProtocolUi {
       body.innerHTML = loading(this.systemHtml(d));
       return;
     }
-    const device = Boolean(s.deviceId && !s.item);
-    const rows = (d.entries || []).map((e, i) => (s.kind === "magic" ? this.magicRow(e, i, device) : this.routineRow(e, i, device))).join("");
+    const rows = (d.entries || []).map((e, i) => (s.kind === "magic" ? this.magicRow(e) : this.routineRow(e, i))).join("");
     const filtered = s.filter !== "all" || Boolean(s.q.trim());
     let empty = "";
     if (!d.entries.length) empty = `<p class="mg-empty">${this.esc(t(d.all || filtered ? "prEmpty" : "prNone"))}</p>`;
@@ -985,7 +983,7 @@ export class ProtocolUi {
         // "System" beginnt mit "Alle"; beim Verlassen kommt der vorherige Zeitraum zurück
         if (el.dataset.v === "system") Object.assign(s, { rangeBack: s.range, range: "all" });
         else if (s.kind === "system") s.range = s.rangeBack || "30d";
-        Object.assign(s, { kind: el.dataset.v, itemId: "", deviceId: next.deviceId, name: next.name, filter: "all", item: el.dataset.v === "magic" || el.dataset.v === "routine" ? next.itemId : "", pickOpen: false, items: [], q: "", limit: PAGE, data: null, loading: true, error: null, view: "list", trace: 0, open: new Set() });
+        Object.assign(s, { kind: el.dataset.v, deviceId: next.deviceId, name: next.name, filter: "all", item: el.dataset.v === "magic" || el.dataset.v === "routine" ? next.itemId : "", pickOpen: false, items: [], q: "", limit: PAGE, data: null, loading: true, error: null, view: "list", trace: 0, open: new Set() });
         window.clearTimeout(this._searchTimer);
         this.frame();
         this.load();

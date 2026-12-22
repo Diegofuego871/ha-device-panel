@@ -867,7 +867,6 @@ class DevicePanel extends HTMLElement {
     this._favLoaded = false;
     this._integrations = {};
     this._labels = [];
-    this._labelOrder = [];
     this._offset = 0;
     this._serverNow = null;
     this._fetchedAt = null;
@@ -2172,7 +2171,6 @@ class DevicePanel extends HTMLElement {
       this._integrations = result.integrations || {};
       // Labels (seit 2.155.0): die mit Geräten im Panel, dazu die eingerichteten in der Reihenfolge des Benutzers
       this._labels = Array.isArray(result.labels) ? result.labels : [];
-      this._labelOrder = Array.isArray(result.label_order) ? result.label_order : [];
       this._flakyOutages = result.flaky_outages || 3;
       this._batteryLow = result.battery_low;
       this._aiOn = result.ai_assessment === true;
@@ -2901,7 +2899,7 @@ class DevicePanel extends HTMLElement {
         <h3>${escape(t("viewTabCols"))}</h3><p class="dlg-note small">${escape(t("customizeHint"))}</p>
         <div class="vrow fixed"><span class="drag-h ph" aria-hidden="true"></span><span class="vl">${escape(t("colName"))}<small>${escape(t("colFixed"))}</small></span>
           <span class="eye dis" aria-hidden="true">${mdi("eye", 20)}</span></div>
-        <div class="vlist" data-vlist="cols">${this._orderRowsHtml(v.cols, COLUMNS, "cols")}</div>${reset("cols")}`;
+        <div class="vlist">${this._orderRowsHtml(v.cols, COLUMNS, "cols")}</div>${reset("cols")}`;
     }
     const pills = SORT_MOBILE.map((key) => {
       const on = v.sort === key;
@@ -2911,7 +2909,7 @@ class DevicePanel extends HTMLElement {
       <div class="vline"><span>${escape(t("sortDir"))}</span>${this._vseg("vdir", [["asc", `${mdi("arrowUp", 14)} ${escape(t("sortAsc"))}`], ["desc", `${mdi("arrowDown", 14)} ${escape(t("sortDesc"))}`]], v.dir)}</div>
       <h3>${escape(t("viewDisplay"))}</h3>${groups}
       <h3>${escape(t("viewFields"))}</h3><div class="vnote top">${escape(t("viewFieldsNote"))}</div>
-      <div class="vlist" data-vlist="fields">${this._orderRowsHtml(v.fields, CARD_FIELDS, "fields")}</div>${reset("sheet")}`;
+      <div class="vlist">${this._orderRowsHtml(v.fields, CARD_FIELDS, "fields")}</div>${reset("sheet")}`;
   }
 
   // Körper des Dialogs im Modus "Ansicht": Reiterleiste (nur mit beiden Reitern) und der gewählte Reiter
@@ -4816,7 +4814,7 @@ class DevicePanel extends HTMLElement {
     setHtml(dlg, `<div class="dd-card pu-card" role="dialog" aria-labelledby="pu-t"><b id="pu-t">${escape(t("puTitle"))}</b><small>${escape(t("puNote"))}</small>
       <div class="sub-tabs pu-quick" role="tablist">${quick.map(([k, label]) => `<button type="button" role="tab" class="sub-tab${pu.sel === k ? " on" : ""}" data-dlg="pu-q" data-v="${k}" aria-selected="${pu.sel === k}">${escape(t(label))}</button>`).join("")}</div>
       <label class="pu-field${bad ? " bad" : ""}"><span>${escape(t("puCustom"))}</span><input type="datetime-local" data-pu-field value="${escape(this._localInput(pu.until))}" aria-label="${escape(t("puCustom"))}"></label>
-      <div class="pu-res${bad ? " bad" : ""}" data-pu-res>${escape(bad ? t("pauseUntilPast") : pu.until > 0 ? t("puResult", this._fmtTime(pu.until, true, true)) : t("puResultNone"))}</div>
+      <div class="pu-res${bad ? " bad" : ""}">${escape(bad ? t("pauseUntilPast") : pu.until > 0 ? t("puResult", this._fmtTime(pu.until, true, true)) : t("puResultNone"))}</div>
       <button type="button" class="lnk" data-pu="none"${pu.until > 0 ? "" : " disabled"}>${escape(t("puNone"))}</button>
       <div class="dd-btns"><button type="button" class="dlg-btn" data-pu="cancel">${mdi("close", 18)}${escape(t("puCancel"))}</button><button type="button" class="dlg-btn primary" data-pu="apply"${bad ? " disabled" : ""}>${mdi("check", 18)}${escape(t("puApply"))}</button></div></div>`);
   }
@@ -12353,7 +12351,7 @@ class DevicePanel extends HTMLElement {
     }
   }
 
-  _versionRowHtml({ v, d, hacs, a, installed, latest, url, inProgress, restart, canInstall, beta, betaBlocked, preSwitch }) {
+  _versionRowHtml({ v, d, hacs, a, installed, latest, inProgress, restart, canInstall, beta, betaBlocked, preSwitch }) {
     const t = (k, ...x) => this._t(k, ...x);
     // Automatisch installieren ist wirklich aktiv (Schalter und tägliche Prüfung, gespeicherter Stand): bei "Aktuell" die Pille "Auto" hinter
     // dem Titel, wie die Pille "Beta" (2.38.0, docs/mockups/autoupdate-v1, Variante B; zuerst als Abzeichen mit kreisendem Ring, das war dem
@@ -12402,7 +12400,7 @@ class DevicePanel extends HTMLElement {
           ? `<button type="button" class="ver-btn primary" disabled>${mdi("verDownload", 16)}${escape(t("verUpdate"))}</button>`
           : "";
       const hint = betaBlocked
-        ? `<div class="ver-hint">${escape(t("verPreHint"))}<div class="ver-hint-acts">${preSwitch && preSwitch.deviceId ? `<button type="button" class="ver-hint-link" data-ver="hacs-device" data-device-id="${escape(preSwitch.deviceId)}">${escape(t("verPreHintLink"))}</button>` : ""}</div></div>`
+        ? `<div class="ver-hint">${escape(t("verPreHint"))}<div class="ver-hint-acts">${preSwitch && preSwitch.deviceId ? `<button type="button" class="ver-hint-link" data-ver="hacs-device">${escape(t("verPreHintLink"))}</button>` : ""}</div></div>`
         : "";
       const html = row(beta ? "upd beta" : "upd", beta ? "flask" : "verUp", t("verAvailable", latest), sub, `${notes}${checkBtn}${installBtn}`);
       // Etikett "Beta" in den Titel, Hinweis in den Kasten.
