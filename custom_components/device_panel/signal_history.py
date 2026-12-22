@@ -432,7 +432,8 @@ class SignalLog:
         keep_long = int(opts[CONF_SIGNAL_DAYS]) * 86400
         # prune() läuft jede Minute: Die Listen sind nach Zeit aufsteigend, also genügt meist der Blick auf den Anfang. Ganz durchgegangen wird
         # stündlich, bei geänderter Einstellung, nach dem Laden und nach forget() (eine zurückgestellte Uhr kann die Reihenfolge stören).
-        hourly = force or now - self._trimmed_at >= HOUR_SECONDS
+        # Der Betrag, weil _trimmed_at nach dem Zurückstellen in der Zukunft liegt und der stündliche Durchgang sonst bis dahin ausbliebe
+        hourly = force or abs(now - self._trimmed_at) >= HOUR_SECONDS
         full = hourly or self._sweep
         self._sweep = False
         for dev in list(self._blocks):

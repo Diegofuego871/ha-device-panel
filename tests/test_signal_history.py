@@ -7,6 +7,7 @@ import random
 import time
 from datetime import timedelta
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 from homeassistant.const import STATE_UNAVAILABLE
@@ -85,6 +86,34 @@ def test_prune_skips_what_has_not_expired_with_the_same_result(hass: HomeAssista
     same = [store["a"] for store in stores]
     log.prune(base + 60)
     assert all(store["a"] is rows for store, rows in zip(stores, same, strict=True))
+
+
+def test_a_clock_set_back_does_not_stop_the_hourly_clean_up(hass: HomeAssistant) -> None:
+    """Uhr beim Laden drei Tage voraus, dann richtig gestellt: Abgelaufenes fällt trotz des Blocks aus der Zukunft am Anfang stündlich weg."""
+    log = SignalLog(hass)
+    base = 1_800_000_000.0
+    ahead = base + 3 * 86400
+    log.load({"kind": {"a": "dbm"}, "blocks": {"a": [[ahead - 300, -70.0, -80.0, -60.0]]}}, ahead)
+    now = base
+    for _ in range(3 * 288):
+        log.record("a", "dbm", -70.0, now)
+        log.prune(now)
+        now += BLOCK_SECONDS
+    assert all(b[0] >= now - signal_history.KEEP_BLOCKS - 2 * HOUR_SECONDS for b in log._blocks["a"])
+
+
+def test_the_size_is_checked_once_an_hour(hass: HomeAssistant) -> None:
+    """Die teure Grössenprüfung: einmal beim Laden, dann stündlich, nach einem Rücksprung der Uhr ein einziges Mal zusätzlich."""
+    log = SignalLog(hass)
+    base = 1_800_000_000.0
+    with patch.object(SignalLog, "_trim") as trim:
+        log.load({}, base)
+        for minute in range(1, 180):
+            log.prune(base + minute * 60)
+        assert trim.call_count == 3
+        for minute in range(1, 60):
+            log.prune(base - 86400 + minute * 60)
+        assert trim.call_count == 4
 
 
 def test_blocks_hours_and_gaps(hass: HomeAssistant) -> None:
