@@ -61,6 +61,21 @@ async function open(query = "", path = "ha-sim.html?lang=de&theme=light") {
   await done("Status");
 }
 
+// Protokoll "System": fragt nicht im verdeckten Tab, und nicht nach dem Schliessen
+{
+  const { p, ev, done } = await open();
+  const calls = () => p.evaluate(() => window.__wsCalls.filter((m) => m.type === "device_panel/protocol_get").length);
+  await ev(`h._protocol.open({ kind: "system" }); await sl(600);`);
+  let n = await calls();
+  await ev(`h._protocol.pollOnce(); await sl(200);`);
+  check("Protokoll: sichtbar fragt es nach", (await calls()) === n + 1);
+  n = await calls();
+  await ev(`Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true }); h._protocol.pollOnce(); await sl(200); delete document.visibilityState;`);
+  check("Protokoll: verdeckt fragt es nicht nach", (await calls()) === n);
+  check("Protokoll: vom Browser geschlossen, kein Takt mehr", await ev(`r.querySelector("dialog.proto-dlg").close(); await sl(100); return h._protocol._poll == null`));
+  await done("Protokoll");
+}
+
 // iframe-Panel (Home Assistant vor 2026.9): das Fenster von Home Assistant bleibt stehen, der Rahmen verschwindet beim Verlassen des Panels
 {
   const { p, done } = await open("&iframe=1");

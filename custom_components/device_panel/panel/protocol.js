@@ -142,6 +142,7 @@ export class ProtocolUi {
 
   pollOnce() {
     const dlg = this.dlg;
+    if (document.visibilityState === "hidden") return;
     // Läuft gerade ein sichtbares Laden, überholte die stille Nachfrage es, und die Ladeanzeige bliebe stehen
     if (!this.s || this.s.loading || this.s.kind !== "system" || !dlg?.open || this.s.view !== "list" || this.host._dlgBusy?.(dlg)) return;
     this.load(true);
@@ -216,6 +217,7 @@ export class ProtocolUi {
     dlg.addEventListener("close", () => {
       if (!dlg.open) {
         window.clearTimeout(this._searchTimer);
+        this.stopPoll();
         this.s = null;
       }
     });
