@@ -8,13 +8,12 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
-import pytest
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import async_fire_time_changed, async_mock_service
 
-from custom_components.device_panel import push, status
+from custom_components.device_panel import push
 from custom_components.device_panel.const import DATA_ROUTINES
 
 from .test_outage_notify import _device, setup  # noqa: F401  (Fixture "setup")

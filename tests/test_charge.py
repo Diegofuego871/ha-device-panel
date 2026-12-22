@@ -283,7 +283,6 @@ async def test_integration_own_full_and_rise(hass: HomeAssistant) -> None:
     assert by_name["Hue-Lampe"]["charge_default"]["full"] == 100 and by_name["Hue-Lampe"]["charge_default"]["full_integration"] is None
     # Prüfung der Zuordnung
     import pytest  # noqa: PLC0415
-    import pytest  # noqa: PLC0415
     import voluptuous as vol  # noqa: PLC0415
 
     assert charge_map("charge_full")({"zha": 95}) == {"zha": 95} and charge_map("charge_full")(None) == {}
@@ -480,8 +479,6 @@ def test_eta_in_charging_dict(hass: HomeAssistant) -> None:
 
 async def test_capacity_and_power(hass: HomeAssistant) -> None:
     """Akku-Kapazität am Gerät (2.203.0): Speichern, ungültige Werte, "rechargeable", geschätzte Leistung ins Akku, Zurücksetzen mit der Lademeldung."""
-    import pytest  # noqa: PLC0415
-    import voluptuous as vol  # noqa: PLC0415
     from custom_components.device_panel.devices import (  # noqa: PLC0415
         _charging, async_device_overrides, async_list_devices, async_reset_device_settings, device_settings, valid_charge_wh,
     )
@@ -530,17 +527,6 @@ async def test_rechargeable_by_device_charge_or_live(hass: HomeAssistant) -> Non
     await async_set_device_settings(hass, b.id, charge_live=True)
     listed = {d["name"]: d for d in (await async_list_devices(hass))["devices"]}
     assert listed["Schloss A"]["rechargeable"] is True and listed["Schloss B"]["rechargeable"] is True and listed["Schloss C"]["rechargeable"] is False
-
-
-def _notifier() -> ChargeNotifier:
-    n = ChargeNotifier.__new__(ChargeNotifier)
-    n._chg, n._sessions = {}, {}
-    n._state = {}
-    n._charges = {}
-    n._save = lambda: None  # type: ignore[method-assign]
-    n._may_record = lambda dev: True  # type: ignore[method-assign]
-    n._level_logged = {}
-    return n
 
 
 def test_charge_recorded_when_full() -> None:

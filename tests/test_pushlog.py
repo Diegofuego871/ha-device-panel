@@ -5,7 +5,6 @@ from __future__ import annotations
 import time
 
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import entity_registry as er  # noqa: F401
 from pytest_homeassistant_custom_component.common import async_mock_service
 
 from custom_components.device_panel import activity, devicelog, push, push_log

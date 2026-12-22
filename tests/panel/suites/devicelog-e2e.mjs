@@ -9,10 +9,6 @@ const b = await chromium.launch(launchOptions);
 let ok = true;
 const check = (l, c, i = "") => { ok &&= !!c; console.log(`${c ? "PASS" : "FAIL"} ${l}${i ? " - " + i : ""}`); };
 const R = `document.querySelector("device-panel").shadowRoot`;
-const TEXTS_OLD = {
-  de: { title: "Protokoll", device: "Protokoll des Geräts", all: "Alle Meldungen", allR: "Alle Routinen", recovered: "Wieder normal", copied: "Kopiert", err: "konnte nicht geladen werden", traceCopy: "Trace kopieren", of: (n, m) => `${n} von ${m} Einträgen`, back: "Zurück" },
-  en: { title: "History", device: "History of the device", all: "All messages", allR: "All routines", recovered: "Back to normal", copied: "Copied", err: "could not be loaded", traceCopy: "Copy trace", of: (n, m) => `${n} of ${m} entries`, back: "Back" },
-};
 const TEXT = {
   de: { title: "Protokoll", all: "Alles", devices: "Alle Geräte", pickMagic: "Meldung", outage: "Ausfall", battery: "Batterie", updates: "Updates", back: "Zurück", pushSent: "gesendet" },
   en: { title: "History", all: "All", devices: "All devices", pickMagic: "Message", outage: "Outage", battery: "Battery", updates: "Updates", back: "Back", pushSent: "sent" },

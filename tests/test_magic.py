@@ -83,7 +83,7 @@ async def test_validation(hass: HomeAssistant, setup) -> None:  # noqa: F811
     device = _device(hass, "Klima")
     other = _device(hass, "Anderes")
     temp = _sensor(hass, device, "temp", "14.2", "temperature", "°C")
-    foreign = _sensor(hass, other, "x", "1")
+    _sensor(hass, other, "x", "1")
     magic_push = hass.data[DATA_MAGIC]
     for bad in (
         {**_rule(device, temp), "value": None},  # über/unter ohne Zahl

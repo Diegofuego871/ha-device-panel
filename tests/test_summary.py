@@ -161,8 +161,6 @@ async def test_availability_sensor_for_the_dashboard_cards(hass: HomeAssistant, 
 
 
 def entry_unrecorded(hass: HomeAssistant, entity_id: str) -> frozenset[str]:
-    from homeassistant.helpers.entity_component import EntityComponent  # noqa: F401
-
     ent = hass.data["sensor"].get_entity(entity_id)
     return ent._unrecorded_attributes
 

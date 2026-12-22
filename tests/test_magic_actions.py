@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 import voluptuous as vol
 from homeassistant.core import Event, HomeAssistant
-from pytest_homeassistant_custom_component.common import async_fire_time_changed, async_mock_service
+from pytest_homeassistant_custom_component.common import async_mock_service
 
 from custom_components.device_panel import magic as magic_module
 from custom_components.device_panel.const import DATA_MAGIC, DATA_ROUTINES, DOMAIN, MAGIC_ACTION_PREFIX

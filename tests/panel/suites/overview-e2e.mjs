@@ -11,7 +11,6 @@ const T = {
   de: { general: "Allgemein", lanes: { outage: ["Ausfall", "Push|Anhaltend|Wieder online|Sammelausfall"], battery: ["Batterie schwach", "Push|Anhaltend"], charge: ["Laden", "Push"], new: ["Neue Geräte", "Push|Anhaltend"], updates: ["Updates", "Push"] } },
   en: { general: "General", lanes: { outage: ["Outage", "Push|Persistent|Back online|Group outage"], battery: ["Low battery", "Push|Persistent"], charge: ["Charging", "Push"], new: ["New devices", "Push|Persistent"], updates: ["Updates", "Push"] } },
 };
-const PUSH_KEY = { outage: "notify_outage", battery: "battery_push", charge: "notify_charge", new: "notify_new", updates: "notify_updates" };
 for (const lang of ["de", "en"]) for (const mobile of [false, true]) {
   const T_ = T[lang];
   const tag = `${lang}/${mobile ? "mobile" : "desktop"}`;

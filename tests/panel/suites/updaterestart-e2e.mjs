@@ -24,7 +24,6 @@ for (const lang of ["de", "en"]) {
     const tap = async (sel) => { const h = await handle(sel); if (!h) throw new Error("fehlt: " + sel); await h.scrollIntoViewIfNeeded(); if (mobile) await h.tap(); else await h.click(); };
     const wait = (code) => f.waitForFunction(new Function(`const r=${R};` + code), null, { timeout: 5000 }).then(() => true, () => false);
     const restarts = () => p.evaluate(() => window.__services.filter((s) => s.domain === "homeassistant" && s.service === "restart").length);
-    const D = "dialog.updapp-dlg";
     await ev(`r.host._updApp.open()`);
     await wait(`return r.querySelector("dialog[open] .dlg-acts")`);
     const dlgSel = await ev(`return r.querySelector("dialog[open] .ua-pw")?.closest("dialog")?.className || ""`);

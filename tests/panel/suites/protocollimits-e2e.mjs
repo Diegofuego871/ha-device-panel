@@ -16,7 +16,6 @@ const TEXT = {
 };
 const KEYS = ["protocol_max_mb", "protocol_max_entries", "log_max_mb", "log_max_entries"];
 const HIST = ["availability_keep_days", "availability_max_mb", "signal_keep_days", "signal_max_mb", "push_keep_days", "push_max_mb"];
-const DAY = 86400;
 
 for (const lang of ["de", "en"]) {
   const T = TEXT[lang];
