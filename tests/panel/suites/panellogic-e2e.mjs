@@ -74,6 +74,15 @@ const ROUTINE = `const ent = (id, domain, actions) => ({ entity_id: id, name: id
   await done("Ziel entfernen");
 }
 
+// Ein zweites Ziel begonnen und ohne Entität verlassen: wieder die Einzelseite
+{
+  const { ev, done } = await open();
+  const res = await ev(`${ROUTINE} await u.addTarget(); click({ rt: "tg-edit", i: "0" }); await sl(50); const one = [u.wiz.draft.tg.length, u.targets().map((x) => x.entity_id).join(), u.wiz.step];
+    await u.addTarget(); await choose("B", "light.b"); click({ rt: "tg-edit", i: "0" }); await sl(50); return [...one, u.wiz.draft.tg.length, u.targets().map((x) => x.entity_id).join(), u.wiz.cur, u.wiz.draft.entity_id];`);
+  check("Routine: unfertiges zweites Ziel fällt ganz weg, zwei fertige bleiben bearbeitbar", JSON.stringify(res) === '[0,"light.a",1,2,"light.a,light.b",0,"light.a"]', JSON.stringify(res));
+  await done("Zweites Ziel");
+}
+
 await b.close();
 console.log(ok ? "ALL PASSED" : "SOME FAILED");
 process.exit(ok ? 0 : 1);

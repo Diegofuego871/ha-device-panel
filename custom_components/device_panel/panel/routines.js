@@ -2300,8 +2300,11 @@ export class RoutineUi {
           this.removeTarget(w.cur);
           if (i > w.cur) i -= 1;
         }
-        w.draft.tg = this.targets();
-        this.loadTarget(i);
+        // Blieb nur ein Ziel, ist die Liste leer (Einzelseite) und bleibt es
+        if (w.draft.tg.length) {
+          w.draft.tg = this.targets();
+          this.loadTarget(i);
+        }
         this.ensureDevice(w.draft.device_id).catch(() => {}).then(() => {
           if (this.wiz === w) this.paint();
         });
