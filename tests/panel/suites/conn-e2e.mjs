@@ -161,7 +161,7 @@ for (const lang of ["de", "en"]) {
     await wait(`return !!r.querySelector("dialog.settings .set-sec")`);
     await tap('[data-set="section"][data-id="devices"]');
     await tap('[data-set="subtab"][data-key="devset"]');
-    check(`[${tag}] Übersicht in "Pro Gerät"`, (await text('[data-key="connection:p"]') === "" || true) && (await ev(`return [...r.querySelectorAll(".ovr-opt .opt-label")].map(e=>e.textContent).includes(${JSON.stringify(T.ovrTitle)}) && !!r.querySelector('[data-key="connection:p"]')`)));
+    check(`[${tag}] Übersicht in "Pro Gerät"`, await ev(`return [...r.querySelectorAll(".ovr-opt .opt-label")].map(e=>e.textContent).includes(${JSON.stringify(T.ovrTitle)}) && !!r.querySelector('[data-key="connection:p"]')`));
     await tap('[data-key="connection:p"]');
     check(`[${tag}] zum Zurücksetzen markiert`, (await ev(`return r.querySelector('[data-key="connection:p"]').closest(".ovr-row").querySelector(".ovr-val").textContent.replace(/\\s+/g," ").trim()`)) === T.ovrBack && (await text("dialog.settings .set-count")) === T.one);
     await tap('dialog.settings [data-set="save"]');

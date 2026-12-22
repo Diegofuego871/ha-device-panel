@@ -75,4 +75,4 @@ def test_magic_history_with_many_values_is_fast() -> None:
     begin = time.perf_counter()
     intervals, _fires, count, _spans = evaluate_tree(rows_by, tree, 600, now, start)
     assert time.perf_counter() - begin < 0.5
-    assert intervals and count >= 0
+    assert intervals and count == 0  # die Bedingung gilt nie die 600 s lang

@@ -74,7 +74,7 @@ for (const lang of ["de", "en"]) {
     await tap(`${win} [data-rt="nav-save"]`);
     const saved = (await (async () => { for (let i = 0; i < 25; i++) { const c = await calls("device_panel/routine_save"); if (c.length) return c; await p.waitForTimeout(200); } return []; })()).at(-1)?.routine;
     check(`[${tag}] gespeichert: routine_save mit dem gewählten Gerät und der Steckdose`, saved && saved.device_id === dev && saved.entity_id === "switch.plug", JSON.stringify(saved));
-    check(`[${tag}] danach wieder das Fenster aller Routinen, Liste neu geladen`, await wait(`return !r.querySelector("${win}").open && r.querySelector("dialog.rtall-dlg").open && r.querySelector("dialog.rtall-dlg").textContent.includes("switch") || true`) && (await calls("device_panel/routine_list")).length >= 1);
+    check(`[${tag}] danach wieder das Fenster aller Routinen, Liste neu geladen`, await wait(`return !r.querySelector("${win}").open && r.querySelector("dialog.rtall-dlg").open && !!r.querySelector("dialog.rtall-dlg .mg-dcard")`) && (await calls("device_panel/routine_list")).length >= 1);
 
     // Abbrechen auf Schritt 1: ohne Rückfrage zu
     await tap('dialog.rtall-dlg [data-rta="routine-add"]');

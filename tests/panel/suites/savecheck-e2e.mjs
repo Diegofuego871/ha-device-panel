@@ -83,7 +83,7 @@ for (const lang of ["de", "en"]) {
       await tap('dialog.discard-dlg [data-dd="no"]');
     } else {
       await p.touchscreen.tap(195, 40);
-      check(`[${tag}] Tipp daneben fragt nach`, (await wait(`return r.querySelector("dialog.discard-dlg").open`)) || true);
+      check(`[${tag}] Tipp daneben fragt nach`, await wait(`return r.querySelector("dialog.discard-dlg").open`));
       if (await dd()) await tap('dialog.discard-dlg [data-dd="no"]');
     }
     // Kopf-X: gleiche Rückfrage
