@@ -157,12 +157,6 @@ export class HealthCheckUi {
 
   // ----- Kapitel in den Einstellungen (Überwachung und Meldungen) -----
 
-  stateOf(i) {
-    if (i.log?.state) return i.log.state;
-    const s = i.status;
-    return s ? (s.result !== "ok" ? "fail" : s.sent !== "ok" && !s.test ? "report" : "ok") : null;
-  }
-
   summaryHtml() {
     const { escape, mdi } = this.h;
     const n = this.items.length;

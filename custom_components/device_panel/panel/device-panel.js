@@ -9354,8 +9354,6 @@ class DevicePanel extends HTMLElement {
       } else if (action === "routine-reload") {
         all.error = null;
         this._loadRtAll();
-      } else if (action === "routine-device") {
-        this._openDevice(btn.dataset.device, "routine");
       } else if (action === "routine-filter") {
         all.filter = btn.dataset.v;
         all.sopen = {};
@@ -9618,10 +9616,6 @@ class DevicePanel extends HTMLElement {
     if (action === "magic-reload") {
       all.error = null;
       this._loadMagicAll();
-      return;
-    }
-    if (action === "magic-device") {
-      this._openDevice(btn.dataset.device, "magic");
       return;
     }
     // Filter, Karte ein- oder ausklappen (seit 2.13.0): nur Anzeige, kein Server
@@ -11268,7 +11262,6 @@ class DevicePanel extends HTMLElement {
         // und eine Integration (leer = zurück zur Liste).
         if (action === "tab" || action === "goto") {
           st.tab = btn.dataset.key;
-          if (btn.dataset.sub) st.sub.battery = btn.dataset.sub;
           st.integ = null;
           st.label = null;
           if (btn.dataset.filter) st.integFilter = btn.dataset.filter;

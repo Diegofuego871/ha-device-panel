@@ -1186,9 +1186,8 @@ export class WizardUi {
     const dlg = this.dlg;
     if (dlg?.open) dlg.close();
     this.host._apps?.paintDots();
-    // Die Liste richtet sich nach den neuen Ausschlüssen; eine offene Einstellungsseite liest ihre Werte neu
+    // Die Liste richtet sich nach den neuen Ausschlüssen
     this.host._fetch(true);
-    this.host._settingsReload?.();
     // Nach dem Abschluss die Lernseite (seit 2.223.0): sie trägt den Kopf "Einrichtung abgeschlossen" und ersetzt die Meldung. Der Assistent gilt
     // schon als beendet, auch wenn sie nie angesehen oder gleich geschlossen wird.
     if (this.host._learn) this.host._learn.open("wizard");

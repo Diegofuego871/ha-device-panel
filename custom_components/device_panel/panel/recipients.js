@@ -348,10 +348,6 @@ export class RecipientGroupsUi {
     });
     formDlg.addEventListener("input", (ev) => this.onInput(ev.target));
     formDlg.addEventListener("change", (ev) => this.onInput(ev.target));
-    formDlg.addEventListener("submit", (ev) => {
-      ev.preventDefault();
-      this.save();
-    });
     formDlg.addEventListener("close", () => {
       this.form = null;
     });
