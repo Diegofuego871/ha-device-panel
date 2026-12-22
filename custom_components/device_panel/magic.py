@@ -1304,7 +1304,8 @@ class MagicPush:
         rule_id, _, index = action.removeprefix(MAGIC_ACTION_PREFIX).rpartition("_")
         rule = self._rules.get(rule_id)
         # Die Art kommt aus der gespeicherten Regel, nie aus dem Ereignis: eine gefälschte Kennung löst nichts aus, was nicht eingestellt ist
-        if rule is None or not index.isdigit() or int(index) >= len(rule.get("push_actions") or []):
+        # Mit den vergebenen Nummern vergleichen statt umwandeln: int() wirft bei hochgestellten Ziffern und bei sehr langen Zahlen
+        if rule is None or index not in {str(i) for i in range(len(rule.get("push_actions") or []))}:
             return
         self.hass.async_create_task(self._async_do_action(rule, rule["push_actions"][int(index)]))
 

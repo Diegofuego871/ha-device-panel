@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 import voluptuous as vol
-from homeassistant.core import HomeAssistant
+from homeassistant.core import Event, HomeAssistant
 from pytest_homeassistant_custom_component.common import async_fire_time_changed, async_mock_service
 
 from custom_components.device_panel import magic as magic_module
@@ -160,6 +160,19 @@ async def test_forged_actions_do_nothing(hass: HomeAssistant, setup, freezer) ->
         hass.bus.async_fire("mobile_app_notification_action", {"action": action})
     await hass.async_block_till_done()
     assert switch_calls == [] and len(calls) == 1
+
+
+async def test_forged_button_number_raises_nothing(hass: HomeAssistant, setup, freezer) -> None:  # noqa: F811
+    """Hochgestellte Ziffern und überlange Zahlen: keine Ausnahme im Zuhörer und keine Wirkung, die echte Nummer wirkt weiter."""
+    _calls, rule, _r, _d, _t = await _fire_rule(hass, freezer)
+    magic = hass.data[DATA_MAGIC]
+    for index in ("\u00b2", "9" * 5000, "", "-1"):
+        magic._on_action(Event("mobile_app_notification_action", {"action": f"{MAGIC_ACTION_PREFIX}{rule['id']}_{index}"}))
+    await hass.async_block_till_done()
+    assert magic._reminders == {}
+    _tap(hass, rule, 1)
+    await hass.async_block_till_done()
+    assert rule["id"] in magic._reminders
 
 
 async def test_deleting_the_rule_drops_its_reminder(hass: HomeAssistant, setup, freezer) -> None:  # noqa: F811
