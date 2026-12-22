@@ -6433,6 +6433,8 @@ class DevicePanel extends HTMLElement {
       this._aiDraft.set(id, q);
     }
     st.asking = null;
+    // Inzwischen ist ein anderes Gerät offen: die Antwort ist gemerkt, sein Fenster nicht neu aufbauen (Getipptes ginge verloren)
+    if (this._detailId !== id) return;
     this._devForce = true;
     this._renderDevice();
   }
@@ -6481,6 +6483,7 @@ class DevicePanel extends HTMLElement {
       const detail = code === "failed" && err.message ? String(err.message).slice(0, 300) : "";
       this._ai.set(id, { state: "error", error: known.includes(code) ? this._t(`aiErr_${code}`) : errText(err), detail });
     }
+    if (this._detailId !== id) return; // wie in _aiAsk
     this._devForce = true;
     this._renderDevice();
   }

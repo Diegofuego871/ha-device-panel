@@ -21,6 +21,30 @@ async function open(query = "", path = "ha-sim.html?lang=de&theme=light") {
   return { ctx, p, f, ev, done };
 }
 
+// KI-Antwort zu Gerät A, während im Fenster von Gerät B getippt wird
+{
+  const { ev, done } = await open();
+  const res = await ev(`h._openDevice(h._devices[0].id); await sl(300);
+    const a = h._detailId; const call = h._hass.callWS;
+    h._hass.callWS = async (m) => { if (/ai_(assess|ask)$/.test(m.type)) { await sl(400); return { title: "T", text: "Antwort", source: "s", at: 1, next: [] }; } return call(m); };
+    const out = {};
+    for (const [name, run] of [["assess", () => h._aiAssess(a)], ["ask", () => h._aiAsk(a, "Warum?")]]) {
+      h._openDevice(a); await sl(150);
+      const wait = run();
+      h._closeDevice(); await sl(50); h._openDevice(h._devices[1].id); await sl(150); h._devForce = false;
+      let forced = 0; const draw = h._renderDevice.bind(h);
+      h._renderDevice = (...x) => { if (h._devForce) forced++; return draw(...x); };
+      await wait; h._renderDevice = draw;
+      out[name] = [forced, h._devForce, h._ai.get(a)?.state, h._ai.get(a)?.asks?.length || 0];
+      h._devForce = false;
+      h._closeDevice(); await sl(50);
+    }
+    h._hass.callWS = call; return out;`);
+  check("KI-Einschätzung: das andere Gerät wird nicht neu aufgebaut, die Antwort ist gemerkt", JSON.stringify(res.assess) === '[0,false,"done",0]', JSON.stringify(res.assess));
+  check("KI-Rückfrage: ebenso", JSON.stringify(res.ask) === '[0,false,"done",1]', JSON.stringify(res.ask));
+  await done("KI");
+}
+
 // Laden "Anstieg": das Popup zeichnet neu, während die Zahl getippt wird
 {
   const { ev, done } = await open("&charge=1");
