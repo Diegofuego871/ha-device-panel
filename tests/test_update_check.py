@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 import pytest
@@ -12,7 +13,7 @@ from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
 
 from custom_components.device_panel import update_check
-from custom_components.device_panel.const import CONF_UPDATE_CHECK, DOMAIN, EMOJI_KEYS, NOTIFY_TOPICS
+from custom_components.device_panel.const import CONF_UPDATE_CHECK, DATA_BATTERY, DOMAIN, EMOJI_KEYS, NOTIFY_TOPICS
 
 from .conftest import REAL_GET_JSON
 
@@ -41,6 +42,33 @@ def test_version_order() -> None:
     assert cmp("0.4.0rc1", "0.4.0b9") == 1
     assert cmp("v0.4.0", "0.4.0") == 0
     assert update_check.is_prerelease("0.4.0b1") and not update_check.is_prerelease("0.4.0")
+
+
+async def test_a_slow_github_does_not_hold_up_changed_options(hass: HomeAssistant, entry, monkeypatch) -> None:
+    """Eine geänderte Einstellung wirkt sofort, auch wenn GitHub nicht antwortet (10 s je Abfrage); die Meldung wird danach nachgeführt."""
+    hass.data.pop(update_check._CACHE_KEY, None)
+    answer = asyncio.Event()
+    asked: list[str] = []
+    done: list[str] = []
+
+    async def slow(_hass, url):
+        asked.append(url)
+        await answer.wait()
+        return None, "Timeout"
+
+    async def changed() -> None:
+        done.append("battery")
+
+    monkeypatch.setattr(update_check, "_async_get_json", slow)
+    monkeypatch.setattr(hass.data[DATA_BATTERY], "async_options_changed", changed)
+    hass.config_entries.async_update_entry(entry, options={**entry.options, CONF_UPDATE_CHECK: True, "battery_low": 30})
+    for _ in range(50):
+        await asyncio.sleep(0)
+        if asked:
+            break
+    assert asked and done == ["battery"]
+    answer.set()
+    await hass.async_block_till_done()
 
 
 async def test_new_release_is_reported(hass: HomeAssistant, entry, hass_ws_client, github_offline) -> None:
