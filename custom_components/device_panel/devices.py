@@ -615,6 +615,10 @@ def _thread_kind(row: dict[str, Any]) -> str:
     return "router"
 
 
+# Vorgabe der Ableitungen unten: thread_info selbst holen. Die Geräteliste gibt ihr einmal geholtes Ergebnis mit (Home Assistant sucht den Knoten linear)
+_LOOKUP: Any = object()
+
+
 def thread_info(hass: HomeAssistant, device: dr.DeviceEntry) -> dict[str, Any] | None:
     """
     Rolle und Nachbarn eines Thread-Geräts (seit 2.230.0): {"role": router|leader|end|sleepy|reed|None, "bridge": bool, "mode": "parent"|
@@ -668,11 +672,11 @@ def thread_info(hass: HomeAssistant, device: dr.DeviceEntry) -> dict[str, Any] |
     return {"role": role, "bridge": bool(getattr(node, "is_bridge_device", False)), "mode": "parent" if ends else "neighbors", "rows": rows}
 
 
-def _thread_role_of(hass: HomeAssistant, device: dr.DeviceEntry, domains: Any) -> str | None:
+def _thread_role_of(hass: HomeAssistant, device: dr.DeviceEntry, domains: Any, info: Any = _LOOKUP) -> str | None:
     """Rolle für die Zeile "Verbindung" der Liste: "bridge" für eine Bridge, sonst die Rolle im Thread-Netz; None ohne Matter oder Thread."""
     if "matter" not in domains:
         return None
-    info = thread_info(hass, device)
+    info = thread_info(hass, device) if info is _LOOKUP else info
     if info is None:
         return None
     return "bridge" if info["bridge"] else info["role"]
@@ -684,30 +688,30 @@ def thread_listeners(hass: HomeAssistant, device: dr.DeviceEntry) -> list[dict[s
     return [{**r, "rssi": r["rssi"]} for r in info["rows"] if r["rssi"] is not None] if info else []
 
 
-def thread_parent_addr(hass: HomeAssistant, device: dr.DeviceEntry) -> str | None:
+def thread_parent_addr(hass: HomeAssistant, device: dr.DeviceEntry, info: Any = _LOOKUP) -> str | None:
     """Die Thread-Adresse des Routers, an dem ein Thread-Endgerät hängt, solange sein Name unbekannt ist (für die Kachel "Verbunden über"); sonst None."""
-    info = thread_info(hass, device)
+    info = thread_info(hass, device) if info is _LOOKUP else info
     if not info or info["mode"] != "parent":
         return None
     row = next((r for r in info["rows"] if not r["child"] and r["rssi"] is not None), None)
     return row["addr"] if row and not row["known"] else None
 
 
-def thread_parent_id(hass: HomeAssistant, device: dr.DeviceEntry) -> str | None:
+def thread_parent_id(hass: HomeAssistant, device: dr.DeviceEntry, info: Any = _LOOKUP) -> str | None:
     """Kennung des Geräts in Home Assistant, an dem ein Thread-Endgerät hängt (für den Link im Popup); None, wenn es keines ist (Border Router) oder unbekannt."""
-    info = thread_info(hass, device)
+    info = thread_info(hass, device) if info is _LOOKUP else info
     if not info or info["mode"] != "parent":
         return None
     row = next((r for r in info["rows"] if not r["child"] and r["rssi"] is not None), None)
     return row["device_id"] if row else None
 
 
-def thread_neighbor(hass: HomeAssistant, device: dr.DeviceEntry) -> dict[str, Any] | None:
+def thread_neighbor(hass: HomeAssistant, device: dr.DeviceEntry, info: Any = _LOOKUP) -> dict[str, Any] | None:
     """
     Der stärkste Nachbar eines Thread-Routers, der selbst ein Router ist (kein angehängtes Gerät), für die Kachel "Stärkster Nachbar" (seit 2.233.0):
     {"name", "id"} (Kennung des Geräts in Home Assistant oder None). Ein Router hat keinen einzelnen Elternteil, darum steht es nicht unter "via".
     """
-    info = thread_info(hass, device)
+    info = thread_info(hass, device) if info is _LOOKUP else info
     if not info or info["mode"] != "neighbors":
         return None
     row = next((r for r in info["rows"] if not r["child"] and r["rssi"] is not None), None)
@@ -2314,6 +2318,7 @@ async def async_list_devices(hass: HomeAssistant, log: Any = None) -> dict[str, 
         battery_last = None
         if online is False and bat_fields["battery"] is None and bat_fields["has_battery"] and (bat_entity := battery_entity(hass, entries)):
             battery_last = await async_last_known(hass, bat_entity, now_ts)
+        thread = thread_info(hass, device) if "matter" in domains else None
         auto_conn = _connection(device, domains, entries, signal, iot_classes)
         manual_conn = connection_overrides(hass).get(device.id)
         # Pro Integration festgelegt (nach der primären Integration, wie die Batterie).
@@ -2404,16 +2409,16 @@ async def async_list_devices(hass: HomeAssistant, log: Any = None) -> dict[str, 
                 "via": via,
                 # Kennung des Geräts hinter "Verbunden über" (Thread seit 2.231.0, Bluetooth seit 2.232.0), damit ein Tipp darauf dorthin führt; None sonst
                 "via_id": (
-                    thread_parent_id(hass, device) if _source == "thread" else ble_receiver_device_id(hass, device) if _source == "ble" else None
+                    thread_parent_id(hass, device, thread) if _source == "thread" else ble_receiver_device_id(hass, device) if _source == "ble" else None
                 )
                 if via
                 else None,
                 # Thread-Adresse des Routers hinter "Verbunden über", solange sein Name unbekannt ist (seit 2.235.0)
-                "via_addr": thread_parent_addr(hass, device) if via and _source == "thread" else None,
+                "via_addr": thread_parent_addr(hass, device, thread) if via and _source == "thread" else None,
                 # Stärkster Nachbar eines Thread-Routers (seit 2.233.0): {"name", "id"} oder None
-                "thread_neighbor": thread_neighbor(hass, device) if _source == "thread" else None,
+                "thread_neighbor": thread_neighbor(hass, device, thread) if _source == "thread" else None,
                 # Rolle im Thread-Netz (seit 2.230.0): router, leader, end, sleepy, reed oder bridge; None ohne Thread
-                "thread_role": _thread_role_of(hass, device, domains),
+                "thread_role": _thread_role_of(hass, device, domains, thread),
                 **bat_fields,
                 "battery_last": battery_last,
                 # Ausfall- und Online-Meldungen für dieses Gerät aus.

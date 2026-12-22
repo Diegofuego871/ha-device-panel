@@ -258,6 +258,50 @@ async def test_via_is_the_parent_and_changes_are_recorded(hass: HomeAssistant, m
     assert [r["name"] for r in result["via"]["receivers"]] == ["Gerät steckdose", "Google Nest Hub"]
 
 
+async def test_device_list_reads_the_node_once_with_the_same_fields(hass: HomeAssistant, monkeypatch) -> None:
+    """Die Liste holt Rolle und Nachbarn je Gerät einmal (Home Assistant sucht den Knoten jedes Mal linear); die Felder gleichen den Einzelabfragen."""
+    await _setup(hass)
+    made = await _thread_devices(
+        hass,
+        monkeypatch,
+        {
+            "kontakt": _thread_node(2, [_neighbor(EXT_ROUTER, -64)]),
+            "fremd": _thread_node(3, [_neighbor(EXT_UNKNOWN, -80, 1)]),
+            "steckdose": _thread_node(5, [_neighbor(EXT_UNKNOWN, -70), _neighbor(0x1111, -50, child=True)], ext=EXT_ROUTER),
+            "bridge": _thread_node(5, [], bridge=True),
+            "off": _thread_node(3, [_neighbor(EXT_ROUTER, -60)], available=False),
+            "wifi": _thread_node(None, None),
+        },
+    )
+    for key, device in made.items():
+        contact = er.async_get(hass).async_get_or_create("binary_sensor", "matter", f"{key}-c", device_id=device.id)
+        hass.states.async_set(contact.entity_id, "off")
+    want = {
+        key: {
+            "via": (devices.thread_parent(hass, d) or (None, None))[1],
+            "via_id": devices.thread_parent_id(hass, d),
+            "via_addr": devices.thread_parent_addr(hass, d),
+            "thread_neighbor": devices.thread_neighbor(hass, d),
+            "thread_role": devices._thread_role_of(hass, d, {"matter"}),
+        }
+        for key, d in made.items()
+    }
+    assert want["kontakt"]["via_id"] == made["steckdose"].id and want["fremd"]["via_addr"] and want["steckdose"]["thread_neighbor"]
+    asked: list[str] = []
+    original = devices.thread_info
+
+    def counted(_hass, device):
+        asked.append(device.id)
+        return original(_hass, device)
+
+    monkeypatch.setattr(devices, "thread_info", counted)
+    listed = {d["id"]: d for d in (await devices.async_list_devices(hass, hass.data[DATA_AVAILABILITY]))["devices"]}
+    for key, device in made.items():
+        assert {k: listed[device.id][k] for k in want[key]} == want[key], key
+        # Einmal für die Liste, dazu höchstens einmal in signal_source (Name des Elternteils)
+        assert asked.count(device.id) <= 2, key
+
+
 async def test_router_name_from_the_hardware_address_of_its_thread_interface(hass: HomeAssistant, monkeypatch) -> None:
     """2.230.1: Geräte ohne eigenes Attribut 0/53/63 (ältere Firmware) melden ihre Thread-Adresse in der allgemeinen Diagnose 0/51/0 (Base64)."""
     import base64
