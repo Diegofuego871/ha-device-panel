@@ -115,7 +115,7 @@ const ROUTINE = `const ent = (id, domain, actions) => ({ entity_id: id, name: id
 // Sortieren nach einer Spalte und nach Namen: ein Vergleicher für alle statt eines neuen je Vergleich, gleiche Reihenfolge
 {
   const { ev, done } = await open();
-  const res = await ev(`let n = 7; const rnd = (k) => (n = (n * 48271) % 2147483647) % k; const chars = [..."aAäÄbBzZéß0129 -_🙂".replace("ß", "ss")]; const word = () => Array.from({ length: 1 + rnd(6) }, () => chars[rnd(chars.length)]).join("");
+  const res = await ev(`let n = 7; const rnd = (k) => (n = (n * 48271) % 2147483647) % k; const chars = [..."aAäÄbBzZé0129 -_🙂"]; const word = () => Array.from({ length: 1 + rnd(6) }, () => chars[rnd(chars.length)]).join("");
     const list = Array.from({ length: 400 }, (_, i) => ({ id: String(i), name: word(), model: word(), online: true }));
     const native = String.prototype.localeCompare; let slow = 0; String.prototype.localeCompare = function (...a) { if (a.length > 1) slow++; return native.apply(this, a); };
     const view = h._view; const value = h._sortValue.bind(h); Object.defineProperty(h, "_view", { value: { ...view, sort: "model", dir: "asc" }, configurable: true }); h._sortValue = (d, key) => (key === "model" ? d.model : value(d, key));
