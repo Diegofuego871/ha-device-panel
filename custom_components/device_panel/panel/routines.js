@@ -1125,6 +1125,9 @@ export class RoutineUi {
     const x = d.tg[i];
     Object.assign(d, { device_id: x.device_id, entity_id: x.entity_id, action: x.action, options: { ...(x.options || {}) }, back_mode: x.back_mode || "opposite" });
     w.cur = i;
+    // Die Seite "Gerät" zeigt das Gerät dieses Ziels (bei Szenen und Gruppen den Eintrag selbst), nicht die letzte Wahl für ein anderes
+    w.pickId = x.device_id || "";
+    w.pickEnt = isHolder(x.device_id) ? x.entity_id || "" : "";
     w.tgFold = false;
     w.tried = null;
     w.entQuery = "";
@@ -1332,8 +1335,9 @@ export class RoutineUi {
   async chooseDevice() {
     const w = this.wiz;
     if (!w || !w.pickId || w.loadingDev) return;
-    // Ein weiteres Ziel (oder ein anderes Gerät im Reiter eines Geräts): der Stand des Reiters bleibt, nur die Entitäten kommen dazu
-    if (!(this.standalone && !(w.cur > 0))) {
+    // Mehrere Ziele (oder ein anderes Gerät im Reiter eines Geräts): der Stand des Reiters bleibt, nur die Entitäten kommen dazu. Nur eine Routine mit einem
+    // einzigen Ziel beginnt mit einem anderen Gerät neu
+    if (!this.standalone || w.cur > 0 || w.draft?.tg?.length) {
       await this.chooseTargetDevice();
       return;
     }
@@ -1386,6 +1390,12 @@ export class RoutineUi {
     }
     if (this.wiz !== w) return;
     const d = w.draft;
+    // Dasselbe Gerät (zurück und wieder weiter): das Ziel bleibt samt Aktion und Optionen
+    if (d.device_id === id && d.entity_id && (!w.pickEnt || w.pickEnt === d.entity_id)) {
+      w.loadingDev = false;
+      this.setStep(1);
+      return;
+    }
     Object.assign(d, { device_id: id, entity_id: "", action: "on", options: {}, back_mode: "opposite" });
     const ents = this.devEnts[id] || [];
     if (w.pickEnt) this.preselect(w.pickEnt);
@@ -2201,6 +2211,11 @@ export class RoutineUi {
     win.addEventListener("cancel", (ev) => {
       ev.preventDefault();
       this.requestClose();
+    });
+    // Schliesst der Browser das Fenster selbst (Zurück-Geste am Handy): aufräumen wie beim Schliessen. "close" kommt verspätet, darum nicht, wenn das
+    // Fenster schon wieder offen ist
+    win.addEventListener("close", () => {
+      if (!win.open && this.wiz) this.closeWizard();
     });
   }
 

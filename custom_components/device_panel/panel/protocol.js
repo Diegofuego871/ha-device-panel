@@ -201,17 +201,27 @@ export class ProtocolUi {
         return;
       }
       if (!s || !el.matches?.("[data-pr-date]")) return;
-      const own = { ...(s.own || this.span().dates) };
-      own[el.dataset.prDate] = el.value;
-      if (own.from && own.to && own.from > own.to) {
-        // Von nach Bis: die beiden vertauschen statt zu verwerfen
-        [own.from, own.to] = [own.to, own.from];
-      }
-      s.own = own;
+      // Browser am Computer melden "change" bei jeder Ziffer: leer oder mit halb getipptem Jahr ("0002", "0020") ist es noch kein Datum
+      if (!(Number(el.value.slice(0, -6)) >= 2000)) return;
+      s.own = { ...(s.own || this.span().dates), [el.dataset.prDate]: el.value };
       s.range = "own";
       s.limit = PAGE;
-      this.renderBar();
-      this.load();
+      this.renderBar(true);
+      window.clearTimeout(this._searchTimer);
+      this._searchTimer = window.setTimeout(() => {
+        if (!this.inDates()) settle();
+        this.load();
+      }, SEARCH_DELAY_MS);
+    });
+    // Datumsfelder nach der Eingabe: zeigen, was gilt (vertauscht, falls Von nach Bis liegt; bei leerem Feld das letzte Datum)
+    const settle = () => {
+      if (!this.s) return;
+      const dates = this.span().dates;
+      if (this.s.own) this.s.own = dates;
+      for (const el of dlg.querySelectorAll("[data-pr-date]")) el.value = dates[el.dataset.prDate];
+    };
+    dlg.addEventListener("focusout", (ev) => {
+      if (ev.target.matches?.("[data-pr-date]") && !ev.relatedTarget?.matches?.("[data-pr-date]")) settle();
     });
     dlg.addEventListener("close", () => {
       if (!dlg.open) {
@@ -248,10 +258,12 @@ export class ProtocolUi {
       return { since: null, until: now, dates: { from: isoDay(first), to: isoDay(now) } };
     }
     if (s.range === "own" && s.own) {
-      const from = dayStart(s.own.from);
-      const toStart = dayStart(s.own.to);
+      // Von nach Bis: die beiden vertauscht nehmen statt zu verwerfen
+      const [first, last] = [s.own.from, s.own.to].sort();
+      const from = dayStart(first);
+      const toStart = dayStart(last);
       if (from !== null && toStart !== null) {
-        return { since: from, until: Math.min(toStart + DAY - 1, now), dates: { from: s.own.from, to: s.own.to } };
+        return { since: from, until: Math.min(toStart + DAY - 1, now), dates: { from: first, to: last } };
       }
     }
     const days = (RANGES.find(([id]) => id === s.range) || RANGES[1])[1];
@@ -375,7 +387,12 @@ export class ProtocolUi {
   }
 
   // Zeitraum, Daten, Auswahl: ohne das Suchfeld, damit Fokus und Cursor beim Tippen bleiben
-  renderBar() {
+  inDates() {
+    return Boolean(this.host.shadowRoot.activeElement?.closest?.("[data-pr-dates]"));
+  }
+
+  // typing: Aufruf aus einem Datumsfeld heraus (Chromium springt gerade von Tag zu Monat oder Jahr, solange hat kein Element den Fokus)
+  renderBar(typing = false) {
     const s = this.s;
     const dlg = this.dlg;
     const t = (k, ...a) => this.t(k, ...a);
@@ -390,7 +407,10 @@ export class ProtocolUi {
     const ranges = dlg.querySelector("[data-pr-ranges]");
     ranges.innerHTML = `<div class="sub-tabs mg-filter" role="group" aria-label="${this.esc(t("prRange"))}">${tabs.join("")}</div>`;
     const dates = dlg.querySelector("[data-pr-dates]");
-    if (s.range === "own") {
+    // Während in einem Datumsfeld getippt wird, bleiben beide stehen
+    if (s.range === "own" && (typing || this.inDates())) {
+      // nichts zu tun
+    } else if (s.range === "own") {
       const d = this.span().dates;
       const today = isoDay(this.now());
       dates.hidden = false;

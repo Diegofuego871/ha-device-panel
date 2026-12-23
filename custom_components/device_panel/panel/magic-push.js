@@ -22,6 +22,8 @@ const VOLUME_MAX = 10;
 const FOR_UNITS = [1, 60, 3600, 86400];
 const REPEAT_UNITS = [60, 3600, 86400];
 const HIST_DELAY_MS = 450;
+// Ende von "Von bis", solange im Feld noch keine vollständige Uhrzeit steht (leer hiesse "Ab"); gilt als unvollständig und geht nie an den Server
+const TIME_OPEN = "--:--";
 // Kennung einer Bedingung oder Gruppe im Entwurf (nur im Panel, geht nicht an den Server)
 let LEAF_SEQ = 0;
 const leafId = () => `c${(LEAF_SEQ += 1)}`;
@@ -529,6 +531,12 @@ export class MagicPush {
     }
     lf.resetOwn = false;
     lf.reset_value = "";
+  }
+
+  // Uhrzeit aus dem Feld in die Bedingung. Beim Tippen ist das Feld zwischendurch leer: bei "Von bis" gilt das als unvollständig und nicht als "Ab"
+  setTime(lf, end, value) {
+    if (end) lf.to = value || TIME_OPEN;
+    else lf.from = value;
   }
 
   leafValid(lf) {
@@ -1900,13 +1908,24 @@ export class MagicPush {
     const e = this.entity(lf.entity_id);
     const open = this.wiz.cur === lf.uid;
     const time = lf.kind === "time";
-    const now = e ? this.entityValue(e) : "";
-    const sub = [this.leafValid(lf) || lf.kind === "change" ? (time ? this.timeText(lf).replace(/^[^ ]+ /, "") : this.condText(lf, e)) : t("mgCondIncomplete"), now ? t("mgNowValue", now) : ""].filter(Boolean).join(" · ");
+    const sub = this.leafSub(lf);
     return `<div class="mg-lcard${open ? " open" : ""}"><div class="mg-lhead">
       <button type="button" class="mg-lmain" data-mg="leaf-open" data-uid="${esc(lf.uid)}" aria-expanded="${open}"><span class="mg-ic" aria-hidden="true">${time ? "🕙" : emojiFor(e)}</span>
         <span class="mg-t"><b>${esc(time ? t("mgTimeWord") : e?.name || lf.entity_id)}</b><small>${esc(sub)}</small></span>${this.chevHtml(open)}</button>
       <button type="button" class="mg-xbtn" data-mg="leaf-del" data-uid="${esc(lf.uid)}" title="${esc(t("mgRemoveCond"))}" aria-label="${esc(t("mgRemoveCond"))}">${this.h.mdi("close", 22)}</button></div>
       ${open ? (time ? this.timeEditorHtml(lf) : this.leafEditorHtml(lf, e)) : ""}</div>`;
+  }
+
+  // Zeile unter dem Namen einer Bedingung im Kopf ihrer Karte
+  leafSub(lf) {
+    const e = this.entity(lf.entity_id);
+    const now = e ? this.entityValue(e) : "";
+    return [this.leafValid(lf) || lf.kind === "change" ? (lf.kind === "time" ? this.timeText(lf).replace(/^[^ ]+ /, "") : this.condText(lf, e)) : this.t("mgCondIncomplete"), now ? this.t("mgNowValue", now) : ""].filter(Boolean).join(" · ");
+  }
+
+  paintLeafHead(lf) {
+    const small = this.q(`[data-mg="leaf-open"][data-uid="${lf.uid}"] small`);
+    if (small) small.textContent = this.leafSub(lf);
   }
 
   // Editor einer Zeit-Bedingung: "Ab" oder "Von bis", die Uhrzeiten und die Wochentage
@@ -1920,7 +1939,7 @@ export class MagicPush {
       { on: between, attrs: 'data-mg="tmode" data-v="between"', label: t("mgTimeModeBetween") },
     ])}`;
     html += `<div class="mg-own"><span>${esc(t(between ? "mgTimeStartLabel" : "mgTimeFromLabel"))}</span><input class="mg-pill num mg-ownin" type="time" data-mg="tfrom" value="${esc(lf.from)}" aria-label="${esc(t("mgTimeStartLabel"))}">`;
-    if (between) html += `<span>${esc(t("mgTimeEndLabel"))}</span><input class="mg-pill num mg-ownin" type="time" data-mg="tto" value="${esc(lf.to)}" aria-label="${esc(t("mgTimeEndLabel"))}">`;
+    if (between) html += `<span>${esc(t("mgTimeEndLabel"))}</span><input class="mg-pill num mg-ownin" type="time" data-mg="tto" value="${esc(lf.to === TIME_OPEN ? "" : lf.to)}" aria-label="${esc(t("mgTimeEndLabel"))}">`;
     html += `</div><p class="mg-hint">${esc(t(between ? "mgTimeHintBetween" : "mgTimeHintFrom"))}</p>`;
     html += `<div class="mg-k">${esc(t("mgTimeDays"))}</div><div class="mg-days" role="group" aria-label="${esc(t("mgTimeDays"))}">${[0, 1, 2, 3, 4, 5, 6]
       .map((d) => `<button type="button" class="vpill mg-day${days.includes(d) ? " on" : ""}" data-mg="tday" data-d="${d}" aria-pressed="${days.includes(d)}">${esc(t(`mgTimeDay_${d}`))}</button>`)
@@ -2480,6 +2499,11 @@ export class MagicPush {
         this.paint();
       } else this.requestClose();
     });
+    // Schliesst der Browser das Fenster selbst (Zurück-Geste am Handy): aufräumen wie beim Schliessen, sonst zeichnet das Geräte-Fenster nicht mehr neu.
+    // "close" kommt verspätet, darum nicht, wenn das Fenster schon wieder offen ist
+    win.addEventListener("close", () => {
+      if (!win.open && this.wizardOpen()) this.closeWizard();
+    });
     window.matchMedia?.("(min-width: 900px)").addEventListener?.("change", () => {
       if (this.wizardOpen()) this.paint();
     });
@@ -2594,7 +2618,7 @@ export class MagicPush {
         const lf = this.curLeaf();
         if (!lf || lf.kind !== "time") break;
         // "Von bis" beginnt eine Stunde nach dem Beginn; "Ab" lässt das Ende weg
-        if (el.dataset.v === "between" && !lf.to) {
+        if (el.dataset.v === "between" && (!lf.to || lf.to === TIME_OPEN)) {
           const [h, m] = (lf.from || "10:00").split(":").map(Number);
           lf.to = `${String((h + 1) % 24).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
         } else if (el.dataset.v === "from") lf.to = "";
@@ -2842,8 +2866,9 @@ export class MagicPush {
     } else if (action === "tfrom" || action === "tto") {
       const lf = this.curLeaf();
       if (lf?.kind === "time") {
-        lf[action === "tfrom" ? "from" : "to"] = el.value;
+        this.setTime(lf, action === "tto", el.value);
         this.afterTimeChange(false);
+        this.paintLeafHead(lf);
       }
     } else if (action === "value") this.setValue(el.value, true);
     else if (action === "reset-value") this.setReset(el.value, true);
@@ -2896,11 +2921,12 @@ export class MagicPush {
       d.forOwn.unit = Number(el.value);
       this.applyOwnFor();
     } else if (action === "tfrom" || action === "tto") {
-      // Uhrzeit übernommen (Feld verlassen): jetzt neu zeichnen, damit der Kopf der Karte stimmt
+      // Browser am Computer melden "change" bei jeder Ziffer, nicht erst beim Verlassen: nur den Kopf der Karte nachführen, ein Neuaufbau nähme den Fokus
       const lf = this.curLeaf();
       if (lf?.kind === "time") {
-        lf[action === "tfrom" ? "from" : "to"] = el.value;
-        this.afterTimeChange(true);
+        this.setTime(lf, action === "tto", el.value);
+        this.afterTimeChange(false);
+        this.paintLeafHead(lf);
       }
     } else if (action === "rfor-unit") {
       d.resetForOwn.unit = Number(el.value);

@@ -105,10 +105,11 @@ class DevicePanelBaseCard extends HTMLElement {
       if (!z || !ev.target.matches?.("[data-field]")) return;
       const [y, m, d] = String(ev.target.value).split("-").map(Number);
       z.sel = null;
-      // Mitternacht Ortszeit des gewählten Tages; ein leeres Feld heisst: noch keine Wahl
-      z.until = y && m && d ? Math.floor(new Date(y, m - 1, d).getTime() / 1000) : 0;
+      // Mitternacht Ortszeit des gewählten Tages; ein leeres Feld oder ein halb getipptes Jahr ("0002", "0020") heisst: noch keine Wahl
+      z.until = y >= 2000 && m && d ? Math.floor(new Date(y, m - 1, d).getTime() / 1000) : 0;
       z.err = "";
-      this._renderPause();
+      // Browser am Computer melden "change" bei jeder Ziffer: das Feld bleibt stehen, sonst verlöre es beim Tippen den Fokus
+      this._renderPause(ev.target);
     });
     this._dlg.addEventListener("close", () => {
       this._pz = null;
@@ -369,7 +370,8 @@ class DevicePanelBaseCard extends HTMLElement {
     }
   }
 
-  _renderPause() {
+  // field: Datumsfeld, in dem gerade getippt wird; es zieht in den neuen Aufbau um
+  _renderPause(field = null) {
     const z = this._pz;
     if (!z) return;
     const t = (k, ...a) => this._t(k, ...a);
@@ -384,11 +386,22 @@ class DevicePanelBaseCard extends HTMLElement {
         <label class="pu-field${bad ? " bad" : ""}"><span>${escape(t("dpzCustom"))}</span><input type="date" data-field value="${escape(this._day(z.until))}" aria-label="${escape(t("dpzCustom"))}"></label>
         <div class="pu-res${bad || none ? " bad" : ""}">${escape(bad ? t("pauseUntilPast") : none ? t("dpzPickDate") : t("dpzResultDate", this._fmtDay(z.until)))}</div>`;
     }
-    this._dlg.innerHTML = `<div class="dd-card pu-card" role="dialog" aria-labelledby="cpz-t"><b id="cpz-t">${escape(t("dpzTitle"))}</b><small>${escape(z.name)}. ${escape(t("dpzNote"))}</small>
+    const html = `<div class="dd-card pu-card" role="dialog" aria-labelledby="cpz-t"><b id="cpz-t">${escape(t("dpzTitle"))}</b><small>${escape(z.name)}. ${escape(t("dpzNote"))}</small>
       <div class="sub-tabs" role="tablist">${tabs("mode", [["online", "dpzModeOnline"], ["date", "dpzModeDate"]], z.mode)}</div>
       ${body}
       ${z.err ? `<div class="pu-err" role="alert">${escape(z.err)}</div>` : ""}
       <div class="dd-btns"><button type="button" class="dlg-btn" data-act="cancel">${escape(t("puCancel"))}</button><button type="button" class="dlg-btn primary" data-act="apply"${bad || none || z.busy ? " disabled" : ""}>${mdi("pause", 18)}${escape(t("dpzApply"))}</button></div></div>`;
+    if (field) {
+      const next = document.createElement("template");
+      next.innerHTML = html;
+      for (const sel of [".pu-quick", ".pu-res", ".pu-err", ".dd-btns"]) {
+        const old = this._dlg.querySelector(sel);
+        const neu = next.content.querySelector(sel);
+        if (old && neu) old.replaceWith(neu);
+        else old?.remove();
+      }
+      field.closest(".pu-field").classList.toggle("bad", bad);
+    } else this._dlg.innerHTML = html;
     this._seg();
   }
 

@@ -247,6 +247,9 @@ export class WizardUi {
       noStat: { integ: [...d.noStat.integ].sort(), dev: [...d.noStat.dev].sort() },
       ex: Object.fromEntries(Object.entries(d.ex).map(([k, set]) => [k, [...set].sort()])),
       devOff: Object.fromEntries(Object.entries(d.devOff).map(([k, set]) => [k, [...set].sort()])), chargeOn: [...d.chargeOn].sort(), updOn: [...d.updOn].sort(),
+      // Was es beim Speichern schon gab und aus war: nur so lässt sich beim Fortsetzen erkennen, was seither dazukam
+      chargeOff: (this.s?.data?.devices || []).filter((x) => x.battery && !d.chargeOn.has(x.id)).map((x) => x.id).sort(),
+      updOff: this.updateItems().filter((x) => !d.updOn.has(x.id)).map((x) => x.id).sort(),
     };
   }
 
@@ -277,8 +280,14 @@ export class WizardUi {
     for (const id of Object.keys(d.ex)) if (Array.isArray(x.ex?.[id])) d.ex[id] = new Set(list(x.ex[id]));
     const known = new Set(s.data.devices.map((i) => i.id));
     for (const id of Object.keys(d.devOff)) if (Array.isArray(x.devOff?.[id])) d.devOff[id] = new Set(list(x.devOff[id], known));
-    if (Array.isArray(x.chargeOn)) d.chargeOn = new Set(list(x.chargeOn, known));
-    if (Array.isArray(x.updOn)) d.updOn = new Set(list(x.updOn, new Set(this.updateItems().map((u) => u.id))));
+    // Neues seit dem Zwischenstand steht in keiner der beiden Listen: es folgt den jetzigen Einstellungen (d vor dem Fortsetzen) statt als "aus" zu gelten.
+    // Ein Zwischenstand von vor 2.268.0 hat die zweite Liste nicht; dort gilt er wie bisher als vollständig
+    const merged = (on, off, now, ids) => {
+      const saved = new Set([...on, ...(Array.isArray(off) ? off : [])]);
+      return new Set([...list(on, ids), ...(Array.isArray(off) ? [...now].filter((id) => !saved.has(id)) : [])]);
+    };
+    if (Array.isArray(x.chargeOn)) d.chargeOn = merged(x.chargeOn, x.chargeOff, d.chargeOn, known);
+    if (Array.isArray(x.updOn)) d.updOn = merged(x.updOn, x.updOff, d.updOn, new Set(this.updateItems().map((u) => u.id)));
     // Ohne Online-Status: nur Integrationen und Geräte, die es noch gibt
     if (x.noStat) {
       d.noStat = {
@@ -1389,6 +1398,10 @@ export class WizardUi {
     dlg.addEventListener("cancel", (ev) => {
       ev.preventDefault();
       this.requestClose();
+    });
+    // Schliesst der Browser das Fenster selbst (Zurück-Geste am Handy): Zwischenstand und Zustand wie beim Schliessen
+    dlg.addEventListener("close", () => {
+      if (!dlg.open && this.s) this.close();
     });
   }
 

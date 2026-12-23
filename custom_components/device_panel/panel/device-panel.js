@@ -123,6 +123,8 @@ const SIG_DBM_RANGE = [-110, -40];
 const SIG_LQI_RANGE = [1, 200];
 // Matter: Funkart (Thread/WLAN/LAN) ändert sich praktisch nie.
 const MATTER_REFRESH_MS = 3600000;
+// Erster neuer Versuch nach einem Fehler; danach doppelt so lange, höchstens MATTER_REFRESH_MS
+const MATTER_RETRY_MS = 5 * 60 * 1000;
 // Popup: Entitäten und Kurzstatistik höchstens 30 s alt, Verlauf 60 s.
 // Frist, bis ein Update, dessen Entität wieder auf "verfügbar" steht, als fehlgeschlagen gilt (siehe _renderUpdate; gleich update_queue.SETTLE_SECONDS)
 const UPD_SETTLE_MS = 5 * 60 * 1000;
@@ -567,7 +569,7 @@ function promptProblem(text) {
   if (unknown) return ["promptErrUnknown", unknown];
   return PROMPT_VARS.some((v) => v !== "{language}" && text.includes(v)) ? null : ["promptErrNoFacts"];
 }
-const promptHtml = (text) => escape(text).replace(/\{(language|facts(?:_[a-z]+)?)\}/g, '<span class="pv">{$1}</span>');
+const promptHtml = (text) => escape(text).replace(/\{(language|facts(?:_[a-z]+)?)\}/g, '<span class="pvar">{$1}</span>');
 
 // Optionen mit Abweichungen pro Integration ("Alle zurücksetzen" in
 // "Überwachung und Meldungen" › "Integrationen", "Alles auf Standard" in der Integration).
@@ -830,6 +832,19 @@ function sanitizeViews(raw) {
   return { desktop: sanitizeView(r.desktop), mobile: sanitizeView(r.mobile), updated: Number(r.updated) || 0, accent: ACCENTS.some((a) => a.id === r.accent) ? r.accent : "", anim: r.anim !== false, lang: r.lang === "de" || r.lang === "en" ? r.lang : "" };
 }
 
+// Daten des Benutzers liegen als ein Satz bei Home Assistant, und jedes offene Panel (Computer, Handy) schreibt ihn ganz. Damit keines überschreibt, was ein
+// anderes inzwischen geändert hat, gilt beim Speichern: der Stand von HA, dazu nur, was hier seit dem letzten gemeinsamen Stand (base) geändert wurde.
+function mergeIds(base, cur, remote) {
+  const out = new Set(remote);
+  for (const id of cur) if (!base.has(id)) out.add(id);
+  for (const id of base) if (!cur.has(id)) out.delete(id);
+  return out;
+}
+function mergeFields(base, cur, remote) {
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  return Object.fromEntries(Object.keys(cur).map((k) => [k, same(cur[k], base[k]) ? remote[k] : cur[k]]));
+}
+
 // Hinweis-Chips: Schlüssel, CSS-Klasse, Symbol, Text und Bedingung.
 // "Batterie" zeigt alle Geräte mit Batterie (Überblick über den Stand).
 const HINTS = [
@@ -1039,6 +1054,7 @@ class DevicePanel extends HTMLElement {
     this._favLoaded = true;
     if (value && !this._favDirty && (Number(value.updated) || 0) >= this._favUpdated) {
       this._setFavs(value);
+      this._favBase = this._favData();
       try {
         window.localStorage.setItem(FAV_KEY, JSON.stringify(this._favData()));
       } catch {
@@ -1054,10 +1070,34 @@ class DevicePanel extends HTMLElement {
   async _saveUserFavs() {
     if (!this._hass || !this._favLoaded) return;
     try {
-      await this._hass.callWS({ type: "frontend/set_user_data", key: FAV_KEY, value: this._favData() });
-      this._favDirty = false;
+      if (this._favBase) {
+        // Ein anderes Gerät hat seither gespeichert: nur die eigenen Änderungen dazugeben
+        const remote = (await this._hass.callWS({ type: "frontend/get_user_data", key: FAV_KEY }))?.value;
+        const base = this._favBase;
+        if (remote && (Number(remote.updated) || 0) !== base.updated) {
+          const theirs = Array.isArray(remote.ids) ? remote.ids : [];
+          const aiFold = Boolean(this._aiFold) !== base.aiFold ? this._aiFold : remote.aiFold;
+          this._setFavs({ ids: [...mergeIds(new Set(base.ids), this._favs, theirs)], aiFold, updated: this._favUpdated });
+          this._writeLocal(FAV_KEY, this._favData());
+          this._render(true);
+          this._renderDevice(true);
+        }
+      }
+      const value = this._favData();
+      await this._hass.callWS({ type: "frontend/set_user_data", key: FAV_KEY, value });
+      this._favBase = value;
+      if (this._favUpdated === value.updated) this._favDirty = false;
     } catch (err) {
       console.warn("device-panel: Favoriten nicht bei HA gespeichert", err);
+    }
+  }
+
+  // Lokale Kopie der Daten des Benutzers: nur ein Rückfall, ohne localStorage (privates Fenster) entfällt sie
+  _writeLocal(key, value) {
+    try {
+      window.localStorage.setItem(key, JSON.stringify(value));
+    } catch {
+      // siehe oben
     }
   }
 
@@ -1103,6 +1143,7 @@ class DevicePanel extends HTMLElement {
     this._rtStarLoaded = true;
     if (value && !this._rtStarDirty && (Number(value.updated) || 0) >= (this._rtStarUpdated || 0)) {
       this._setRtStars(value);
+      if (!legacy) this._rtStarBase = this._rtStarData();
       try {
         window.localStorage.setItem(TSTAR_KEY, JSON.stringify(this._rtStarData()));
       } catch {
@@ -1128,8 +1169,20 @@ class DevicePanel extends HTMLElement {
   async _saveRtStars() {
     if (!this._hass || !this._rtStarLoaded) return;
     try {
-      await this._hass.callWS({ type: "frontend/set_user_data", key: TSTAR_KEY, value: this._rtStarData() });
-      this._rtStarDirty = false;
+      if (this._rtStarBase) {
+        // siehe _saveUserFavs
+        const remote = (await this._hass.callWS({ type: "frontend/get_user_data", key: TSTAR_KEY }))?.value;
+        const base = this._rtStarBase;
+        if (remote && (Number(remote.updated) || 0) !== base.updated) {
+          this._setRtStars({ ids: [...mergeIds(new Set(base.ids), this._rtStars, Array.isArray(remote.ids) ? remote.ids : [])], updated: this._rtStarUpdated });
+          this._writeLocal(TSTAR_KEY, this._rtStarData());
+          this._renderRtAll?.();
+        }
+      }
+      const value = this._rtStarData();
+      await this._hass.callWS({ type: "frontend/set_user_data", key: TSTAR_KEY, value });
+      this._rtStarBase = value;
+      if (this._rtStarUpdated === value.updated) this._rtStarDirty = false;
     } catch (err) {
       console.warn("device-panel: Lieblings-Routine nicht bei HA gespeichert", err);
     }
@@ -1283,8 +1336,20 @@ class DevicePanel extends HTMLElement {
   async _saveUserView() {
     if (!this._hass || !this._viewLoaded) return;
     try {
-      await this._hass.callWS({ type: "frontend/set_user_data", key: VIEW_KEY, value: this._viewData() });
-      this._viewDirty = false;
+      const base = this._viewBase;
+      const remote = base ? (await this._hass.callWS({ type: "frontend/get_user_data", key: VIEW_KEY }))?.value : null;
+      const own = JSON.parse(JSON.stringify(this._viewData()));
+      let value = own;
+      if (remote) {
+        // siehe mergeFields; jede Angabe zählt für sich (Spalten, Filter, Sortierung je Ansicht, Farbe, Sprache). Was von einem anderen Gerät kommt, wird
+        // nur gespeichert und gilt hier ab dem nächsten Laden: sonst spränge die Liste beim Antippen eines Chips auf einen fremden Filter
+        const theirs = sanitizeViews(remote);
+        value = mergeFields(base, own, theirs);
+        for (const kind of ["desktop", "mobile"]) value[kind] = mergeFields(base[kind], own[kind], theirs[kind]);
+      }
+      await this._hass.callWS({ type: "frontend/set_user_data", key: VIEW_KEY, value });
+      this._viewBase = own;
+      if (this._viewUpdated === own.updated) this._viewDirty = false;
     } catch (err) {
       console.warn("device-panel: Ansicht nicht bei HA gespeichert", err);
     }
@@ -1305,6 +1370,7 @@ class DevicePanel extends HTMLElement {
     this._viewLoaded = true;
     if (value && !this._viewDirty && (Number(value.updated) || 0) >= this._viewUpdated) {
       this._setViews(value);
+      this._viewBase = JSON.parse(JSON.stringify(this._viewData()));
       try {
         window.localStorage.setItem(VIEW_KEY, JSON.stringify(this._viewData()));
       } catch {
@@ -1529,6 +1595,8 @@ class DevicePanel extends HTMLElement {
     this._tick = window.setInterval(() => this._hass && this._render(true), TICK_MS);
     // Launcher oder Update offen (seit 2.258.0): Zahl der Updates und Neustart-Hinweis alle 3 Sekunden frisch, nicht erst mit dem nächsten Abruf der Liste
     this._quick = window.setInterval(() => this._quickState(), QUICK_MS);
+    this._onEscape = (ev) => this._escape(ev);
+    window.addEventListener("keydown", this._onEscape);
     this._onVisible = () => document.visibilityState === "visible" && this._wake();
     document.addEventListener("visibilitychange", this._onVisible);
     // Handy wacht auf oder bekommt wieder Netz: sofort neu abfragen.
@@ -1577,6 +1645,7 @@ class DevicePanel extends HTMLElement {
     window.clearTimeout(this._brandRetry);
     window.clearTimeout(this._brandRender);
     window.clearTimeout(this._retryTimer);
+    window.removeEventListener("keydown", this._onEscape);
     document.removeEventListener("visibilitychange", this._onVisible);
     window.removeEventListener("online", this._onWake);
     window.removeEventListener("pageshow", this._onWake);
@@ -1611,6 +1680,20 @@ class DevicePanel extends HTMLElement {
     if (window.matchMedia?.(TOUCH_QUERY).matches) this.shadowRoot.activeElement?.blur();
   }
 
+  // Escape in einem Fenster: Browser (Chromium) lassen "cancel" nur einmal ohne weitere Bedienung verhindern, das zweite Escape schloss das Fenster samt
+  // Entwurf, ohne zu fragen. Darum bekommt das oberste Fenster sein "cancel" von hier, so oft man tippt. Die Zurück-Geste am Handy bleibt beim Browser.
+  _escape(ev) {
+    if (ev.key !== "Escape" || ev.defaultPrevented || ev.isComposing) return;
+    // Ein Suchfeld mit Eingabe leert das erste Escape (Verhalten des Browsers)
+    const field = ev.composedPath()[0];
+    if (field?.matches?.('input[type="search"]') && field.value) return;
+    // Alles hinter dem obersten Fenster ist gesperrt und wird nicht getroffen, auch wenn der Fokus nirgends liegt
+    const dlg = this.shadowRoot.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2)?.closest("dialog");
+    if (!dlg?.open || !dlg.matches(":modal")) return;
+    ev.preventDefault();
+    if (!ev.repeat && dlg.dispatchEvent(new Event("cancel", { cancelable: true }))) dlg.close();
+  }
+
   _deepLink() {
     const top = this._topWindow();
     if (!top || this._loading || this._error) return;
@@ -1630,8 +1713,11 @@ class DevicePanel extends HTMLElement {
     url.searchParams.delete("app");
     url.searchParams.delete("tab");
     top.history.replaceState(top.history.state, "", url.pathname + url.search + url.hash);
-    if (id) this._openDevice(id);
-    else if (this._hass?.user?.is_admin === false) return;
+    if (id) {
+      // Etwas offen, das mit dem Wechsel verloren ginge: erst fragen, wie beim Schliessen
+      if (this._openWork(id)) this._askDiscard(() => this._openDevice(id));
+      else this._openDevice(id);
+    } else if (this._hass?.user?.is_admin === false) return;
     else if (app === "updates") this._updApp.open();
     else this._status.open(tab || undefined);
   }
@@ -2289,7 +2375,8 @@ class DevicePanel extends HTMLElement {
   // Diagnose-Befehl; einzeln nacheinander, damit der Matter-Server nicht
   // mit vielen Anfragen gleichzeitig belastet wird.
   async _refineMatter() {
-    if (this._refining) return;
+    // Ohne Verbindung scheitert jede Frage sofort und überschriebe, was schon bekannt ist
+    if (this._refining || this._offline) return;
     this._refining = true;
     let changed = false;
     try {
@@ -2297,7 +2384,7 @@ class DevicePanel extends HTMLElement {
         // Auch bei Verbindungsart von Hand: für "Automatisch: …" im Popup.
         if ((d.connection_auto !== undefined ? d.connection_auto : d.connection) !== "matter") continue;
         const cached = this._matter.get(d.id);
-        if (cached && Date.now() - cached.at < MATTER_REFRESH_MS) continue;
+        if (cached && Date.now() - cached.at < (cached.wait || MATTER_REFRESH_MS)) continue;
         let type = "matter";
         let role = null;
         let network = null;
@@ -2313,7 +2400,12 @@ class DevicePanel extends HTMLElement {
             network = name || null;
           }
         } catch (err) {
-          // Gerät nicht erreichbar oder Matter-Server weg: Funkart bleibt offen.
+          if (isConnectionError(err)) break;
+          // Gerät nicht erreichbar oder Matter-Server noch nicht bereit: was bekannt ist, bleibt; neuer Versuch nach 5, 10, 20 … Minuten (höchstens
+          // im gewohnten Abstand), damit ein dauerhaft stummes Gerät den Matter-Server nicht ständig beschäftigt
+          const fails = (cached?.fails || 0) + 1;
+          this._matter.set(d.id, { type: cached?.type || "matter", role: cached?.role ?? null, network: cached?.network ?? null, at: Date.now(), fails, wait: Math.min(MATTER_RETRY_MS * 2 ** (fails - 1), MATTER_REFRESH_MS) });
+          continue;
         }
         if (cached?.type !== type || cached?.role !== role || cached?.network !== network) changed = true;
         this._matter.set(d.id, { type, role, network, at: Date.now() });
@@ -4421,6 +4513,8 @@ class DevicePanel extends HTMLElement {
   _openDevice(id, tab = "ov", editRule = null, editRoutine = null) {
     const dlg = this.shadowRoot.querySelector("dialog.device");
     if (!dlg || !id) return;
+    // Anderes Gerät im offenen Fenster (Tipp auf eine Meldung): Entwurf, Umbenennen und Fehler gehören zum bisherigen Gerät
+    if (this._detailId && this._detailId !== id) this._resetDevice();
     this._closeStat();
     this._detailId = id;
     this._devTab = tab;
@@ -4548,9 +4642,15 @@ class DevicePanel extends HTMLElement {
       this._askConfirm({ title: "livenessBlockTitle", note: "livenessBlockNote", no: "livenessBlockOk", noIcon: "check" }, () => {});
       return;
     }
-    this._devSaving = true;
+    const mine = (this._devSaving = {});
     this._devSetError = null;
     this._renderDevice();
+    // Was hinausging, gilt als neuer Stand; was währenddessen dazukam, bleibt als offene Änderung stehen
+    const sent = JSON.parse(JSON.stringify(dr.cur));
+    const kept = (list) => {
+      if (this._devDraft !== dr) return;
+      for (const key of list) dr.orig[key] = sent[key] ?? null;
+    };
     // Fehler dort anzeigen, wo der Wert steht (Typ, Verbindungsart, sonst Einstellungen)
     let step = "settings";
     this._typeError = null;
@@ -4558,27 +4658,44 @@ class DevicePanel extends HTMLElement {
     try {
       if (keys.includes("type")) {
         step = "type";
-        await this._hass.callWS({ type: "device_panel/set_device_type", device_id: dr.id, device_type: dr.cur.type ?? null });
+        await this._hass.callWS({ type: "device_panel/set_device_type", device_id: dr.id, device_type: sent.type ?? null });
+        kept(["type"]);
       }
       if (keys.includes("connection")) {
         step = "connection";
-        await this._hass.callWS({ type: "device_panel/set_device_connection", device_id: dr.id, connection: dr.cur.connection ?? null });
+        await this._hass.callWS({ type: "device_panel/set_device_connection", device_id: dr.id, connection: sent.connection ?? null });
+        kept(["connection"]);
       }
       step = "settings";
       const settings = {};
-      for (const key of keys) if (key !== "type" && key !== "connection") settings[key] = key === "notify" ? String(dr.cur[key]).startsWith("0") : dr.cur[key] ?? null;
+      for (const key of keys) if (key !== "type" && key !== "connection") settings[key] = key === "notify" ? String(sent[key]).startsWith("0") : sent[key] ?? null;
       if (Object.keys(settings).length) await this._hass.callWS({ type: "device_panel/set_device_settings", device_id: dr.id, ...settings });
-      this._devDraft = null;
-      this._devSaved = true;
+      kept(Object.keys(settings));
+      if (this._devDraft === dr && !this._devChanges().length) {
+        this._devDraft = null;
+        this._devSaved = true;
+      }
       if (keys.includes("liveness_exclude")) this._loadDetail(true);
     } catch (err) {
-      if (step === "type") this._typeError = errText(err);
+      // Inzwischen ein anderes Gerät offen: dessen Fenster zeigt den Fehler nicht
+      if (this._detailId !== dr.id) console.warn("device-panel: Einstellungen des Geräts nicht gespeichert", err);
+      else if (step === "type") this._typeError = errText(err);
       else if (step === "connection") this._connError = errText(err);
       else this._devSetError = errText(err);
     }
-    this._devSaving = false;
+    if (this._devSaving === mine) this._devSaving = false;
     this._render();
     this._fetch(true);
+  }
+
+  // Ginge Ungespeichertes verloren, wenn jetzt das Fenster von Gerät "id" aufgeht? Beim selben Gerät bleiben Entwurf und Umbenennen stehen; die Assistenten
+  // von Magic Push und Routinen beginnen in jedem Fall neu
+  _openWork(id) {
+    const open = (ui) => Boolean(ui.wiz) && JSON.stringify(ui.wiz.draft) !== ui.wiz.snap;
+    if (open(this._magic) || open(this._routines)) return true;
+    if (!this._detailId || this._detailId === id) return false;
+    const name = this._devices.find((x) => x.id === this._detailId)?.name;
+    return this._devChanges().length > 0 || Boolean(this._rename && !this._rename.busy && String(this._rename.value ?? "").trim() !== name);
   }
 
   // Schliessen: ohne Änderung sofort, sonst erst fragen; "after" läuft danach (zum Beispiel zur Geräteseite)
@@ -4757,7 +4874,8 @@ class DevicePanel extends HTMLElement {
       const el = ev.target;
       if (!z || !el.matches?.("[data-dpz-field]")) return;
       const ms = el.value ? new Date(`${el.value}T00:00:00`).getTime() : NaN;
-      z.until = Number.isFinite(ms) ? Math.floor(ms / 1000) : 0;
+      // Beim Tippen kommt zuerst ein halbes Jahr ("0002", "0020"): das ist noch keine Wahl
+      z.until = Number.isFinite(ms) && ms > Date.UTC(2000, 0, 1) ? Math.floor(ms / 1000) : 0;
       z.sel = null;
       if (ev.type === "change") this._renderDevicePause();
     };
@@ -5700,7 +5818,8 @@ class DevicePanel extends HTMLElement {
       this._btLibPaint();
       try {
         res = await this._hass.callWS({ type: "device_panel/battery_library_search", query: q.slice(0, 100), manufacturer: d?.manufacturer || null });
-        this._btLibCache.set(key, { at: Date.now(), res });
+        // Ausgeschaltet oder noch nichts geladen: nicht merken, beim nächsten Öffnen kann es anders sein
+        if (res.enabled !== false && res.count && !res.error) this._btLibCache.set(key, { at: Date.now(), res });
       } catch (err) {
         res = { enabled: true, count: 0, items: [], total: 0, error: errText(err) };
       }
@@ -7488,9 +7607,11 @@ class DevicePanel extends HTMLElement {
     } catch (err) {
       if (this._rename === mine) this._rename = { ...mine, busy: false, error: errText(err) };
     }
-    this._devForce = true;
-    this._renderDevice();
-    this._renderRenameSheet();
+    if (this._detailId === id) {
+      this._devForce = true;
+      this._renderDevice();
+      this._renderRenameSheet();
+    }
     this._render();
     this._fetch(true);
   }
@@ -7704,7 +7825,6 @@ class DevicePanel extends HTMLElement {
         const bar = percent != null && !gone ? `<div class="upd-bar" role="progressbar" aria-valuenow="${Math.round(percent)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${Math.max(2, Math.min(100, percent))}%"></i></div>` : `<div class="ver-prog"><i></i></div>`;
         body = `<div class="upd-state">${escape(label)}</div>${bar}<p class="dlg-note small">${escape(t("updHoldNote"))}</p>`;
       }
-      if (u.error) body = `<div class="dlg-error">${escape(t("updStartError"))} ${escape(u.error)}</div>`;
     } else if (u.step === "confirm") {
       body = `<div class="nf-note">${mdi("alert", 16)}<div><p><b>${escape(t("updConfirmTitle"))}</b></p><p>${escape(t("updConfirmText", u.name))}</p></div></div>`;
       actions = `<button type="button" class="dlg-btn" data-upd="back">${mdi("arrowLeft", 18)}${escape(t("updBack"))}</button><button type="button" class="dlg-btn primary" data-upd="go">${mdi("verDownload", 18)}${escape(t("updConfirmYes"))}</button>`;
@@ -7716,7 +7836,8 @@ class DevicePanel extends HTMLElement {
       }
       const link = a.release_url && !runsCode(a.release_url) ? `<a class="dlg-btn rn-gh" href="${escape(a.release_url)}" target="_blank" rel="noopener">${escape(t("updNotesWeb"))}${mdi("open", 15)}</a>` : "";
       const backup = features & 8 ? `<label class="upd-backup"><span class="switch"><input type="checkbox" data-upd-backup ${u.backup ? "checked" : ""}><span></span></span>${escape(t("updBackup"))}</label>` : "";
-      body = `${summary}${notes}${backup}<p class="dlg-note small">${escape(t("updHoldNote"))}</p>`;
+      const failedStart = u.error ? `<div class="dlg-error" role="alert">${escape(t("updStartError"))} ${escape(u.error)}</div>` : "";
+      body = `${failedStart}${summary}${notes}${backup}<p class="dlg-note small">${escape(t("updHoldNote"))}</p>`;
       actions = `${link}<button type="button" class="dlg-btn" data-upd="close">${mdi("close", 18)}${escape(t("promptCancel"))}</button><button type="button" class="dlg-btn primary" data-upd="next">${mdi("verDownload", 18)}${escape(t("updStart"))}</button>`;
     }
     const html = `<div class="dlg-head"><span class="dlg-avatar">${mdi("verUp", 24)}</span><div class="dlg-title"><h2>${escape(t("updTitle"))}</h2><div class="dlg-sub">${escape(sub)}</div></div>
@@ -7759,6 +7880,8 @@ class DevicePanel extends HTMLElement {
         try {
           await this._hass.callWS({ type: "device_panel/update_install", device_id: u.device, entity_id: u.entity, backup: Boolean(u.backup) });
         } catch (err) {
+          // Nichts gestartet: die Kachel "Software" darf nicht auf ein Gerät warten, das neu startet
+          delete this._updRun?.[u.entity];
           if (this._upd !== u) return;
           u.error = errText(err);
           u.started = false;
@@ -8929,7 +9052,10 @@ class DevicePanel extends HTMLElement {
       const rows = [...wrap.children].filter((e) => e.matches(".ex-row, .ilist-row, .ovr-row"));
       let n = 0;
       for (const row of rows) {
-        const hit = !q || row.textContent.toLowerCase().includes(q);
+        // Ohne die Einträge der Auswahlfelder: sie sind in jeder Zeile gleich ("Matter", "Sensor"), sonst träfe jede Zeile
+        let text = q ? row.textContent : "";
+        if (q) for (const sel of row.querySelectorAll("select")) text = text.replace(sel.textContent, " ");
+        const hit = !q || text.toLowerCase().includes(q);
         row.hidden = !hit;
         if (hit) n += 1;
       }
@@ -12045,6 +12171,9 @@ class DevicePanel extends HTMLElement {
     st.cutOk = false;
     st.saving = true;
     st.saveError = null;
+    // Stand beim Speichern: was danach noch geändert wird, bleibt als offene Änderung stehen
+    const json = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, JSON.stringify(v ?? null)]));
+    const sent = { draft: json(st.draft), extra: json(st.extra), resets };
     this._renderSettings();
     try {
       if (changes.length) {
@@ -12073,7 +12202,7 @@ class DevicePanel extends HTMLElement {
       const quiet = ["update_check", "battery_push", "battery_persistent", "notify_service", "notify_click_target"];
       // Zurückgesetzte Geräte: Symbole und Batterie-Markierung in der Liste.
       if (anyReset || changes.some((k) => !quiet.includes(k))) this._fetch(true);
-      await this._reloadSettings(st);
+      await this._reloadSettings(st, sent);
     } catch (err) {
       if (this._settings !== st) return;
       st.saving = false;
@@ -12085,7 +12214,8 @@ class DevicePanel extends HTMLElement {
   // Nach dem Speichern: Dialog bleibt offen, mit dem gespeicherten Stand des
   // Backends (bereinigte Werte, Übersicht der Geräte-Einstellungen, Katalog).
   // Aufgeklappte Abschnitte und Infos bleiben.
-  async _reloadSettings(st) {
+  // sent: Stand beim Speichern (Werte als JSON); was seither geändert wurde, bleibt im Entwurf.
+  async _reloadSettings(st, sent = null) {
     // Ansicht ohne geladene Optionen (kein Administrator): es gibt nichts nachzuladen
     if (!st.data) {
       st.saving = false;
@@ -12098,15 +12228,19 @@ class DevicePanel extends HTMLElement {
       data = await this._hass.callWS({ type: "device_panel/get_options" });
     } catch (err) {
       // Gespeichert ist es; ohne neue Daten gilt der Entwurf als Stand.
-      data = { ...st.data, values: { ...st.data.values, ...st.draft } };
+      const saved = sent ? Object.fromEntries(Object.entries(sent.draft).map(([k, v]) => [k, JSON.parse(v)])) : st.draft;
+      data = { ...st.data, values: { ...st.data.values, ...saved } };
     }
     if (this._settings !== st) return;
+    const later = (cur, was) => (was ? Object.fromEntries(Object.entries(cur || {}).filter(([k, v]) => JSON.stringify(v ?? null) !== (was[k] ?? "null"))) : {});
     st.data = data;
-    st.draft = { ...data.values };
+    st.draft = { ...data.values, ...later(st.draft, sent?.draft) };
     if (data.panel) this._applyPanelSettings(data.panel);
     st.extraBase = this._extraBase();
-    st.extra = { ...st.extraBase };
-    st.resets = newResets();
+    st.extra = { ...st.extraBase, ...later(st.extra, sent?.extra) };
+    const resets = newResets();
+    if (sent) for (const k of RESET_KINDS) for (const id of st.resets[k]) if (!sent.resets[k].includes(id)) resets[k].add(id);
+    st.resets = resets;
     this._loadStorageUsage(st);
     st.saving = false;
     st.saved = true;

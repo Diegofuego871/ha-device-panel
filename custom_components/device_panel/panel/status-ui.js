@@ -221,12 +221,13 @@ export class StatusUi {
         this.renderFoot();
       }
     });
-    // Mehrmals Esc schliesst der Browser das Fenster selbst, ohne den Weg über close(): auch dann endet der Takt. "close" kommt verspätet,
+    // Schliesst der Browser das Fenster selbst (Zurück-Geste am Handy), ohne den Weg über close(): auch dann endet der Takt und der Entwurf verfällt. "close" kommt verspätet,
     // darum nicht, wenn das Fenster schon wieder offen ist
     dlg.addEventListener("close", () => {
       if (dlg.open) return;
       window.clearInterval(this._timer);
       this._timer = null;
+      this.resetDraft();
     });
     // Esc: wie Schliessen (mit Rückfrage, wenn Änderungen offen sind)
     dlg.addEventListener("cancel", (ev) => {

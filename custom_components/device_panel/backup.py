@@ -2,7 +2,7 @@
 Einstellungen sichern und wiederherstellen (seit 2.98.0, docs/mockups/backup-v1).
 
 Die Sicherung ist eine JSON-Datei mit Bereichen (Meldungen, Anzeige, Geräte, KI, Routinen, Magic Push); sie enthält keine
-Zugangsdaten und keine Tokens. Die Wiederherstellung prüft jeden Wert einzeln und gibt einen Bericht zurück (geändert,
+Zugangsdaten und keine Tokens; Ausnahme sind die Ping-Adressen der HealthCheck-Dienste (Bereich "monitor"), das Panel weist darauf hin. Die Wiederherstellung prüft jeden Wert einzeln und gibt einen Bericht zurück (geändert,
 unverändert, übersprungen, Hinweise); "dry_run" schreibt nichts (Vorschau). Was die Datei nicht nennt, bleibt unverändert;
 nur mit "replace" (Rückgängig: Zustand vor der Wiederherstellung) wird auch entfernt, was die Sicherung nicht kennt.
 """

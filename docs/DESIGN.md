@@ -150,7 +150,7 @@ Status: online = `--dp-success` (Punkt + Pill "Verbunden"), ausgefallen =
 - Profi-Modus der KI-Einschätzung (seit 1.2.0, `docs/mockups/ai-v1/`, A):
   im Abschnitt ein Schalter (Standard aus; an, wenn ein eigener Prompt
   gilt), darunter Überschrift "Prompt · Standard|Eigener", der Text in einer
-  Box (`.aip-box`, Monospace, Platzhalter blau hinterlegt `.pv`, höchstens
+  Box (`.aip-box`, Monospace, Platzhalter blau hinterlegt `.pvar`, höchstens
   11,5 Zeilen, scrollt) und die Knöpfe "Bearbeiten …" (primär), "Kopieren",
   "Standard". Fenster `dialog.prompt-dlg` (560 px, Handy als Blatt):
   Reiter Bearbeiten (Chips für die Variablen, Textfeld `.pr-text`, Zähler,
@@ -341,7 +341,7 @@ HA-Nachbau prüfen.
   fragt in der Karte nach.
 - Assistent in fünf Schritten mit Balken (im Bearbeiten-Modus antippbar), je Schritt eine grosse Frage. Zahl: Diagramm
   mit gestrichelter Schwelle und roten Zonen, Zustand: Balken. Dauer als Segmente plus freie Zeit. Variablen als Chips
-  (passende hervorgehoben). Vorschau als Meldungs-Karte (`.mg-pv`, nicht `.pv`: diese Klasse nutzt der KI-Prompt).
+  (passende hervorgehoben). Vorschau als Meldungs-Karte (`.mg-pv`; `.pv` ist die Vorschau in den Einstellungen).
 
 ## Auswahlknöpfe (Regel seit 2.7.0, Wunsch des Nutzers)
 
