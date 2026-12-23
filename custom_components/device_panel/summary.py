@@ -24,7 +24,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
-from . import activity
+from . import activity, devicelog
 from .const import CONF_EXCLUDE_DEVICES, DATA_AVAILABILITY, DATA_STATUS, DOMAIN, STORAGE_VERSION
 from .devices import async_list_devices, async_shared_list, signal_limit, signal_weak
 from .options_api import effective
@@ -35,6 +35,8 @@ SUMMARY_STORE_KEY = f"{DOMAIN}.summary"
 PLATFORMS = ("sensor", "binary_sensor", "button", "switch")
 UPDATE_SECONDS = 30
 ERROR_WINDOW_S = 86400
+# Die Kurve der letzten 24 Std. rutscht mit der Zeit; allein deswegen bekommt der Sensor höchstens so oft einen neuen Zustand
+PULSE_KEEP_S = 300
 # Namen im Attribut: HA speichert Attribute im Verlauf, darum nicht beliebig viele
 MAX_NAMES = 20
 
@@ -151,7 +153,8 @@ async def async_summary(hass: HomeAssistant, ack_at: float = 0.0, *, shared: boo
         "availability": _availability(listing, active),
         "errors": {
             "count": len(errors),
-            "last": (f"{last.get('title') or last.get('cat')}: {last.get('text')}")[:255] if last else None,
+            # Nur das Gebiet, nie Titel oder Text: das Attribut sehen alle Benutzer und es steht im Verlauf, das Panel-Log ist Administratoren vorbehalten
+            "last": activity.text(hass, "summary_error", cat=last.get("cat")) if last else None,
             "last_category": last.get("cat") if last else None,
             "last_at": last.get("at") if last else None,
         },
@@ -166,6 +169,7 @@ class SummaryCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         super().__init__(hass, _LOGGER, name=DOMAIN, config_entry=entry, update_interval=timedelta(seconds=UPDATE_SECONDS))
         self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, SUMMARY_STORE_KEY)
         self.ack_at = 0.0
+        self._pulse_at = 0.0
         self.device_info = DeviceInfo(
             identifiers={(DOMAIN, "panel")},
             name="Device Panel",
@@ -179,7 +183,17 @@ class SummaryCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.ack_at = float(stored["ack_at"])
 
     async def _async_update_data(self) -> dict[str, Any]:
-        return await async_summary(self.hass, self.ack_at, shared=True)
+        devicelog.forget_old(self.hass)
+        data = await async_summary(self.hass, self.ack_at, shared=True)
+        now = time.time()
+        old = (self.data or {}).get("availability") if isinstance(self.data, dict) else None
+        new = data["availability"]
+        if old is not None and 0 <= now - self._pulse_at < PULSE_KEEP_S and {**old, "pulse": None} == {**new, "pulse": None}:
+            # Nichts ist passiert, nur die Kurve rutscht: der Recorder legt sonst alle 30 Sekunden eine Zeile für denselben Wert an
+            new["pulse"] = old["pulse"]
+        else:
+            self._pulse_at = now
+        return data
 
     async def async_acknowledge(self) -> None:
         """Fehler quittieren: der Zähler beginnt bei null, das Log bleibt unberührt."""

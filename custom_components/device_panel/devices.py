@@ -757,6 +757,17 @@ def _ble_scanner_device(hass: HomeAssistant, source: str) -> tuple[str, str] | N
     Servers (Verbindung "bluetooth" mit seiner Adresse) oder ein Gerät mit der Quelle als MAC-Adresse. None: kein Gerät dazu, dann gilt der
     Name, den der Empfänger selbst meldet.
     """
+    # Je Abruf der Liste fragt jedes Bluetooth-Gerät für jeden Empfänger: die Zuordnung wenige Sekunden merken
+    cache: dict[str, tuple[float, tuple[str, str] | None]] = hass.data.setdefault(DATA_BLE_SCANNERS, {})
+    now = time.monotonic()
+    if (hit := cache.get(source)) is not None and 0 <= now - hit[0] < BLE_STAMPS_TTL_S:
+        return hit[1]
+    result = _find_ble_scanner_device(hass, source)
+    cache[source] = (now, result)
+    return result
+
+
+def _find_ble_scanner_device(hass: HomeAssistant, source: str) -> tuple[str, str] | None:
     dev_reg = dr.async_get(hass)
     found = None
     try:
@@ -1474,6 +1485,7 @@ DEVICES_STORE_KEY = f"{DOMAIN}.devices"
 DATA_DEVICES_STORE = f"{DOMAIN}_devices_store"
 # Geteilte Geräteliste (async_shared_list): (Zeit, Aufgabe) und wie alt sie höchstens sein darf; das Panel fragt alle 10 Sekunden
 DATA_LIST = f"{DOMAIN}_list"
+DATA_BLE_SCANNERS = f"{DOMAIN}_ble_scanners"
 LIST_SHARE_S = 5
 
 
@@ -1824,8 +1836,9 @@ def device_battery_threshold(hass: HomeAssistant, opts: dict[str, Any], device: 
     return battery_threshold(opts, primary_domain(hass, device))
 
 
-async def async_set_device_settings(hass: HomeAssistant, device_id: str, **changes: Any) -> None:
+async def async_set_device_settings(hass: HomeAssistant, device_id: str, *, save: bool = True, **changes: Any) -> None:
     """
+    save=False: nicht speichern (Wiederherstellung vieler Geräte, der Aufrufer speichert am Schluss einmal).
     Einstellungen eines Geräts: battery=None (globaler Wert), "off" oder
     Prozent; notify=True/False (Ausfall- und Online-Meldungen);
     signal=None (Standard), "off" oder Schwelle "schwach unter";
@@ -1941,7 +1954,8 @@ async def async_set_device_settings(hass: HomeAssistant, device_id: str, **chang
             settings["notify_off"].discard(device_id)
         else:
             settings["notify_off"].add(device_id)
-    await _async_save_devices(hass)
+    if save:
+        await _async_save_devices(hass)
     if "offline" in changes or "monitor_pause" in changes:
         _monitoring_changed(hass)
 
@@ -2110,7 +2124,7 @@ def connection_overrides(hass: HomeAssistant) -> dict[str, str]:
     return hass.data.get(DATA_CONNECTION_OVERRIDES) or {}
 
 
-async def async_set_connection_override(hass: HomeAssistant, device_id: str, kind: str | None) -> None:
+async def async_set_connection_override(hass: HomeAssistant, device_id: str, kind: str | None, save: bool = True) -> None:
     """Verbindungsart von Hand setzen; None stellt auf die Erkennung zurück."""
     await async_load_type_overrides(hass)
     overrides = hass.data[DATA_CONNECTION_OVERRIDES]
@@ -2118,7 +2132,8 @@ async def async_set_connection_override(hass: HomeAssistant, device_id: str, kin
         overrides.pop(device_id, None)
     else:
         overrides[device_id] = kind
-    await _async_save_devices(hass)
+    if save:
+        await _async_save_devices(hass)
 
 
 @callback
@@ -2126,7 +2141,7 @@ def type_overrides(hass: HomeAssistant) -> dict[str, str]:
     return hass.data.get(DATA_TYPE_OVERRIDES) or {}
 
 
-async def async_set_type_override(hass: HomeAssistant, device_id: str, kind: str | None) -> None:
+async def async_set_type_override(hass: HomeAssistant, device_id: str, kind: str | None, save: bool = True) -> None:
     """Typ von Hand setzen; None stellt auf die Erkennung zurück."""
     await async_load_type_overrides(hass)
     overrides = hass.data[DATA_TYPE_OVERRIDES]
@@ -2134,7 +2149,8 @@ async def async_set_type_override(hass: HomeAssistant, device_id: str, kind: str
         overrides.pop(device_id, None)
     else:
         overrides[device_id] = kind
-    await _async_save_devices(hass)
+    if save:
+        await _async_save_devices(hass)
 
 
 async def async_catalog(hass: HomeAssistant) -> dict[str, Any]:
@@ -2345,6 +2361,8 @@ async def async_list_devices(hass: HomeAssistant, log: Any = None) -> dict[str, 
     names: dict[str, str] = {}
     # Abschnitte der letzten 24 Std. je Gerät, für den Ausfall-Puls unten nochmals gebraucht
     day_segs: dict[str, list[list[Any]]] = {}
+    # Ausgefallene Geräte mit Batterie: Platz in der Liste -> Sensor; der letzte Stand kommt unten aus der Datenbank, alle zugleich
+    last_known: dict[int, str] = {}
     for device, entries, domains in raw:
         area = area_reg.async_get_area(device.area_id) if device.area_id else None
         disabled = bool(device.disabled_by)
@@ -2376,9 +2394,8 @@ async def async_list_devices(hass: HomeAssistant, log: Any = None) -> dict[str, 
         bat_fields = _battery_fields(hass, opts, device, entries, scope)
         # Ausgefallen: der Sensor meldet "nicht verfügbar", die Batterie fehlt. Dann der letzte Stand vor dem Ausfall, nur zur Anzeige
         # (keine Warnung, kein Push daraus).
-        battery_last = None
         if online is False and bat_fields["battery"] is None and bat_fields["has_battery"] and (bat_entity := battery_entity(hass, entries)):
-            battery_last = await async_last_known(hass, bat_entity, now_ts)
+            last_known[len(devices)] = bat_entity
         thread = thread_info(hass, device) if "matter" in domains else None
         auto_conn = _connection(device, domains, entries, signal, iot_classes)
         manual_conn = connection_overrides(hass).get(device.id)
@@ -2481,7 +2498,7 @@ async def async_list_devices(hass: HomeAssistant, log: Any = None) -> dict[str, 
                 # Rolle im Thread-Netz (seit 2.230.0): router, leader, end, sleepy, reed oder bridge; None ohne Thread
                 "thread_role": _thread_role_of(hass, device, domains, thread),
                 **bat_fields,
-                "battery_last": battery_last,
+                "battery_last": None,
                 # Ausfall- und Online-Meldungen für dieses Gerät aus.
                 "notify_off": device.id in device_settings(hass)["notify_off"],
                 # Lademeldung (seit 1.30.0): am Gerät (None = Integration) und was ohne Wahl gilt.
@@ -2523,6 +2540,9 @@ async def async_list_devices(hass: HomeAssistant, log: Any = None) -> dict[str, 
                 "flaky": bool(online and avail and avail.get("outages", 0) >= flaky_for(opts, scope, flaky_own.get(device.id))),
             }
         )
+    if last_known:
+        for index, value in zip(last_known, await asyncio.gather(*(async_last_known(hass, eid, now_ts) for eid in last_known.values())), strict=True):
+            devices[index]["battery_last"] = value
     result: dict[str, Any] = {
         "devices": devices,
         "integrations": {d: i["name"] for d, i in integrations.items()},

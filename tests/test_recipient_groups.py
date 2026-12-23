@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.exceptions import HomeAssistantError
 import voluptuous as vol
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_mock_service
 
@@ -105,7 +106,10 @@ async def test_log_never_contains_the_message(hass: HomeAssistant, setup, caplog
 
     hass.services.async_register("notify", "mobile_app_boom", boom)
     await setup.async_add("Alle", ["notify.mobile_app_boom"])
-    await hass.services.async_call("notify", "alle", {"message": "TOPSECRET"}, blocking=True)
+    # Kein Mitglied erreicht: der Aufruf scheitert sichtbar (Automationen und das Panel erfahren es), auch dort ohne den Text
+    with pytest.raises(HomeAssistantError) as err:
+        await hass.services.async_call("notify", "alle", {"message": "TOPSECRET"}, blocking=True)
+    assert "TOPSECRET" not in str(err.value) and "geheim" not in str(err.value)
     assert "TOPSECRET" not in caplog.text and "geheim" not in caplog.text and "RuntimeError" in caplog.text and "Alle" in caplog.text
 
 

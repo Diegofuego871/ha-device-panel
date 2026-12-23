@@ -10,6 +10,7 @@ nur mit "replace" (Rückgängig: Zustand vor der Wiederherstellung) wird auch en
 from __future__ import annotations
 
 import json
+import re
 import time
 from datetime import UTC, datetime
 from typing import Any
@@ -20,7 +21,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 from . import options_api
-from .healthcheck import valid_items as valid_healthcheck_items
+from .healthcheck import host_of, valid_items as valid_healthcheck_items
 from .recipient_groups import MAX_GROUPS, RESERVED, service_name, valid_groups
 from .compat import user_store
 from .const import (
@@ -29,6 +30,7 @@ from .const import (
     CONF_AI_ASSESSMENT,
     CONF_AI_PROMPT,
     CONF_AI_TASK,
+    CONF_BATTERY_FIELDS,
     CONF_BATTERY_LOW,
     CONF_CHARGE_FULL,
     CONF_CHARGE_RISE,
@@ -144,7 +146,8 @@ _DEVICE_SETTING_KEYS = (
 _ITEMS_MAX = 400
 _EXAMPLES_MAX = 3
 _LIST_MAX = 500
-_DETAIL_MAX = 160
+# Was ein Eintrag tut, steht vollständig in der Vorschau (alle Ziele): die Grenze schützt nur vor einer unsinnigen Datei
+_DETAIL_MAX = 4000
 
 
 def section_keys(section: str) -> set[str]:
@@ -270,8 +273,8 @@ async def _users_export(hass: HomeAssistant) -> dict[str, Any]:
             continue
         store = await user_store(hass, user.id)
         keys = {k: store.data[k] for k in _USER_KEYS if store.data.get(k)}
-        if keys:
-            out[user.id] = {"name": user.name, "keys": keys}
+        # Auch ohne eigene Werte: "Rückgängig" räumt sonst nicht auf, was die Wiederherstellung bei diesem Benutzer angelegt hat
+        out[user.id] = {"name": user.name, "keys": keys}
     return out
 
 
@@ -288,7 +291,7 @@ def _example(rep: dict[str, Any], what: str, old: Any, new: Any, device: str | N
     detail: bei Routinen und Magic Push, was der Eintrag tatsächlich tut (Entität und Aktion), damit nicht nur der Name
     in der Datei entscheidet, was man bestätigt.
     """
-    extra = {"detail": detail[:_DETAIL_MAX]} if detail else {}
+    extra = {"detail": detail if len(detail) <= _DETAIL_MAX else f"{detail[:_DETAIL_MAX]}…"} if detail else {}
     if len(rep["examples"]) < _EXAMPLES_MAX:
         rep["examples"].append({"what": f"{device}: {what}" if device else what, "old": _short(old), "new": _short(new), **extra})
     if len(rep["changes"]) < _LIST_MAX:
@@ -400,6 +403,19 @@ def _options_part(hass: HomeAssistant, entry: Any, section: str, file_options: A
         _example(rep, key, current.get(key), value)
 
 
+def _with_battery_type(body: dict[str, Any], version: Any) -> dict[str, Any]:
+    """
+    Sicherung von vor 2.266.0: dieselbe einmalige Umstellung wie beim Update (async_migrate_entry), sonst nähme die alte Datei den Batterietyp wieder aus
+    dem Inhalt der Batterie-Meldung, ohne dass der Nutzer das je gewählt hat.
+    """
+    options = body.get("options")
+    fields = options.get(CONF_BATTERY_FIELDS) if isinstance(options, dict) else None
+    match = re.match(r"(\d{1,6})\.(\d{1,6})\.", version) if isinstance(version, str) else None
+    if match is None or (int(match[1]), int(match[2])) >= (2, 266) or not isinstance(fields, list) or "battery_type" in fields:
+        return body
+    return {**body, "options": {**options, CONF_BATTERY_FIELDS: [*fields, "battery_type"]}}
+
+
 async def _panel_part(hass: HomeAssistant, file_options: Any, dry_run: bool, rep: dict[str, Any]) -> None:
     """Panel-Einstellungen der Instanz (Vorabversionen anzeigen, Updates automatisch installieren) prüfen und speichern."""
     if not isinstance(file_options, dict):
@@ -482,6 +498,10 @@ async def _devices_part(hass: HomeAssistant, body: dict[str, Any], dry_run: bool
                 if not _valid_device_setting(key, incoming[key]):
                     rep["skipped"].append({"what": key, "reason": "invalid", "device": names.get(device_id, device_id)})
                     continue
+                if key == "monitor_pause" and pause_expired(incoming[key]):
+                    # Inzwischen abgelaufen: übernommen wäre das Gerät bis zu einer Minute nicht überwacht und ein laufender Ausfall begänne von vorn
+                    rep["skipped"].append({"what": key, "reason": "expired", "device": names.get(device_id, device_id)})
+                    continue
                 new = incoming[key]
             elif replace:
                 new = None if key != "notify" else True
@@ -504,7 +524,7 @@ async def _devices_part(hass: HomeAssistant, body: dict[str, Any], dry_run: bool
             rep["changed"] += 1
             _example(rep, key, current.get(key, "–"), new, names.get(device_id) or device_id)
         if changes and not dry_run:
-            await async_set_device_settings(hass, device_id, **changes)
+            await async_set_device_settings(hass, device_id, save=False, **changes)
             refresh = refresh or bool({"battery", "charge", "charge_live"} & set(changes))
         # Typ und Verbindungsart von Hand
         for kind, table, allowed, current_table, setter in (
@@ -524,35 +544,38 @@ async def _devices_part(hass: HomeAssistant, body: dict[str, Any], dry_run: bool
             rep["changed"] += 1
             _example(rep, kind, current_table.get(device_id, "–"), value if value is not None else "–", names.get(device_id) or device_id)
             if not dry_run:
-                await setter(hass, device_id, value)
+                await setter(hass, device_id, value, save=False)
     for device_id in unknown:
         incoming = file_settings.get(device_id) if isinstance(file_settings.get(device_id), dict) else {}
         parts = [k for k in _DEVICE_SETTING_KEYS if k in incoming]
         parts += [kind for kind, table in (("type", file_types), ("connection", file_conns)) if device_id in table]
         rep["skipped"].append({"what": "device", "reason": "device_unknown", "id": device_id, "name": names.get(device_id), "parts": parts})
+    if not dry_run:
+        # Einmal am Schluss: je Gerät gespeichert wurde die ganze Datei hundertfach geschrieben
+        await _async_save_devices(hass)
     if refresh and not dry_run:
         if (watch := hass.data.get(DATA_BATTERY)) is not None:
             await watch.async_check()
         if (charge := hass.data.get(DATA_CHARGE)) is not None:
             await charge.async_rebuild()
             charge.live_check()
-    if not dry_run:
-        await _async_save_devices(hass)
 
 
-def _item_what(kind: str, item: dict[str, Any]) -> str:
-    """Was ein Eintrag tut, aus der geprüften Fassung: Routine = Entität und Aktion, Magic Push = Entität, Bedingung, Push-Ziel."""
+def _item_what(kind: str, item: dict[str, Any], names: dict[str, str]) -> str:
+    """Was ein Eintrag tut, aus der geprüften Fassung: Routine = jedes Ziel mit Aktion, Magic Push = Entität, Bedingung, Push-Ziel, Push-Aktionen."""
     entity = str(item.get("entity_id") or ("–" if kind == "magic" and item.get("kind") == "time" else "?"))
     if kind == "routines":
-        # Mit weiteren Zielen (seit 2.181.0) "+N" dahinter
-        more = f" +{len(item['more'])}" if item.get("more") else ""
-        return f"{entity}{more} · {item.get('action') or '?'}"
+        targets = [item, *(item.get("more") or [])]
+        return "\n".join(f"{t.get('entity_id') or '?'} · {t.get('action') or '?'}" for t in targets)
     value = item.get("value")
     cond = f"{item.get('kind') or '?'}" + (f" {value}" if value not in (None, "") else "")
-    return f"{entity} · {cond}" + (f" → {item['target']}" if item.get("target") else "")
+    line = f"{entity} · {cond}" + (f" → {item['target']}" if item.get("target") else "")
+    # Push-Aktionen: "Routine" schaltet etwas, darum mit deren Kennung und Namen
+    actions = [f"{a.get('title') or '?'} · {a['kind']}" + (f" → {names.get(a['routine_id'], a['routine_id'])}" if a.get("routine_id") else "") for a in item.get("push_actions") or []]
+    return "\n".join([line, *actions])
 
 
-async def _items_part(hass: HomeAssistant, kind: str, items: Any, dry_run: bool, replace: bool, rep: dict[str, Any], routine_ids: set[str] | None = None) -> None:
+async def _items_part(hass: HomeAssistant, kind: str, items: Any, dry_run: bool, replace: bool, rep: dict[str, Any], routine_ids: set[str] | None = None, routine_names: dict[str, str] | None = None) -> None:
     """Routinen (kind "routines") oder Magic-Push-Meldungen ("magic"): jede wird wie im Panel geprüft; was fehlt, wird übersprungen."""
     manager = hass.data.get(DATA_ROUTINES if kind == "routines" else DATA_MAGIC)
     if manager is None or not isinstance(items, list):
@@ -583,10 +606,11 @@ async def _items_part(hass: HomeAssistant, kind: str, items: Any, dry_run: bool,
             _same(rep, name)
             continue
         rep["changed"] += 1
-        what_new = _item_what(kind, clean)
-        what_old = _item_what(kind, existing) if existing is not None else None
+        what_new = _item_what(kind, clean, routine_names or {})
+        what_old = _item_what(kind, existing, routine_names or {}) if existing is not None else None
         # Bei einer bestehenden Routine zeigt die Vorschau alt → neu, falls sich Entität oder Aktion ändern
-        detail = what_new if what_old in (None, what_new) else f"{what_old} → {what_new}"
+        arrow = "\n→ " if "\n" in f"{what_old}{what_new}" else " → "
+        detail = what_new if what_old in (None, what_new) else f"{what_old}{arrow}{what_new}"
         _example(rep, name, "–" if existing is None else "geändert", "neu" if existing is None else "angepasst", detail=detail)
         if dry_run:
             continue
@@ -699,9 +723,9 @@ async def _healthchecks_part(hass: HomeAssistant, items: Any, dry_run: bool, rep
             rep["skipped"].append({"what": item["name"], "reason": "too_many"})
             continue
         rep["changed"] += 1
-        # Die Vorschau nennt nur den Namen und die Fälle, nie die URL (sie steht in der Datei, nicht im Bericht)
+        # Die Vorschau nennt den Rechner, an den regelmässig eine Anfrage geht, nie die ganze URL (sie ist ein Geheimnis des Dienstes)
         _example(rep, item["name"], "–" if hid not in result else "geändert", "neu" if hid not in result else "angepasst",
-                 detail=", ".join(item["cases"]) or None)
+                 detail=" · ".join(filter(None, (host_of(item["url"]), ", ".join(item["cases"])))))
         result[hid] = item
     if replace:
         for hid in [h for h in current if h not in clean]:
@@ -742,7 +766,7 @@ async def _recipient_groups_part(hass: HomeAssistant, items: Any, dry_run: bool,
             rep["skipped"].append({"what": item["name"], "reason": "too_many"})
             continue
         rep["changed"] += 1
-        _example(rep, item["name"], "–" if gid not in result else "geändert", "neu" if gid not in result else "angepasst", detail=f"{len(item['members'])} Mitglieder")
+        _example(rep, item["name"], "–" if gid not in result else "geändert", "neu" if gid not in result else "angepasst", detail="\n".join(item["members"]) or None)
         result[gid] = item
     if replace:
         for gid in [g for g in current if g not in clean]:
@@ -761,6 +785,8 @@ async def async_import(hass: HomeAssistant, data: Any, sections: list[str] | Non
         if section not in file_sections or (sections is not None and section not in sections):
             continue
         body = file_sections[section] if isinstance(file_sections[section], dict) else {}
+        if section == "monitor":
+            body = _with_battery_type(body, data.get("integration_version"))
         rep = _empty()
         _options_part(hass, entry, section, body.get("options"), dry_run, rep, body.get("names") if isinstance(body.get("names"), dict) else None)
         if section == "monitor":
@@ -772,8 +798,12 @@ async def async_import(hass: HomeAssistant, data: Any, sections: list[str] | Non
         elif section in ("routines", "magic"):
             # Eine Meldung mit Push-Aktion "Routine" gilt auch dann, wenn die Routine erst mit derselben Datei kommt (Vorschau und Wiederherstellung)
             file_routines = file_sections.get("routines") if sections is None or "routines" in sections else None
+            manager = hass.data.get(DATA_ROUTINES)
+            names = {r["id"]: r["name"] for r in manager.routines()} if manager is not None else {}
+            if isinstance(file_routines, dict):
+                names |= {str(i.get("id")): str(i.get("name") or "?") for i in (file_routines.get("items") or []) if isinstance(i, dict) and i.get("id")}
             known = {str(i.get("id")) for i in (file_routines.get("items") or []) if isinstance(i, dict) and i.get("id")} if isinstance(file_routines, dict) else None
-            await _items_part(hass, section, body.get("items"), dry_run, replace, rep, known if section == "magic" else None)
+            await _items_part(hass, section, body.get("items"), dry_run, replace, rep, known if section == "magic" else None, names)
         elif section == "users":
             await _users_part(hass, body.get("items"), dry_run, replace, rep)
         report[section] = rep

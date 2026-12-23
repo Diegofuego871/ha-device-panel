@@ -42,7 +42,7 @@ from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, State, callb
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.event import async_call_later, async_track_state_change_event
+from homeassistant.helpers.event import async_call_later, async_track_point_in_utc_time, async_track_state_change_event
 from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
@@ -66,6 +66,8 @@ MAX_TOTAL = 200
 # ohne sie ginge nach einem Absturz die Meldung verloren
 SAVE_DELAY = 60
 SAVE_PENDING = 20
+# So lange wirken die Knöpfe einer Meldung (Push-Aktionen)
+ACTION_VALID_S = 7 * 86400
 NAME_MAX = 60
 TEXT_MAX = 300
 VALUE_MAX = 64
@@ -838,6 +840,8 @@ class MagicPush:
         # Erinnerungen aus der Push-Aktion "Erinnern" (seit 2.218.0): Regel → Zeitpunkt; überleben einen Neustart
         self._reminders: dict[str, float] = {}
         self._remind_timers: dict[str, CALLBACK_TYPE] = {}
+        # Letzte Testmeldung je Regel (nur im Speicher): deren Knöpfe gelten wie bei einer echten Meldung
+        self._tested: dict[str, float] = {}
         self._integration_names: dict[str, str] = {}
         # Home Assistant läuft: erst dann werden Bedingungen gemeldet
         self._ready = False
@@ -1059,7 +1063,9 @@ class MagicPush:
             return
         now = time.time()
         due = min(next_send(clock, now + 1) for clock in edges)
-        self._clocks[rule_id] = async_call_later(self.hass, max(due - now, 1.0), partial(self._on_clock, rule_id))
+        # Auf den Zeitpunkt statt nach Sekunden: Home Assistant stellt sich neu, wenn der Zeitgeber einen Bruchteil zu früh feuert. Sonst gälte die Bedingung
+        # noch nicht, und die nächste Grenze läge erst am folgenden Tag
+        self._clocks[rule_id] = async_track_point_in_utc_time(self.hass, partial(self._on_clock, rule_id), dt_util.utc_from_timestamp(max(due, now + 1.0)))
 
     @callback
     def _on_clock(self, rule_id: str, _now: Any) -> None:
@@ -1339,6 +1345,15 @@ class MagicPush:
         # Mit den vergebenen Nummern vergleichen statt umwandeln: int() wirft bei hochgestellten Ziffern und bei sehr langen Zahlen
         if rule is None or index not in {str(i) for i in range(len(rule.get("push_actions") or []))}:
             return
+        # Der Knopf gilt nur, solange die Meldung eingeschaltet und nicht älter als ACTION_VALID_S ist: Wer die Kennung aus einer alten Meldung kennt
+        # (ein früheres Gast-Handy), löst damit nichts mehr aus
+        sent = self.runtime(rule_id)["last_fired"]
+        now = time.time()
+        # Eine Testmeldung trägt dieselben Knöpfe: sie zählt auch bei einer ausgeschalteten Meldung und ohne echte Meldung davor
+        valid = rule["enabled"] and sent is not None and now - sent <= ACTION_VALID_S
+        if not valid and now - self._tested.get(rule_id, 0.0) > ACTION_VALID_S:
+            activity.record(self.hass, "warning", "magic", "magic_action_expired", rule["name"], rule["device_id"])
+            return
         self.hass.async_create_task(self._async_do_action(rule, rule["push_actions"][int(index)]))
 
     async def _async_do_action(self, rule: dict[str, Any], action: dict[str, Any]) -> None:
@@ -1465,6 +1480,7 @@ class MagicPush:
         rule = clean_rule(self.hass, raw)
         title, message, ctx = self.preview(rule, which)
         activity.record(self.hass, "info", "magic", "magic_test", rule["name"], rule["device_id"])
+        self._tested[str(rule.get("id") or "")] = time.time()
         # Der Test klingt wie die echte Meldung, damit man die Lautstärke hören kann
         return await self._async_send({**rule, "id": rule.get("id", "test")}, f"{title}", message, "magic_test", ctx, critical=rule["critical"] and which == "main")
 

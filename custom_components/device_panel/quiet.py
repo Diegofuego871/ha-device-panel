@@ -87,7 +87,9 @@ def _minutes(text: str) -> int:
 
 def window_end(days: list[dict[str, Any]], now: datetime) -> datetime | None:
     """Ende der Ruhezeit, die jetzt gilt (lokale Zeit), sonst None. Fenster, die nahtlos aneinander anschliessen, zählen als eines."""
+    # Verglichen wird in UTC: nach der Wanduhr gälte ein Ende um 02:30 in der doppelten Stunde der Zeitumstellung zweimal
     local = dt_util.as_local(now)
+    utc = dt_util.as_utc(local)
     windows: list[tuple[datetime, datetime]] = []
     for back in (1, 0, -1, -2, -3, -4, -5, -6):
         day = local.date() - timedelta(days=back)
@@ -98,8 +100,8 @@ def window_end(days: list[dict[str, Any]], now: datetime) -> datetime | None:
         end = datetime.combine(day, datetime.min.time(), tzinfo=local.tzinfo) + timedelta(minutes=_minutes(entry["to"]))
         if end <= begin:
             end += timedelta(days=1)
-        windows.append((begin, end))
-    covering = [w for w in windows if w[0] <= local < w[1]]
+        windows.append((dt_util.as_utc(begin), dt_util.as_utc(end)))
+    covering = [w for w in windows if w[0] <= utc < w[1]]
     if not covering:
         return None
     end = max(w[1] for w in covering)
@@ -111,7 +113,7 @@ def window_end(days: list[dict[str, Any]], now: datetime) -> datetime | None:
             if begin <= end < stop:
                 end = stop
                 extended = True
-    return end
+    return dt_util.as_local(end)
 
 
 def _is_critical(data: dict[str, Any] | None) -> bool:

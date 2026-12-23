@@ -56,6 +56,7 @@ from .const import (
 from .devices import device_charge_opts, device_settings, monitored_devices, primary_domain
 from .scope import listed
 from .options_api import notify_target, effective
+from .storage_util import PeriodicSaver
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -106,6 +107,10 @@ ENTITY_MIN_SECONDS = 300.0
 CHARGING_ON = ("on", "charging")
 CHARGING_OFF = ("off", "discharging", "not_charging", "not charging", "full")
 REBUILD_COOLDOWN = 2.0
+SAVE_DELAY = 120
+SAVE_SOON = 1
+# Aufgezeichnete Ladungen eines entfernten Geräts bleiben so lange (es kann mit derselben Kennung zurückkommen)
+CHARGES_ORPHAN_S = 90 * 86400
 
 
 def estimate_finish(points: list[list[float]], level: float, full: float, now: float) -> tuple[float, float, float] | None:
@@ -217,6 +222,7 @@ class ChargeNotifier:
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
         self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, STORE_KEY)
+        self._saver = PeriodicSaver(self._store, self._data, SAVE_DELAY)
         # Je Gerät: tiefster Stand mit Zeitpunkt, letzter Stand, gemeldet (bis er wieder fällt).
         self._state: dict[str, dict[str, Any]] = {}
         self._level_logged: dict[str, tuple[float, bool]] = {}  # Debug-Zeile je Gerät: (Zeit, lädt)
@@ -357,6 +363,13 @@ class ChargeNotifier:
             state = hass.states.get(indicator)
             if dev not in self._sessions and state is not None and state.state in CHARGING_ON:
                 self._session_start(dev, now)
+            elif dev in self._sessions and state is not None and state.state in CHARGING_OFF:
+                # Während des Neustarts abgesteckt: die gespeicherte Ladung hier beenden, sonst verschmilzt sie mit der nächsten
+                self._on_indicator(dev, state, now)
+        # Ladungen von Geräten, die es seit CHARGES_ORPHAN_S nicht mehr gibt (Home Assistant kann ein Gerät mit derselben Kennung zurückholen)
+        registry = dr.async_get(hass)
+        for dev in [d for d, lst in self._charges.items() if registry.async_get(d) is None and (not lst or now - lst[-1]["end"] > CHARGES_ORPHAN_S)]:
+            del self._charges[dev]
         if wanted:
             self._unsub_track = async_track_state_change_event(hass, [*wanted, *chg], self._on_state)
         self._save()
@@ -503,7 +516,7 @@ class ChargeNotifier:
                 _thin(pts, now)
         # Nur bei einer Änderung: manche Sensoren melden alle paar Sekunden denselben Stand, und jedes Schreiben betrifft die ganze Datei
         if _mark(st) != before:
-            self._save()
+            self._save(soon=result is not None)
         return result
 
     def _record_charge(self, dev: str, st: dict[str, Any], now: float, rise: float | None = None) -> None:
@@ -547,6 +560,7 @@ class ChargeNotifier:
         lst.append(rec)
         lst.sort(key=lambda c: c["start"])
         del lst[:-CHARGES_KEEP]
+        self._save(soon=True)
 
     def charges_info(self, dev: str) -> tuple[int, float | None]:
         """Zahl der aufgezeichneten Ladungen und Ende der letzten (für die Kachel "Ladungen")."""
@@ -704,16 +718,17 @@ class ChargeNotifier:
     def live_check(self) -> None:
         """Alle Geräte neu beurteilen: jede Minute und nach einer geänderten Einstellung."""
         now = time.time()
+        opts = effective(self.hass)  # einmal für alle: je Gerät neu gerechnet war das der grösste Teil der Arbeit
         for dev in {*self._state, *self._live}:
-            self._live_eval(dev, now)
+            self._live_eval(dev, now, opts)
 
-    def _live_eval(self, dev: str, now: float) -> None:
+    def _live_eval(self, dev: str, now: float, opts: dict[str, Any] | None = None) -> None:
         """
         Eine Live-Aktivität starten, aktualisieren oder beenden. Stille Updates höchstens alle LIVE_INTERVAL Sekunden und nur
         bei neuem Prozentwert (sonst vibriert das Telefon bei jedem Aktualisieren). Ziel ist das "Voll ab" des Geräts.
         """
         hass = self.hass
-        opts = effective(hass)
+        opts = opts if opts is not None else effective(hass)
         device = dr.async_get(hass).async_get(dev)
         live = self._live.get(dev)
         copts = device_charge_opts(hass, opts, dev) if device is not None else None
@@ -733,10 +748,14 @@ class ChargeNotifier:
                 return
             # Messpunkte der Ladung für die Schätzung: der Tiefpunkt zu Beginn und der jetzige Stand
             points = [[st["min_at"], st["min"]]] if st.get("min_at", now) < now and st["min"] < st["last"] else []
-            self._live[dev] = {"tag": f"{DOMAIN}_live_{dev}", "phase": "active", "at": now, "level": st["last"], "done_at": None, "pts": [*points, [now, st["last"]]]}
-            self._save()
+            self._live[dev] = {"tag": f"{DOMAIN}_live_{dev}", "phase": "active", "at": now, "level": st["last"], "done_at": None, "target": notify_target(opts, "charge"), "pts": [*points, [now, st["last"]]]}
+            self._save(soon=True)
             activity.record(hass, "info", "charge", "charge_live_start", name, dev, level=round(st["last"]), full=copts[CONF_CHARGE_FULL])
             self._live_send(dev, update=False)
+            return
+        if live["phase"] == "active" and live.setdefault("target", notify_target(opts, "charge")) != notify_target(opts, "charge"):
+            # Anderes Ziel: am bisherigen Handy beenden, sonst steht dort weiter "lädt"; der nächste Durchlauf startet sie am neuen
+            self._live_end(dev, "charge_live_why_target")
             return
         if not enabled or device is None or copts is None:
             self._live_end(dev, "charge_live_why_off", clear=live["phase"] != "dismissed")
@@ -748,7 +767,7 @@ class ChargeNotifier:
             # Weggewischt: für diese Ladung kommt nichts mehr; erst wenn sie vorbei ist, gilt die nächste wieder
             if level >= full or not self._is_charging(device, now, copts):
                 self._live.pop(dev, None)
-                self._save()
+                self._save(soon=True)
             return
         if phase == "active" and self._live_token_gone(live, now):
             self._live_dismissed(dev, live)
@@ -759,7 +778,7 @@ class ChargeNotifier:
             return
         if level >= full:
             live.update(phase="done", done_at=now, level=level, at=now)
-            self._save()
+            self._save(soon=True)
             name = device.name_by_user or device.name or dev
             activity.record(hass, "info", "charge", "charge_live_done", name, dev, full=full, minutes=LIVE_KEEP // 60)
             self._live_send(dev, update=True, done=True)
@@ -773,7 +792,7 @@ class ChargeNotifier:
             del pts[:-ETA_POINTS_MAX]
         if now - live["at"] >= LIVE_INTERVAL and round(level) != round(live["level"]):
             live.update(at=now, level=level)
-            self._save()
+            self._save(soon=True)
             self._live_send(dev, update=True)
 
     def _live_token_gone(self, live: dict[str, Any], now: float) -> bool:
@@ -795,13 +814,13 @@ class ChargeNotifier:
             return
         self._live_tokens.pop(live["tag"], None)
         self._live_warned.discard(dev)
-        self._save()
+        self._save(soon=True)
         hass = self.hass
         device = dr.async_get(hass).async_get(dev)
         name = (device.name_by_user or device.name or dev) if device is not None else dev
         activity.record(hass, "info", "charge", "charge_live_end", name, dev, reason=activity.text(hass, why))
         if clear:
-            hass.async_create_task(push.async_live_clear(hass, notify_target(effective(hass), "charge"), live["tag"]))
+            hass.async_create_task(push.async_live_clear(hass, live.get("target") or notify_target(effective(hass), "charge"), live["tag"]))
 
     def _live_send(self, dev: str, *, update: bool, done: bool = False) -> None:
         """
@@ -849,7 +868,7 @@ class ChargeNotifier:
                 text = push.text(hass, "charge_live_eta_tomorrow" if tomorrow else "charge_live_eta", time=clock)
                 message = push.text(hass, "charge_live_progress_eta", eta=text, level=level, full=full)
                 activity.record(hass, "debug", "charge", "charge_live_eta", name, dev, rate=round(rate, 2), minutes=round(minutes), level=round(st["last"]), full=full, time=clock)
-        hass.async_create_task(push.async_live(hass, notify_target(opts, "charge"), name, title, message, data))
+        hass.async_create_task(push.async_live(hass, live.get("target") or notify_target(opts, "charge"), name, title, message, data))
 
     @callback
     def _on_live_event(self, event: Event) -> None:
@@ -879,13 +898,20 @@ class ChargeNotifier:
         """Weggewischt: für diese Ladung kommt nichts mehr."""
         live["phase"] = "dismissed"
         self._live_tokens.pop(live["tag"], None)
-        self._save()
+        self._save(soon=True)
         device = dr.async_get(self.hass).async_get(dev)
         name = (device.name_by_user or device.name or dev) if device is not None else dev
         activity.record(self.hass, "info", "charge", "charge_live_dismissed", name, dev, target=notify_target(effective(self.hass), "charge"))
 
-    def _save(self) -> None:
-        self._store.async_delay_save(lambda: {"state": self._state, "live": self._live, "charges": self._charges, "sessions": self._sessions}, 1)
+    def _data(self) -> dict[str, Any]:
+        return {"state": self._state, "live": self._live, "charges": self._charges, "sessions": self._sessions}
+
+    def _save(self, soon: bool = False) -> None:
+        """
+        Laufende Stände gebündelt: Sensoren melden alle paar Sekunden, und jedes Schreiben betrifft die ganze Datei (nach einem Absturz fehlen höchstens
+        zwei Minuten der Kurve). soon: was nicht verloren gehen darf (voll, abgeschlossene Ladung, Live-Aktivität).
+        """
+        self._saver.schedule(SAVE_SOON if soon else None)
 
     async def async_stop(self) -> None:
         self._rebuilder.async_cancel()
@@ -896,7 +922,7 @@ class ChargeNotifier:
             unsub()
         self._unsubs = []
         # Sofort schreiben: ein verzögerter Termin legte die Datei nach dem Entfernen neu an.
-        await self._store.async_save({"state": self._state, "live": self._live, "charges": self._charges, "sessions": self._sessions})
+        await self._saver.async_save()
 
     def message(self, done: dict[str, Any], area: str | None) -> str:
         """"100 % · in 1 Std. 40 Min. von 22 % · Büro" (Dauer nur, wenn das Laden beobachtet wurde)."""

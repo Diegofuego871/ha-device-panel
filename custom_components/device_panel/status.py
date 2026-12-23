@@ -47,6 +47,7 @@ from .const import (
     DOMAIN,
     NOTIFY_NONE,
 )
+from .labels import safe_error
 from .options_api import effective, notify_target
 
 _LOGGER = logging.getLogger(__name__)
@@ -240,7 +241,7 @@ class StatusWatch:
                         hass.data[k] = obj
                     except Exception:  # noqa: BLE001
                         _LOGGER.exception("Status: auch das alte Objekt von %s lief nicht wieder an", key)
-            activity.record(hass, "error", "system", "status_restart_failed", self._label(key), error=str(err) or type(err).__name__)
+            activity.record(hass, "error", "system", "status_restart_failed", self._label(key), error=safe_error(err))
             raise vol.Invalid(f"Neustart fehlgeschlagen: {err}") from err
         self._suspect.discard(key)
         activity.record(hass, "info", "system", "status_restart", self._label(key))

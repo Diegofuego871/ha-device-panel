@@ -11,12 +11,12 @@ Eine Sammelmeldung ist ein Eintrag mit mehreren Geräten.
 
 from __future__ import annotations
 
-import json
 import logging
 import time
 from typing import Any
 
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.json import json_bytes
 from homeassistant.helpers.storage import Store
 
 from . import activity
@@ -108,9 +108,13 @@ class PushLog:
 
     # -- Grenzen ---------------------------------------------------------------
 
+    def stamp(self) -> tuple[int, float]:
+        """Ändert sich mit jedem neuen (oder gekürzten) Eintrag."""
+        return len(self._items), self._items[-1]["at"] if self._items else 0.0
+
     def size(self) -> int:
         """Grösse im gespeicherten JSON in Byte."""
-        return len(json.dumps(self._items, ensure_ascii=False, separators=(",", ":")).encode())
+        return len(json_bytes(self._items))
 
     def _enforce(self) -> bool:
         """Älter als die Aufbewahrung oder über der Grösse: die ältesten weg. True, wenn etwas wegfiel."""

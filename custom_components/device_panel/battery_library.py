@@ -313,8 +313,15 @@ class BatteryLibrary:
     # -- Suche (seit 2.267.0) ---------------------------------------------------------------------------------------
 
     async def async_ensure_loaded(self) -> None:
-        """Für die Suche: ist nichts geladen, einmal laden (auch mit Battery Notes); nach einem Fehlschlag nicht bei jedem Tastendruck."""
-        if not self.enabled() or self.count:
+        """
+        Für die Suche: ist nichts geladen, einmal laden (auch mit Battery Notes); nach einem Fehlschlag nicht bei jedem Tastendruck. Ein Stand, der
+        älter als ein Tag ist, wird im Hintergrund erneuert (mit Battery Notes läuft kein Zeitgeber); gesucht wird solange im alten.
+        """
+        if not self.enabled():
+            return
+        if self.count:
+            if self.fetched is not None and time.time() - self.fetched >= REFRESH_S and (self._task is None or self._task.done()):
+                self._task = self.hass.async_create_background_task(self.async_refresh(on_demand=True), f"{DOMAIN} battery library")
             return
         # Lädt gerade jemand (der Zeitgeber oder eine andere Suche), darauf warten statt "nichts geladen" zu antworten. asyncio.wait statt await:
         # wird der Abruf beim Entladen abgebrochen, bekommt die Suche trotzdem ihre Antwort.

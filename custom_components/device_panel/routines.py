@@ -939,6 +939,8 @@ class RoutineManager:
         self._met: dict[str, bool | None] = {}
         self._end_met: dict[str, bool | None] = {}
         self._holds: dict[tuple[str, str], CALLBACK_TYPE] = {}
+        # Dauer um, aber der Zustand war gerade nicht beurteilbar (Entität nicht erreichbar): der nächste Zustand entscheidet
+        self._hold_due: set[tuple[str, str]] = set()
         self._tracked: frozenset[str] = frozenset()
         self._track: CALLBACK_TYPE | None = None
         # Schalter in HA (seit 2.177.0): Funktion zum Hinzufügen (kommt von der Plattform "switch") und die angelegten Schalter
@@ -1117,9 +1119,11 @@ class RoutineManager:
                 self._forget(routine["id"])
                 continue
             # Nur das Ziel dieses Geräts entfällt (seit 2.181.0); rückt das erste nach, wird das nächste das erste
+            # Kopie von vorher: der Stand eines Ziels (was zurückzuschalten ist) folgt seiner Entität, sonst erbte das nachgerückte den des gelöschten
+            before = {**routine, "more": list(routine["more"])}
             routine.update(keep[0])
             routine["more"] = keep[1:]
-            self._prune_targets(routine)
+            self._prune_targets(routine, before)
             self.changed(routine["id"])
         self._retrack()
         self._save()
@@ -2057,6 +2061,9 @@ class RoutineManager:
         memory[routine_id] = met
         if not met:
             self._cancel_hold(routine_id, which)
+        elif (routine_id, which) in self._hold_due:
+            self._hold_due.discard((routine_id, which))
+            self._entered(routine, which)
         elif before is not True:
             if hold_s:
                 self._schedule_hold(routine, which, hold_s)
@@ -2068,6 +2075,7 @@ class RoutineManager:
         self._holds[(routine["id"], which)] = async_call_later(self.hass, seconds, partial(self._on_hold, routine["id"], which))
 
     def _cancel_hold(self, routine_id: str, which: str) -> None:
+        self._hold_due.discard((routine_id, which))
         if (cancel := self._holds.pop((routine_id, which), None)) is not None:
             cancel()
 
@@ -2079,7 +2087,10 @@ class RoutineManager:
         if routine is None:
             return
         tree = routine["conditions"] if which == "start" else routine["back_conditions"]
-        if self._eval(tree) is True:
+        met = self._eval(tree)
+        if met is None:
+            self._hold_due.add((routine_id, which))
+        elif met:
             self._entered(routine, which)
 
     def _entered(self, routine: dict[str, Any], which: str) -> None:

@@ -17,18 +17,22 @@ push/icon.png, siehe __init__.py). Jedes Icon wird nur einmal geholt.
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import hmac
 import io
 import logging
 import re
+import secrets
 import time
 from pathlib import Path
 from typing import Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.storage import Store
 from homeassistant.loader import async_get_integration
 
-from .const import BRAND_DIR, BRANDS_CDN_URL, DATA_PUSH_ICONS, PUSH_ICON_URL_PATH
+from .const import BRAND_DIR, BRANDS_CDN_URL, DATA_PUSH_ICONS, DOMAIN, PUSH_ICON_URL_PATH, STORAGE_VERSION
 from .http_limit import read_limited
 
 _LOGGER = logging.getLogger(__name__)
@@ -71,6 +75,34 @@ def _prepare(raw: bytes) -> bytes:
             return out.getvalue()
     except Exception:  # noqa: BLE001 - kein lesbares Bild: unverändert weiter
         return raw
+
+
+# Geheimer Anteil der Dateinamen (seit 2.268.0): Die Bilder sind ohne Anmeldung abrufbar. Mit dem blossen Namen der Integration könnte jeder, der die
+# Adresse von Home Assistant erreicht, durchprobieren, welche Integrationen im Einsatz sind
+STORE_KEY = f"{DOMAIN}.push_icons"
+
+
+async def async_secret(hass: HomeAssistant) -> str:
+    """Zufallswert dieser Installation; beim ersten Mal angelegt."""
+    store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, STORE_KEY)
+    stored = await store.async_load()
+    if isinstance(stored, dict) and isinstance(stored.get("secret"), str) and len(stored["secret"]) >= 32:
+        return stored["secret"]
+    secret = secrets.token_hex(32)
+    await store.async_save({"secret": secret})
+    return secret
+
+
+def remove_plain(folder: Path) -> None:
+    """Bilder mit erratbarem Namen (vor 2.268.0) entfernen (Executor)."""
+    for path in folder.glob("*.png"):
+        if _DOMAIN.match(path.stem):
+            path.unlink(missing_ok=True)
+
+
+def _file_name(state: dict[str, Any], domain: str) -> str:
+    secret = state.get("secret")
+    return f"{domain}-{hmac.new(secret.encode(), domain.encode(), hashlib.sha256).hexdigest()[:24]}.png" if secret else f"{domain}.png"
 
 
 def _is_png(raw: bytes) -> bool:
@@ -146,8 +178,9 @@ async def async_integration_icon(hass: HomeAssistant, domain: str | None) -> str
     if not state or not domain or not _DOMAIN.match(domain):
         return None
     folder: Path = state["dir"]
-    target = folder / f"{domain}.png"
-    url = f"{PUSH_ICON_URL_PATH}/{domain}.png"
+    name = _file_name(state, domain)
+    target = folder / name
+    url = f"{PUSH_ICON_URL_PATH}/{name}"
     try:
         async with state["lock"]:
             missing: dict[str, float] = state["missing"]

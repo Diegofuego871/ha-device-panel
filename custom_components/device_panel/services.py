@@ -81,4 +81,5 @@ def async_register(hass: HomeAssistant) -> None:
 
 
 def async_unregister(hass: HomeAssistant) -> None:
-    hass.services.async_remove(DOMAIN, SERVICE_PAUSE)
+    if hass.services.has_service(DOMAIN, SERVICE_PAUSE):
+        hass.services.async_remove(DOMAIN, SERVICE_PAUSE)

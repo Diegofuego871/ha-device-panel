@@ -21,6 +21,7 @@ from homeassistant.components import persistent_notification
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.event import async_call_later
+from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.storage import Store
 
 from . import activity, push, push_icon
@@ -64,8 +65,25 @@ class NewDeviceNotifier:
         stored = await self._store.async_load() or {}
         if isinstance(stored, dict) and isinstance(raw := stored.get("recent"), list):
             self._recent = [r for r in raw if isinstance(r, dict) and isinstance(r.get("id"), str)][:NEW_RECENT_MAX]
+        # Vor dem Neustart gefunden, aber noch nicht gemeldet (typisch direkt nach dem Einrichten einer Integration)
+        if isinstance(stored, dict) and isinstance(raw := stored.get("pending"), dict):
+            self._pending = {k: float(v) for k, v in raw.items() if isinstance(k, str) and isinstance(v, (int, float))}
+        self._unsubs.append(async_at_started(self.hass, self._on_started))
         self._unsubs.append(self.hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, self._on_registry))
         self._unsubs.append(persistent_notification.async_register_callback(self.hass, self._on_notification))
+
+    @callback
+    def _on_started(self, _hass: HomeAssistant) -> None:
+        """Erst jetzt: vorher sind die Dienste der Handys nicht angemeldet. Vom Zeitfenster gilt der Rest, mindestens eine Minute."""
+        if not self._pending or self._unsub_timer is not None:
+            return
+        opts = effective(self.hass)
+        if not opts[CONF_NOTIFY_NEW]:
+            self._pending = {}
+            self._save()
+            return
+        left = min(self._pending.values()) + opts[CONF_NEW_WINDOW] * 60 - time.time()
+        self._unsub_timer = async_call_later(self.hass, max(60.0, min(left, opts[CONF_NEW_WINDOW] * 60)), self._on_timer)
 
     @callback
     def _on_registry(self, event: Event) -> None:
@@ -75,6 +93,7 @@ class NewDeviceNotifier:
         if not opts[CONF_NOTIFY_NEW]:
             return
         self._pending.setdefault(event.data["device_id"], time.time())
+        self._save()
         # Das Fenster beginnt mit dem ersten neuen Gerät.
         if self._unsub_timer is None:
             self._unsub_timer = async_call_later(self.hass, opts[CONF_NEW_WINDOW] * 60, self._on_timer)
@@ -98,7 +117,9 @@ class NewDeviceNotifier:
         opts = effective(self.hass)
         if not opts[CONF_NOTIFY_NEW]:
             # Ausgeschaltet: nichts Offenes mehr melden.
-            self._pending = {}
+            if self._pending:
+                self._pending = {}
+                self._save()
             if self._unsub_timer is not None:
                 self._unsub_timer()
                 self._unsub_timer = None
@@ -112,16 +133,21 @@ class NewDeviceNotifier:
         self._unsubs = []
         # Sofort schreiben: ein verzögerter Termin legte die Datei nach dem
         # Entfernen der Integration sonst neu an.
-        await self._store.async_save({"recent": self._recent})
+        await self._store.async_save(self._data())
+
+    def _data(self) -> dict[str, Any]:
+        return {"recent": self._recent, "pending": self._pending}
 
     def _save(self) -> None:
-        self._store.async_delay_save(lambda: {"recent": self._recent}, 1)
+        self._store.async_delay_save(self._data, 1)
 
     async def async_flush(self) -> None:
         """Gesammelte Geräte melden: ein Gerät einzeln, mehrere in einer Meldung."""
         hass = self.hass
         ids = list(self._pending)
         self._pending = {}
+        if ids:
+            self._save()
         opts = effective(hass)
         if not ids or not opts[CONF_NOTIFY_NEW]:
             return

@@ -26,6 +26,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import CONF_PROTOCOL_ENTRIES, CONF_PROTOCOL_MB, DOMAIN
+from .storage_util import PeriodicSaver
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -94,8 +95,11 @@ class Protocol:
         self.hass = hass
         self._data: dict[str, list[dict[str, Any]]] = {}
         self._stores: dict[str, Store] = {}
+        self._savers: dict[str, PeriodicSaver] = {}
         # Grösse der Einträge je Meldung oder Routine in Byte (zusammen die Grösse aller Protokolle)
         self._bytes: dict[str, int] = {}
+        # Zähler jeder Änderung (für Aufrufer, die ein Ergebnis kurz behalten)
+        self.revision = 0
         self._index = Store(hass, STORE_VERSION, INDEX_KEY)
 
     def _store(self, item_id: str) -> Store:
@@ -123,8 +127,10 @@ class Protocol:
             await self.async_forget(item_id)
 
     async def async_forget(self, item_id: str) -> None:
+        self.revision += 1
         self._data.pop(item_id, None)
         self._bytes.pop(item_id, None)
+        self._savers.pop(item_id, None)
         await self._store(item_id).async_remove()
         self._stores.pop(item_id, None)
         self._save_index()
@@ -135,6 +141,7 @@ class Protocol:
             await self._store(item_id).async_remove()
         self._data.clear()
         self._bytes.clear()
+        self._savers.clear()
         await self._index.async_remove()
 
     def _save_index(self) -> None:
@@ -148,7 +155,12 @@ class Protocol:
         return int(opts[CONF_PROTOCOL_MB]) * 1024 * 1024, int(opts[CONF_PROTOCOL_ENTRIES])
 
     def _schedule(self, item_id: str) -> None:
-        self._store(item_id).async_delay_save(lambda: {"entries": self._data.get(item_id, [])}, SAVE_DELAY_S)
+        self.revision += 1
+        # Spätestens nach SAVE_DELAY_S schreiben: async_delay_save verschiebt bei jedem Eintrag, eine lebhafte Meldung käme so nie auf die Platte
+        saver = self._savers.get(item_id)
+        if saver is None:
+            saver = self._savers[item_id] = PeriodicSaver(self._store(item_id), lambda: {"entries": self._data.get(item_id, [])}, SAVE_DELAY_S)
+        saver.schedule()
 
     def _drop_oldest(self, item_id: str) -> None:
         entries = self._data[item_id]

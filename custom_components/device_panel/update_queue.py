@@ -17,7 +17,7 @@ from functools import partial
 from typing import Any
 
 from homeassistant.const import STATE_OFF, STATE_UNAVAILABLE, STATE_UNKNOWN
-from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
+from homeassistant.core import CALLBACK_TYPE, Context, Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_call_later, async_track_state_change_event
 
@@ -83,6 +83,10 @@ class UpdateQueue:
         self.items: dict[str, dict[str, Any]] = {}
         self._unsub: CALLBACK_TYPE | None = None
         self._pumping = False
+        # Entladen: noch laufende Dienste melden ihr Ende, starten aber nichts mehr
+        self._stopped = False
+        # Wer den Start auslöste (Logbuch von Home Assistant)
+        self._context: Context | None = None
         # Neustart von Home Assistant, sobald alle eingereihten Updates durch sind (seit 2.261.0); gilt für den laufenden Start und ist danach wieder aus
         self.restart_after = False
         self._restart_cancel: CALLBACK_TYPE | None = None
@@ -97,9 +101,10 @@ class UpdateQueue:
         keys = ("entity_id", "device_id", "platform", "kind", "restart", "status", "error", "installed", "latest", "title", "settling")
         return [{k: i[k] for k in keys} for i in self.items.values()]
 
-    def enqueue(self, entity_ids: list[str], backup: bool, restart_after: bool = False) -> list[dict[str, Any]]:
+    def enqueue(self, entity_ids: list[str], backup: bool, restart_after: bool = False, context: Context | None = None) -> list[dict[str, Any]]:
         """Gewählte Updates einreihen; was schon wartet oder läuft, bleibt wie es ist; Fertiges und Fehlgeschlagenes wird neu eingereiht."""
         by_id = {u["entity_id"]: u for u in available(self.hass)}
+        self._context = context
         # Der Wunsch "danach neu starten" gilt für den ganzen Durchgang: "Erneut versuchen" (oder ein zweites Fenster) hebt ihn nicht auf, solange
         # noch etwas läuft, und nach einem Fehlschlag lebt er mit der Wiederholung wieder auf
         going = self.restart_after and any(i["status"] in ("waiting", "running") for i in self.items.values())
@@ -119,7 +124,7 @@ class UpdateQueue:
                 if restart_taken:
                     continue
                 restart_taken = True
-            self.items[eid] = {**u, "backup": backup, "status": "waiting", "error": None, "seen": False, "settling": False, "started": 0.0, "ended": 0.0, "cancel": [], "settle_cancel": None}
+            self.items[eid] = {**u, "backup": backup, "context": context, "status": "waiting", "error": None, "seen": False, "settling": False, "started": 0.0, "ended": 0.0, "cancel": [], "settle_cancel": None}
         # Nur wenn wirklich etwas eingereiht wurde; ein Update, das selbst neu startet (Core, Betriebssystem), braucht den Schalter nicht
         queued = any(i["status"] in ("waiting", "running") for i in self.items.values())
         self.restart_after = restart_after and queued and not any(i["restart"] and i["status"] in ("waiting", "running") for i in self.items.values())
@@ -136,15 +141,19 @@ class UpdateQueue:
         self._unsub = async_track_state_change_event(self.hass, list(self.items), self._on_state)
 
     def _pump(self) -> None:
-        if self._pumping:
+        if self._pumping or self._stopped:
             return
         self._pumping = True
         try:
-            self._pump_once()
+            # Endete eines sofort, macht es vielleicht einem früheren Eintrag Platz (Core wartet, bis alles andere durch ist): nochmals durchgehen
+            while self._pump_once():
+                pass
         finally:
             self._pumping = False
 
-    def _pump_once(self) -> None:
+    def _pump_once(self) -> bool:
+        """Ein Durchgang; True, wenn dabei ein Eintrag sofort endete."""
+        ended = False
         running = [i for i in self.items.values() if i["status"] == "running"]
         busy = {i["platform"] for i in running}
         for item in self.items.values():
@@ -157,6 +166,12 @@ class UpdateQueue:
                 continue
             if any(i["restart"] and i["status"] == "running" for i in self.items.values()):
                 break
+            state = self.hass.states.get(item["entity_id"])
+            if state is not None and (state.state == STATE_OFF or (item["installed"] is not None and state.attributes.get("installed_version") not in (None, item["installed"]))):
+                # Inzwischen anderswo eingespielt: erledigt, kein Fehler
+                self._end(item, "done", pump=False)
+                ended = True
+                continue
             # Zuerst als laufend führen: eine Aufgabe, die sofort anläuft, meldet ihren Fehler schon während async_install
             item["status"] = "running"
             item["started"] = time.time()
@@ -169,11 +184,14 @@ class UpdateQueue:
                     hold,
                     bool(item["backup"]) and bool(item["features"] & FEATURE_BACKUP),
                     lambda msg, i=item: self._service_error(i, msg),
+                    item["context"],
                 )
             except UpdateError as err:
                 self._end(item, "failed", str(err), pump=False)
+                ended = True
                 continue
             if item["status"] != "running":
+                ended = True
                 continue
             # Die Termine müssen callbacks sein (partial auf eine @callback-Methode): eine einfache lambda liefe als Executor-Job in einem Thread,
             # und der Start des nächsten Updates von dort bricht ab (Home Assistant erlaubt hass.async_create_task nur in der Ereignisschleife)
@@ -183,6 +201,7 @@ class UpdateQueue:
             ]
             running.append(item)
             busy.add(item["platform"])
+        return ended
 
     @callback
     def _timeout(self, item: dict[str, Any], hard: bool, _now: Any = None) -> None:
@@ -242,7 +261,7 @@ class UpdateQueue:
 
     def _check_restart(self) -> None:
         """Sind alle Updates durch und der Nutzer wollte den Neustart, kurz abwarten und dann neu starten (nicht, wenn eines fehlgeschlagen ist)."""
-        if not self.restart_after:
+        if not self.restart_after or self._stopped:
             return
         if any(i["status"] in ("waiting", "running") for i in self.items.values()):
             if self._restart_cancel:
@@ -268,9 +287,10 @@ class UpdateQueue:
                 activity.record(self.hass, "warning", "updates", "queue_restart_skipped", "Device Panel", None, count=failed)
             return
         activity.record(self.hass, "info", "updates", "queue_restart", "Device Panel")
-        self.hass.async_create_task(self.hass.services.async_call("homeassistant", "restart", {}, blocking=False))
+        self.hass.async_create_task(self.hass.services.async_call("homeassistant", "restart", {}, blocking=False, context=self._context))
 
     def stop(self) -> None:
+        self._stopped = True
         if self._restart_cancel:
             self._restart_cancel()
             self._restart_cancel = None

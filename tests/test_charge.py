@@ -52,7 +52,7 @@ def test_step_rise_then_full() -> None:
     n._chg, n._sessions = {}, {}
     n._state = {}
     n._charges = {}
-    n._save = lambda: None  # type: ignore[method-assign]
+    n._save = lambda **_: None  # type: ignore[method-assign]
     n._may_record = lambda dev: True  # type: ignore[method-assign]
     assert n.step("d", 40, 0, OPTS) is None
     assert n.step("d", 30, 100, OPTS) is None
@@ -75,7 +75,7 @@ def test_step_jump_and_fallback() -> None:
     n._chg, n._sessions = {}, {}
     n._state = {}
     n._charges = {}
-    n._save = lambda: None  # type: ignore[method-assign]
+    n._save = lambda **_: None  # type: ignore[method-assign]
     n._may_record = lambda dev: True  # type: ignore[method-assign]
     assert n.step("d", 38, 0, OPTS) is None
     # Selten gemeldet: ein Sprung 38 -> 100 reicht (Anstieg 62 >= 20, Dauer unbekannt gilt trotzdem als beobachtet)
@@ -86,7 +86,7 @@ def test_step_jump_and_fallback() -> None:
     n2._chg, n2._sessions = {}, {}
     n2._state = {}
     n2._charges = {}
-    n2._save = lambda: None  # type: ignore[method-assign]
+    n2._save = lambda **_: None  # type: ignore[method-assign]
     n2._may_record = lambda dev: True  # type: ignore[method-assign]
     assert n2.step("e", 100, 0, OPTS) is None
     assert n2.step("e", 100, 10, OPTS) is None
@@ -96,7 +96,7 @@ def test_step_jump_and_fallback() -> None:
     n3._chg, n3._sessions = {}, {}
     n3._state = {}
     n3._charges = {}
-    n3._save = lambda: None  # type: ignore[method-assign]
+    n3._save = lambda **_: None  # type: ignore[method-assign]
     n3._may_record = lambda dev: True  # type: ignore[method-assign]
     n3.step("f", 50, 0, opts)
     assert n3.step("f", 96, 60, opts) is not None
@@ -162,7 +162,7 @@ def _notifier() -> ChargeNotifier:
     n._chg, n._sessions = {}, {}
     n._state = {}
     n._charges = {}
-    n._save = lambda: None  # type: ignore[method-assign]
+    n._save = lambda **_: None  # type: ignore[method-assign]
     n._may_record = lambda dev: True  # type: ignore[method-assign]
     n._level_logged = {}
     return n
@@ -794,7 +794,7 @@ async def test_only_rechargeable_devices_record_charges(hass: HomeAssistant) -> 
     plain, _e1 = _device(hass, "Kühlschrank", 50)
     phone, _e2 = _device(hass, "Handy", 50)
     n = ChargeNotifier(hass)
-    n._save = lambda: None  # type: ignore[method-assign]
+    n._save = lambda **_: None  # type: ignore[method-assign]
     # Automatisch: nur ladefähig (hier: Lademeldung am Gerät ein)
     assert not n._may_record(plain.id)
     await async_set_device_settings(hass, phone.id, charge=True)
@@ -839,7 +839,7 @@ async def test_same_level_does_not_write(hass: HomeAssistant, freezer) -> None:
     await _setup(hass)
     notifier = hass.data[DATA_CHARGE]
     saves: list[int] = []
-    notifier._save = lambda: saves.append(1)  # type: ignore[method-assign]
+    notifier._save = lambda **_: saves.append(1)  # type: ignore[method-assign]
     _bat(hass, entity, 55)
     await hass.async_block_till_done()
     assert saves, "ein neuer Stand wird gespeichert"
@@ -863,7 +863,7 @@ def test_step_writes_only_changes() -> None:
     n._chg, n._sessions, n._state, n._charges = {}, {}, {}, {}
     n._may_record = lambda dev: True  # type: ignore[method-assign]
     saves: list[int] = []
-    n._save = lambda: saves.append(1)  # type: ignore[method-assign]
+    n._save = lambda **_: saves.append(1)  # type: ignore[method-assign]
     levels = [40, 40, 30, 30, 55, 55, 70, 69, 69, 100, 100, 99, 99, 80, 80, 85, 60, 60, 100, 100]
     for i, level in enumerate(levels * 20):
         before = copy.deepcopy((n._state, n._charges))

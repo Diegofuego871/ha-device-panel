@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import io
 import os
+import re
 import time
 from datetime import timedelta
 from pathlib import Path
@@ -181,12 +182,14 @@ async def test_icon_served_without_login(hass: HomeAssistant, hass_client_no_aut
 
     with patch.object(push_icon, "_async_download", AsyncMock(return_value=_png())):
         url = await push_icon.async_integration_icon(hass, "hue")
-    assert url == f"{PUSH_ICON_URL_PATH}/hue.png"
+    # Der Name lässt sich nicht erraten: sonst könnte jeder ohne Anmeldung durchprobieren, welche Integrationen im Einsatz sind
+    assert re.fullmatch(rf"{PUSH_ICON_URL_PATH}/hue-[0-9a-f]{{24}}\.png", url)
 
     client = await hass_client_no_auth()
     resp = await client.get(url)
     assert resp.status == 200
     assert resp.content_type == "image/png"
+    assert (await client.get(f"{PUSH_ICON_URL_PATH}/hue.png")).status == 404
     # Das mitgelieferte Bild bleibt unter seinem Pfad erreichbar.
     assert (await client.get(PUSH_IMAGE_URL)).status == 200
 
@@ -199,13 +202,13 @@ async def test_remove_entry_deletes_icons(hass: HomeAssistant, hass_client_no_au
     folder = hass.data[DATA_PUSH_ICONS]["dir"]
     with patch.object(push_icon, "_async_download", AsyncMock(return_value=_png())):
         await push_icon.async_integration_icon(hass, "hue")
-        assert (folder / "hue.png").is_file()
+        assert len(list(folder.glob("hue-*.png"))) == 1
         await hass.config_entries.async_remove(entry.entry_id)
         await hass.async_block_till_done()
         assert not folder.exists()
         # Wieder einrichten ohne Neustart: der Ordner entsteht beim nächsten Icon neu.
-        assert await push_icon.async_integration_icon(hass, "zha") == f"{PUSH_ICON_URL_PATH}/zha.png"
-    assert (folder / "zha.png").is_file()
+        assert (await push_icon.async_integration_icon(hass, "zha")).startswith(f"{PUSH_ICON_URL_PATH}/zha-")
+    assert len(list(folder.glob("zha-*.png"))) == 1
 
 
 # --- Aufrufer -------------------------------------------------------------

@@ -33,6 +33,7 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.helpers.storage import Store
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import slugify
 import voluptuous as vol
 
@@ -125,6 +126,10 @@ def valid_groups(raw: Any) -> list[dict[str, Any]]:
         out.append({"id": gid, "name": name, "members": valid_members(item.get("members"))})
         if len(out) >= MAX_GROUPS:
             break
+    # Keine Gruppe in einer Gruppe (wie beim Anlegen): Führt in einer veränderten Sicherung jede alle anderen, wächst die Zahl der Meldungen ins Uferlose
+    nested = {f"notify.{service_name(g['name'])}" for g in out}
+    for group in out:
+        group["members"] = [m for m in group["members"] if m not in nested]
     return out
 
 
@@ -208,43 +213,51 @@ class RecipientGroups:
             if self.hass.services.has_service("notify", service):
                 _LOGGER.warning("Recipient group '%s' not registered: the service notify.%s already exists", group["name"], service)
                 continue
-            self.hass.services.async_register("notify", service, self._handler(group["id"]), schema=SERVICE_SCHEMA)
+            self.hass.services.async_register("notify", service, self._handler(service), schema=SERVICE_SCHEMA)
             self._registered.add(service)
 
-    def _handler(self, group_id: str):
+    def _handler(self, service: str):
         async def handle(call: ServiceCall) -> None:
-            await self._forward(group_id, call)
+            await self._forward(service, call)
 
         return handle
 
-    async def _forward(self, group_id: str, call: ServiceCall) -> None:
-        group = next((g for g in self._groups if g["id"] == group_id), None)
+    async def _forward(self, service: str, call: ServiceCall) -> None:
+        # Über den Dienstnamen, nicht über die Kennung: Nach dem Wiederherstellen kann eine gleichnamige Gruppe eine andere Kennung haben
+        group = next((g for g in self._groups if service_name(g["name"]) == service), None)
         if group is None:
-            return
+            raise HomeAssistantError(f"Recipient group notify.{service} no longer exists")
         stack = _STACK.get()
-        if group_id in stack:
+        if service in stack:
             _LOGGER.warning("Recipient group '%s' called itself again and was skipped", group["name"])
             return
         payload = {"message": call.data["message"]}
         for key in ("title", "data"):
             if call.data.get(key) is not None:
                 payload[key] = call.data[key]
-        token = _STACK.set((*stack, group_id))
+        token = _STACK.set((*stack, service))
         try:
             # Jedes Mitglied als eigene Aufgabe: die Aufgabe erbt den Stapel, ein fremder Dienst, der die Gruppe wieder aufruft, findet sie darin
             tasks = [asyncio.create_task(self._call_member(group["name"], member, payload)) for member in group["members"]]
-            if tasks:
-                await asyncio.wait(tasks)
+            results = await asyncio.gather(*tasks)
         finally:
             _STACK.reset(token)
+        # Niemand erreicht: der Aufrufer soll es wissen, sonst steht im Protokoll "gesendet"
+        if not any(results):
+            raise HomeAssistantError(f"Recipient group '{group['name']}': no member was reached")
 
-    async def _call_member(self, group_name: str, member: str, payload: dict[str, Any]) -> None:
+    async def _call_member(self, group_name: str, member: str, payload: dict[str, Any]) -> bool:
+        """True, wenn die Meldung abgegeben ist oder es sein könnte (Zeitlimit: der Dienst ist langsam, eine Wiederholung käme doppelt)."""
         service = member.split(".", 1)[1]
         try:
             async with asyncio.timeout(CALL_TIMEOUT_S):
                 await self.hass.services.async_call("notify", service, payload, blocking=True)
+        except TimeoutError:
+            _LOGGER.warning("Recipient group '%s': %s did not answer in time", group_name, member)
         except Exception as err:  # noqa: BLE001 - ein Mitglied darf nie die übrigen aufhalten
             _LOGGER.warning("Recipient group '%s': %s failed (%s)", group_name, member, type(err).__name__)
+            return False
+        return True
 
     # -- Übersicht für das Panel
 

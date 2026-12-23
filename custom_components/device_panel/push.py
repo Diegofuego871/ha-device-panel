@@ -15,6 +15,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 
 from . import activity
+from .labels import safe_error
 from .options_api import emoji_for
 from .const import CLICK_DEVICE, DATA_PUSH_IMAGE, DATA_PUSHLOG, DATA_QUIET, MUTE_ACTION_PREFIX, NOTIFY_NONE, PANEL_URL_PATH, PAUSE_ACTION_PREFIX
 
@@ -592,7 +593,7 @@ async def async_push(
         except Exception as err:  # noqa: BLE001
             _LOGGER.exception("Push an '%s' fehlgeschlagen", target)
             _journal(hass, "error", "push_failed", target, title, message, topic or log_topic, devices, "failed")
-            outcome["err"] = str(err) or type(err).__name__
+            outcome["err"] = safe_error(err)
             return False
     if hass.states.get(target) is not None and hass.services.has_service("notify", "send_message"):
         # notify-Entität: send_message kennt nur Titel und Text.
@@ -604,7 +605,7 @@ async def async_push(
         except Exception as err:  # noqa: BLE001
             _LOGGER.exception("Push an '%s' fehlgeschlagen", target)
             _journal(hass, "error", "push_failed", target, title, message, topic or log_topic, devices, "failed")
-            outcome["err"] = str(err) or type(err).__name__
+            outcome["err"] = safe_error(err)
             return False
     _journal(hass, "error", "push_missing", target, title, message, topic or log_topic, devices, "missing")
     outcome["err"] = "missing"

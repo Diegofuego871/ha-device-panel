@@ -17,11 +17,12 @@ from collections.abc import Callable
 from typing import Any
 
 from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
-from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
+from homeassistant.core import CALLBACK_TYPE, Context, Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_call_later, async_track_state_change_event
 
 from .const import DOMAIN
+from .labels import safe_error
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -81,7 +82,7 @@ class UpdateError(Exception):
 
 
 @callback
-def async_install(hass: HomeAssistant, device_id: str, entity_id: str, backup: bool = False, on_error: Callable[[str], None] | None = None) -> None:
+def async_install(hass: HomeAssistant, device_id: str, entity_id: str, backup: bool = False, on_error: Callable[[str], None] | None = None, context: Context | None = None) -> None:
     """
     Update starten: Meldungen des Geräts zurückhalten, dann update.install, ohne auf das Ende zu warten.
 
@@ -91,11 +92,11 @@ def async_install(hass: HomeAssistant, device_id: str, entity_id: str, backup: b
     match = next((u for u in installable_updates(hass, device_id) if u["entity_id"] == entity_id), None)
     if match is None:
         raise UpdateError("no installable update for this device")
-    async_install_entity(hass, entity_id, device_id, backup, on_error)
+    async_install_entity(hass, entity_id, device_id, backup, on_error, context)
 
 
 @callback
-def async_install_entity(hass: HomeAssistant, entity_id: str, hold_key: str | None, backup: bool = False, on_error: Callable[[str], None] | None = None) -> None:
+def async_install_entity(hass: HomeAssistant, entity_id: str, hold_key: str | None, backup: bool = False, on_error: Callable[[str], None] | None = None, context: Context | None = None) -> None:
     """
     Update einer beliebigen Update-Entität starten (seit 2.188.0, auch Apps, HACS, Home Assistant selbst): wie async_install, aber ohne Gerät.
     hold_key: Gerät (oder HOLD_ALL), dessen Ausfall-Meldungen zurückgehalten werden; None = nichts zurückhalten.
@@ -109,9 +110,10 @@ def async_install_entity(hass: HomeAssistant, entity_id: str, hold_key: str | No
     if backup and not features & FEATURE_BACKUP:
         raise UpdateError("backup not supported")
     now = time.time()
+    stop_watch: Callable[[], None] | None = None
     if hold_key:
         _hold(hass)[hold_key] = now + HOLD_SECONDS
-        _watch(hass, hold_key, entity_id, now)
+        stop_watch = _watch(hass, hold_key, entity_id)
     data: dict[str, Any] = {"entity_id": entity_id}
     if backup:
         data["backup"] = True
@@ -121,19 +123,24 @@ def async_install_entity(hass: HomeAssistant, entity_id: str, hold_key: str | No
 
     async def _run() -> None:
         try:
-            await hass.services.async_call("update", "install", data, blocking=True)
+            await hass.services.async_call("update", "install", data, blocking=True, context=context)
         except Exception as err:  # noqa: BLE001 - jede Antwort der Integration ist für den Nutzer ein Grund
             _LOGGER.warning("Update of %s failed: %s", entity_id, err)
-            errors[entity_id] = (str(err) or type(err).__name__)[:300]
+            errors[entity_id] = safe_error(err)[:300]
+            if stop_watch is not None:
+                stop_watch()
             if on_error is not None:
-                on_error(str(err) or type(err).__name__)
+                on_error(safe_error(err))
 
     hass.async_create_task(_run())
 
 
 @callback
-def _watch(hass: HomeAssistant, device_id: str, entity_id: str, started: float) -> None:
-    """Hält die Meldungen zurück, solange das Update läuft, und noch HOLD_SECONDS nach dem Ende."""
+def _watch(hass: HomeAssistant, device_id: str, entity_id: str) -> Callable[[], None]:
+    """
+    Hält die Meldungen zurück, solange das Update läuft, und noch HOLD_SECONDS nach dem Ende. Gibt zurück, was die Beobachtung beendet
+    (Fehler beim Start): lief nie etwas, beginnt dabei keine neue Frist, sonst kämen Ausfall-Meldungen eine Stunde später nochmals verspätet.
+    """
     seen = {"running": False}
     unsubs: list[CALLBACK_TYPE] = []
 
@@ -158,9 +165,18 @@ def _watch(hass: HomeAssistant, device_id: str, entity_id: str, started: float) 
             finish()
 
     @callback
-    def timeout(_now: Any) -> None:
-        if unsubs:
+    def stop() -> None:
+        if not unsubs:
+            return
+        if seen["running"]:
             finish()
+        while unsubs:
+            unsubs.pop()()
+
+    @callback
+    def timeout(_now: Any) -> None:
+        stop()
 
     unsubs.append(async_track_state_change_event(hass, [entity_id], changed))
     unsubs.append(async_call_later(hass, WATCH_MAX_SECONDS, timeout))
+    return stop

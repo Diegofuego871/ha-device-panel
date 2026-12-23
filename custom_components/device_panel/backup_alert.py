@@ -398,14 +398,17 @@ class BackupAlert:
             return
         failed = dt_util.as_local(dt_util.utc_from_timestamp(self._pending["ts"]))
         due = release_at(effective(self.hass)[CONF_STATUS_BACKUP_TIME], failed)
-        if due is None or due <= dt_util.now():
+        # Als Zeitpunkte rechnen: zwei Zeiten derselben Zone vergleicht und verrechnet Python nach der Wanduhr, in der Nacht der Zeitumstellung eine
+        # Stunde falsch
+        wait = due.timestamp() - dt_util.utcnow().timestamp() if due is not None else 0.0
+        if wait <= 0:
             # Während des Starts fehlen die Dienste der Handys noch: dann erst senden, wenn Home Assistant läuft
             if self.hass.state is CoreState.running:
                 self.hass.async_create_task(self._on_timer(None))
             elif self._unsub_send is None:
                 self._unsub_send = async_at_started(self.hass, self._send_started)
             return
-        self._unsub_timer = async_call_later(self.hass, (due - dt_util.now()).total_seconds(), self._on_timer)
+        self._unsub_timer = async_call_later(self.hass, wait, self._on_timer)
 
     @callback
     def _send_started(self, _hass: HomeAssistant) -> None:

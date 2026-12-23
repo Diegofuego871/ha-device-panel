@@ -21,10 +21,12 @@ import socket
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit
 
-from aiohttp import ClientError, ClientTimeout
+from aiohttp import ClientError, ClientTimeout, DummyCookieJar
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.aiohttp_client import async_create_clientsession
 from yarl import URL
+
+from .labels import safe_error
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -152,17 +154,26 @@ def icon_links(html: str, base: str) -> list[str]:
     return out[:MAX_CANDIDATES]
 
 
+def _without_login(url: str) -> str:
+    """Adresse ohne "benutzer:passwort@"."""
+    parts = urlsplit(url)
+    return parts._replace(netloc=parts.netloc.rpartition("@")[2]).geturl()
+
+
 async def _read(hass: HomeAssistant, url: str, limit: int, trusted_host: str | None = None) -> tuple[bytes, str, bool]:
     """
     Bis limit Byte lesen; liefert (Daten, endgültige Adresse, abgeschnitten). Fehler: FaviconError.
     Weiterleitungen werden von Hand verfolgt (höchstens MAX_REDIRECTS), damit jedes Ziel geprüft wird (siehe _allowed).
     """
-    session = async_get_clientsession(hass, verify_ssl=False)
+    # Eigene Sitzung ohne gemeinsame Cookies, und nie mit Zugangsdaten aus der Adresse: das Zertifikat wird hier nicht geprüft, ein Mitleser im Netz
+    # sähe beides
+    session = async_create_clientsession(hass, verify_ssl=False, auto_cleanup=False, cookie_jar=DummyCookieJar())
     try:
+        url = _without_login(url)
         for _hop in range(MAX_REDIRECTS + 1):
             async with session.get(url, headers=HEADERS, timeout=ClientTimeout(total=REQUEST_TIMEOUT), allow_redirects=False) as resp:
                 if resp.status in _REDIRECT_CODES and (location := resp.headers.get("Location")):
-                    url = urljoin(url, location.strip())
+                    url = _without_login(urljoin(url, location.strip()))
                     if valid_url(url) is None or not _allowed(url, trusted_host):
                         raise FaviconError("unreachable")
                     continue
@@ -178,8 +189,10 @@ async def _read(hass: HomeAssistant, url: str, limit: int, trusted_host: str | N
     except FaviconError:
         raise
     except (ClientError, TimeoutError, OSError, ValueError) as err:
-        _LOGGER.debug("Abruf von %s fehlgeschlagen: %s", url, err)
+        _LOGGER.debug("Abruf von %s fehlgeschlagen: %s", url, safe_error(err))
         raise FaviconError("unreachable") from err
+    finally:
+        session.detach()
 
 
 async def async_fetch_favicon(hass: HomeAssistant, url: str) -> str:

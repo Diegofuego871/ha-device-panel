@@ -31,6 +31,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.loader import async_get_integration
 
 from .http_limit import read_limited
+from .labels import safe_error
 from .const import (
     MARKET_PLATFORMS,
     CONF_UPDATE_CHECK,
@@ -406,7 +407,7 @@ async def async_auto_install(hass: HomeAssistant) -> bool:
             async with asyncio.timeout(INSTALL_TIMEOUT):
                 await hass.services.async_call("update", "install", {"entity_id": entity_id}, blocking=True)
         except Exception as err:  # noqa: BLE001 (jede Ursache gehört ins Protokoll; am nächsten Tag neuer Versuch)
-            activity.record(hass, "warning", "updates", "auto_update_failed", "Device Panel", None, version=latest, error=str(err) or type(err).__name__)
+            activity.record(hass, "warning", "updates", "auto_update_failed", "Device Panel", None, version=latest, error=safe_error(err))
             # Installation gescheitert: wenigstens melden, dass es eine neue Version gibt
             await async_notify(hass, "found", latest, running)
             return False

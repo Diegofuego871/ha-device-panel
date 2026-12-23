@@ -891,7 +891,7 @@ async def test_battery_last_for_offline_device(hass: HomeAssistant, setup: Avail
     data = next(d for d in result["devices"] if d["id"] == dev.id)
     assert data["online"] is False and data["has_battery"] is True
     assert data["battery"] is None and data["battery_last"] == last
-    mocked.assert_awaited_once()
+    assert {call.args[1] for call in mocked.await_args_list} == {bat}
     # Zurück online: wieder der aktuelle Stand, kein alter Wert
     hass.states.async_set(light, "on")
     hass.states.async_set(bat, "17", {"device_class": "battery", "unit_of_measurement": "%"})

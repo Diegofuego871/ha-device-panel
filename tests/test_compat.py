@@ -11,7 +11,7 @@ from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.device_panel.compat import device_by_connections, device_entry_ids, device_primary_entry_id, registry_devices
-from custom_components.device_panel.devices import _ble_scanner_device
+from custom_components.device_panel.devices import DATA_BLE_SCANNERS, _ble_scanner_device
 
 SRC = Path(__file__).parent.parent / "custom_components" / "device_panel"
 
@@ -123,9 +123,13 @@ async def test_bluetooth_receiver_found_without_the_deprecated_call(hass: HomeAs
     address = "AA:BB:CC:00:00:01"
     device = dr.async_get(hass).async_get_or_create(config_entry_id=source.entry_id, connections={(dr.CONNECTION_BLUETOOTH, address)}, name="Adapter")
     assert _ble_scanner_device(hass, address) == ("Adapter", device.id)
+    hass.data.pop(DATA_BLE_SCANNERS)
     monkeypatch.setattr(dr, "async_get", lambda _hass: _Registry2026([device]))
     assert _ble_scanner_device(hass, address) == ("Adapter", device.id)
+    # Innerhalb weniger Sekunden gilt die gemerkte Zuordnung (jedes Bluetooth-Gerät fragt für jeden Empfänger)
     monkeypatch.setattr(dr, "async_get", lambda _hass: _Registry2026([]))
+    assert _ble_scanner_device(hass, address) == ("Adapter", device.id)
+    hass.data.pop(DATA_BLE_SCANNERS)
     assert _ble_scanner_device(hass, address) is None
 
 

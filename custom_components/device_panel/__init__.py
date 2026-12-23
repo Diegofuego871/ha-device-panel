@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import inspect
 import logging
 import shutil
@@ -21,7 +22,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 from homeassistant.loader import async_get_integration
 
-from . import activity, backup, options_api, renames, update_check, updates
+from . import activity, backup, options_api, push_icon, renames, update_check, updates
 from .availability import RANGES, AvailabilityLog
 from .availability import ALIVE_KEY as ALIVE_STORE_KEY
 from .availability import STORAGE_KEY as AVAILABILITY_STORE_KEY
@@ -228,6 +229,18 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    try:
+        return await _async_setup(hass, entry)
+    except (Exception, asyncio.CancelledError):
+        # Home Assistant entlädt einen Eintrag nicht, dessen Einrichten gescheitert ist: ohne Abbau liefen die schon gestarteten Teile weiter (auch nach
+        # dem Entfernen), und der nächste Versuch übersprünge sie halb eingerichtet
+        with contextlib.suppress(Exception):
+            await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+        await _async_teardown(hass)
+        raise
+
+
+async def _async_setup(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async_mark_start(hass)
     _migrate_options(hass, entry)
     # Protokoll (seit 1.38.0): der Eintrag "gestartet" nennt die Version, die gerade läuft.
@@ -411,6 +424,12 @@ async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> Non
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
         return False
+    await _async_teardown(hass)
+    return True
+
+
+async def _async_teardown(hass: HomeAssistant) -> None:
+    """Alle laufenden Teile stoppen und Offenes schreiben: beim Entladen und nach einem gescheiterten Einrichten (dann fehlen spätere Teile)."""
     hass.data.pop(DATA_SUMMARY, None)
     services.async_unregister(hass)
     if hass.data.pop(DATA_PANEL_REGISTERED, None):
@@ -462,7 +481,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # Das Protokoll (und der Debug-Schalter) bleibt beim Entladen stehen: ein Neuladen der Integration
     # hätte sonst den Debug-Modus ausgeschaltet. Der Schalter gilt 48 Stunden, auch über Neustarts
     # von HA (siehe activity.async_restore; entfernt wird er in async_remove_entry).
-    return True
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -480,7 +498,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
         protocol_log = Protocol(hass)
         await protocol_log.async_load()
     await protocol_log.async_remove_all()
-    for key in (AVAILABILITY_STORE_KEY, ALIVE_STORE_KEY, SIGNAL_RECENT_STORE_KEY, SILENCE_STORE_KEY, NET_PEAKS_STORE_KEY, DEVICES_STORE_KEY, NOTIFY_STORE_KEY, BATTERY_STORE_KEY, NEW_STORE_KEY, UPDATES_STORE_KEY, CHARGE_STORE_KEY, SIGNAL_STORE_KEY, MAGIC_STORE_KEY, RECIPIENT_GROUPS_STORE_KEY, ROUTINES_STORE_KEY, AI_MEMORY_STORE_KEY, SUMMARY_STORE_KEY, PUSH_STORE_KEY, HEALTHCHECK_STORE_KEY, HEALTHLOG_STORE_KEY, QUIET_STORE_KEY, BACKUP_ALERT_STORE_KEY, update_check.PANEL_STORE_KEY):
+    for key in (push_icon.STORE_KEY, AVAILABILITY_STORE_KEY, ALIVE_STORE_KEY, SIGNAL_RECENT_STORE_KEY, SILENCE_STORE_KEY, NET_PEAKS_STORE_KEY, DEVICES_STORE_KEY, NOTIFY_STORE_KEY, BATTERY_STORE_KEY, NEW_STORE_KEY, UPDATES_STORE_KEY, CHARGE_STORE_KEY, SIGNAL_STORE_KEY, MAGIC_STORE_KEY, RECIPIENT_GROUPS_STORE_KEY, ROUTINES_STORE_KEY, AI_MEMORY_STORE_KEY, SUMMARY_STORE_KEY, PUSH_STORE_KEY, HEALTHCHECK_STORE_KEY, HEALTHLOG_STORE_KEY, QUIET_STORE_KEY, BACKUP_ALERT_STORE_KEY, update_check.PANEL_STORE_KEY):
         await Store(hass, STORAGE_VERSION, key).async_remove()
     # Gespeicherte Bibliothek der Batterietypen (seit 2.264.0)
     await Store(hass, battery_library.STORE_VERSION, battery_library.STORE_KEY).async_remove()
@@ -550,6 +568,8 @@ async def _async_register_push_icons(hass: HomeAssistant) -> None:
     folder = _icon_dir(hass)
     try:
         await hass.async_add_executor_job(lambda: folder.mkdir(parents=True, exist_ok=True))
+        secret = await push_icon.async_secret(hass)
+        await hass.async_add_executor_job(push_icon.remove_plain, folder)
         await hass.http.async_register_static_paths([StaticPathConfig(PUSH_ICON_URL_PATH, str(folder), False)])
     except Exception as err:  # noqa: BLE001 - die Icons sind nur Kosmetik
         hass.data[DATA_PUSH_ICONS] = None
@@ -560,7 +580,7 @@ async def _async_register_push_icons(hass: HomeAssistant) -> None:
             err,
         )
         return
-    hass.data[DATA_PUSH_ICONS] = {"dir": folder, "lock": asyncio.Lock(), "missing": {}}
+    hass.data[DATA_PUSH_ICONS] = {"dir": folder, "lock": asyncio.Lock(), "missing": {}, "secret": secret}
 
 
 def _register_cards(hass: HomeAssistant) -> None:
@@ -719,7 +739,7 @@ def _ws_updates_start(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
     """Gewählte Geräte-Updates einreihen und starten (höchstens drei gleichzeitig, eines je Integration)."""
-    connection.send_result(msg["id"], {"queue": get_update_queue(hass).enqueue(msg["entity_ids"], msg["backup"], msg["restart_after"]), "restart_after": get_update_queue(hass).restart_after})
+    connection.send_result(msg["id"], {"queue": get_update_queue(hass).enqueue(msg["entity_ids"], msg["backup"], msg["restart_after"], connection.context(msg)), "restart_after": get_update_queue(hass).restart_after})
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/update_status", vol.Required("entity_id"): str})
@@ -747,7 +767,7 @@ async def _ws_update_install(
 ) -> None:
     """Update eines Geräts starten (nur Administratoren); die Ausfall-Meldungen des Geräts ruhen währenddessen."""
     try:
-        async_install_update(hass, msg["device_id"], msg["entity_id"], msg["backup"])
+        async_install_update(hass, msg["device_id"], msg["entity_id"], msg["backup"], context=connection.context(msg))
     except UpdateError as err:
         connection.send_error(msg["id"], websocket_api.ERR_INVALID_FORMAT, str(err))
         return

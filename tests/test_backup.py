@@ -354,7 +354,8 @@ async def test_users_roundtrip(hass: HomeAssistant, setup) -> None:  # noqa: F81
     assert "users" not in backup.DEFAULT_SECTIONS
     file = await backup.async_export(hass, ["users"])
     items = file["sections"]["users"]["items"]
-    assert list(items) == [anna.id]  # Ben hat nichts; Systembenutzer fehlen
+    # Ben hat nichts und steht leer darin (für "Rückgängig"); Systembenutzer fehlen
+    assert set(items) >= {anna.id, ben.id} and items[ben.id]["keys"] == {}
     assert set(items[anna.id]["keys"]) == {"device_panel_favorites", "device_panel_view"}
     assert items[anna.id]["name"] == "Anna"
 
@@ -398,7 +399,7 @@ def test_every_store_is_classified() -> None:
 
     backed_up = {"devices", "magic", "routines", "panel", "healthcheck", "recipient_groups"}  # healthcheck: die Dienste (mit URL); Zustand dort ist Laufzeit
     runtime = {
-        "ai", "availability", "availability_alive", "backup_alert", "battery", "battery_library", "charge", "debug", "healthcheck_log", "net_peaks", "new", "notify", "protocol_index", "push_log", "quiet", "signal", "signal_recent", "silence",
+        "ai", "availability", "availability_alive", "backup_alert", "battery", "battery_library", "charge", "debug", "healthcheck_log", "net_peaks", "new", "notify", "protocol_index", "push_icons", "push_log", "quiet", "signal", "signal_recent", "silence",
         "summary", "timers", "updates",
     }
     found: set[str] = set()

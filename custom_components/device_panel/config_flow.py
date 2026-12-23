@@ -44,6 +44,7 @@ from .const import (
     CONF_ROUTINES_CATCH_UP,
     CONF_ROUTINES_NOTIFY_ERROR,
     CONF_ROUTINES_PAUSE,
+    CONF_ROUTINES_PAUSE_UNTIL,
     CONF_UPDATES_MODE,
     CONF_UPDATES_REPEAT,
     CONF_UPDATES_TIME,
@@ -203,6 +204,9 @@ class OptionsFlowHandler(config_entries.OptionsFlow):
                     CONF_NOTIFY_EXCLUDE, CONF_PERSISTENT_EXCLUDE, CONF_BATTERY_PUSH_EXCLUDE, CONF_NEW_EXCLUDE, CONF_CHARGE_INTEGRATIONS,
                 ):
                     data[key] = sorted(set(user_input.get(key) or []))
+                # Pause der Routinen umgeschaltet: ein früheres "bis" gilt nicht mehr (wie im Panel und am Schalter), sonst endete die neue Pause sofort
+                if bool(data.get(CONF_ROUTINES_PAUSE)) != bool(self.config_entry.options.get(CONF_ROUTINES_PAUSE)):
+                    data[CONF_ROUTINES_PAUSE_UNTIL] = 0
                 # Inhalt der Meldungen in fester Reihenfolge, wie im Panel.
                 data[CONF_NOTIFY_FIELDS] = notify_fields(list(user_input.get(CONF_NOTIFY_FIELDS) or []))
                 data[CONF_BATTERY_FIELDS] = battery_fields(list(user_input.get(CONF_BATTERY_FIELDS) or []))

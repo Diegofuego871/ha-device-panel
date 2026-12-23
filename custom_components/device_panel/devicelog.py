@@ -11,14 +11,15 @@ event: level, title, text, detail; avail: k ("offline", "online"), dur; magic un
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.util import dt as dt_util
 
 from . import activity
-from .const import DATA_AVAILABILITY, DATA_MAGIC, DATA_PROTOCOL, DATA_PUSHLOG, DATA_ROUTINES
+from .const import DATA_AVAILABILITY, DATA_MAGIC, DATA_PROTOCOL, DATA_PUSHLOG, DATA_ROUTINES, DOMAIN
 from .protocol import CHART_WEEKS_MAX, WEEK_FROM_DAYS, _buckets
 
 # Kategorien des Panel-Logs, die ein Gerät betreffen können (Magic Push und Routinen kommen aus den Protokollen)
@@ -146,19 +147,42 @@ def _is_bad(e: dict[str, Any]) -> bool:
     )
 
 
-def query(
-    hass: HomeAssistant,
-    device: str | None,
-    *,
-    since: float | None,
-    until: float,
-    cat: str | None = None,
-    text: str = "",
-    limit: int = 100,
-    offset: int = 0,
-) -> dict[str, Any]:
-    """Einträge im Zeitraum, neueste zuerst. Die Zahlen je Kategorie gelten für den ganzen Zeitraum (ohne Auswahl und Suche)."""
-    since_ts = since if since is not None else 0.0
+# Aufbau der Liste "alle Geräte" kurz behalten: jede Seite und jeder Buchstabe der Suche fragen denselben Zeitraum
+SCOPE_KEEP_S = 15.0
+DATA_SCOPE = f"{DOMAIN}_devicelog_scope"
+
+
+@callback
+def forget_old(hass: HomeAssistant) -> None:
+    """Den gemerkten Aufbau nach Gebrauch freigeben (kann bei langem Verlauf gross sein)."""
+    if (kept := hass.data.get(DATA_SCOPE)) is not None and time.monotonic() - kept["at"] > SCOPE_KEEP_S:
+        hass.data.pop(DATA_SCOPE, None)
+
+
+def _stamp(hass: HomeAssistant) -> tuple[Any, ...]:
+    """Ändert sich mit jedem neuen Eintrag in den Quellen: ein neuer Eintrag ist sofort da."""
+    log, pushes, store = activity.get(hass), hass.data.get(DATA_PUSHLOG), hass.data.get(DATA_PROTOCOL)
+    return (
+        len(log.entries), log.entries[-1]["at"] if log.entries else 0,
+        pushes.stamp() if pushes is not None else None,
+        store.revision if store is not None else None,
+    )
+
+
+def _all_scope(hass: HomeAssistant, since: float, until: float) -> list[dict[str, Any]]:
+    """Alle Einträge aller Geräte im Zeitraum, neueste zuerst. Das Panel fragt immer "bis jetzt": Anfang und Ende wandern um Sekunden mit."""
+    stamp = _stamp(hass)
+    now = time.monotonic()
+    kept = hass.data.get(DATA_SCOPE)
+    if kept is not None and kept["stamp"] == stamp and now - kept["at"] <= SCOPE_KEEP_S and abs(kept["since"] - since) <= SCOPE_KEEP_S and abs(kept["until"] - until) <= SCOPE_KEEP_S:
+        return kept["scope"]
+    scope = _build_scope(hass, None, since, until)
+    hass.data[DATA_SCOPE] = {"stamp": stamp, "at": now, "since": since, "until": until, "scope": scope}
+    return scope
+
+
+def _build_scope(hass: HomeAssistant, device: str | None, since_ts: float, until: float) -> list[dict[str, Any]]:
+    """Einträge aus allen Quellen, verknüpft und sortiert (neueste zuerst)."""
     dev_reg = dr.async_get(hass)
     if device is not None:
         ids = [device]
@@ -177,6 +201,23 @@ def query(
                 e["dname"] = names[dev]
     _link_pushes(scope)
     scope.sort(key=lambda e: e["at"], reverse=True)
+    return scope
+
+
+def query(
+    hass: HomeAssistant,
+    device: str | None,
+    *,
+    since: float | None,
+    until: float,
+    cat: str | None = None,
+    text: str = "",
+    limit: int = 100,
+    offset: int = 0,
+) -> dict[str, Any]:
+    """Einträge im Zeitraum, neueste zuerst. Die Zahlen je Kategorie gelten für den ganzen Zeitraum (ohne Auswahl und Suche)."""
+    since_ts = since if since is not None else 0.0
+    scope = _build_scope(hass, device, since_ts, until) if device is not None else _all_scope(hass, since_ts, until)
     counts: dict[str, int] = {}
     for e in scope:
         counts[e["cat"]] = counts.get(e["cat"], 0) + 1

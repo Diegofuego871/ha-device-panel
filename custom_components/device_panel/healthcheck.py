@@ -64,10 +64,13 @@ from .const import (
     STORAGE_VERSION,
 )
 from .healthcheck_log import HealthLog
+from .storage_util import PeriodicSaver
 
 _LOGGER = logging.getLogger(__name__)
 
 RESULTS = ("ok", "http", "timeout", "error")
+# Letzter Aufruf und dessen Ergebnis: höchstens alle zehn Minuten auf die Platte, sonst beim Beenden
+STATUS_SAVE_DELAY = 600
 HEALTHCHECK_ID = re.compile(r"^[a-z0-9]{1,16}$")
 # Meldung bei hoher Auslastung je Art (die Schalter der Status-App)
 LOAD_ALERT = {"cpu": CONF_STATUS_CPU_ALERT, "ram": CONF_STATUS_RAM_ALERT, "disk": CONF_STATUS_DISK_ALERT}
@@ -272,6 +275,7 @@ class HealthCheck:
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
         self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, HEALTHCHECK_STORE_KEY)
+        self._saver = PeriodicSaver(self._store, self._stored, STATUS_SAVE_DELAY)
         self._items: list[dict[str, Any]] = []
         self.status: dict[str, dict[str, Any]] = {}  # je Dienst der letzte Aufruf: Zeit, was gesendet wurde ("ok" oder der Fall), Ergebnis, HTTP-Status
         self._config: dict[str, dict[str, Any]] = {}  # Stand der Dienste beim letzten Abgleich (geänderte senden sofort neu)
@@ -314,7 +318,7 @@ class HealthCheck:
         self._later.clear()
         self._config.clear()
         self.started = False
-        await self._store.async_save(self._stored())
+        await self._saver.async_save()
         await self.log.async_save()
 
     def _stored(self) -> dict[str, Any]:
@@ -365,7 +369,7 @@ class HealthCheck:
     async def async_set_items(self, items: list[dict[str, Any]]) -> None:
         """Dienste speichern (sofort, nicht gesammelt: sie gehören zur Einrichtung) und abgleichen."""
         self._items = valid_items(items)
-        await self._store.async_save(self._stored())
+        await self._saver.async_save()
         self.async_reconfigure()
 
     # -- Zeitgeber --
@@ -389,7 +393,7 @@ class HealthCheck:
         for hid in fresh:
             self._config[hid] = dict(current[hid])
             self._wanted[hid] = active_case(self.hass, current[hid]) or "ok"
-        self._save()
+        self._saver.schedule(5)
         # Neue und geänderte senden gleich (nach dem Start erst nach HEALTHCHECK_START_DELAY, über den Takt)
         if not first:
             for hid in fresh:
@@ -483,12 +487,9 @@ class HealthCheck:
                 host = host_of(item["url"])
                 _LOGGER.warning("Health check %s to %s failed: %s", item.get("name", ""), host, f"HTTP {code}" if code is not None else result)
                 activity.record(self.hass, "warning", "system", "healthcheck_failed", str(item.get("name") or host), None, host=host, reason=f"HTTP {code}" if code is not None else result)
-            self._save()
+            # Der letzte Aufruf ist nur eine Anzeige: gesammelt schreiben, bei 1 Minute Abstand wären es sonst 1440 Schreibvorgänge am Tag
+            self._saver.schedule()
         return status
-
-    @callback
-    def _save(self) -> None:
-        self._store.async_delay_save(self._stored, 5)
 
 
 async def async_get_healthcheck(hass: HomeAssistant) -> HealthCheck:
