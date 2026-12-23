@@ -15,7 +15,6 @@ from datetime import UTC, datetime
 from typing import Any
 
 import voluptuous as vol
-from homeassistant.components.frontend.storage import async_user_store
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -23,6 +22,7 @@ from homeassistant.helpers import entity_registry as er
 from . import options_api
 from .healthcheck import valid_items as valid_healthcheck_items
 from .recipient_groups import MAX_GROUPS, RESERVED, service_name, valid_groups
+from .compat import user_store
 from .const import (
     BATTERY_OFF,
     LABEL_PREFIX,
@@ -268,7 +268,7 @@ async def _users_export(hass: HomeAssistant) -> dict[str, Any]:
     for user in sorted(await hass.auth.async_get_users(), key=lambda u: (u.name or "", u.id)):
         if user.system_generated or not user.is_active:
             continue
-        store = await async_user_store(hass, user.id)
+        store = await user_store(hass, user.id)
         keys = {k: store.data[k] for k in _USER_KEYS if store.data.get(k)}
         if keys:
             out[user.id] = {"name": user.name, "keys": keys}
@@ -572,6 +572,10 @@ async def _items_part(hass: HomeAssistant, kind: str, items: Any, dry_run: bool,
                 clean = clean_rule(hass, dict(raw), routine_ids=routine_ids)
         except vol.Invalid as err:
             rep["skipped"].append({"what": name, "reason": str(getattr(err, "msg", err))})
+            # Gerade nicht gültig (Gerät oder Entität fehlt), aber unverändert vorhanden: Mit "replace" (Rückgängig) bleibt der Eintrag. Eine
+            # andere Fassung mit derselben Kennung bleibt nicht, sie wäre nach "Rückgängig" sonst weiter aktiv.
+            if existing is not None and _strip(existing) == _strip(raw):
+                wanted.add(item_id)
             continue
         if item_id:
             wanted.add(item_id)
@@ -635,7 +639,7 @@ async def _users_part(hass: HomeAssistant, items: Any, dry_run: bool, replace: b
             continue
         if not isinstance(keys, dict):
             continue
-        store = await async_user_store(hass, user_id)
+        store = await user_store(hass, user_id)
         label = users[user_id].name or name
         wanted = {k: v for k, v in keys.items() if k in _USER_KEYS}
         for key in _USER_KEYS:

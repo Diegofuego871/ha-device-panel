@@ -462,3 +462,48 @@ async def test_push_actions_survive_the_backup(hass: HomeAssistant, setup) -> No
     await backup.async_import(hass, file, ["routines", "magic"], dry_run=False)
     restored = hass.data[DATA_MAGIC].get(rule["id"])
     assert [(a["kind"], a["title"], a["routine_id"]) for a in restored["push_actions"]] == [("routine", "Licht an", routine["id"]), ("remind", "Später", ""), ("done", "Erledigt", "")]
+
+
+async def test_undo_keeps_what_is_not_valid_right_now(hass: HomeAssistant, setup) -> None:  # noqa: F811
+    """"Rückgängig" löscht keine Meldung, deren Entität gerade fehlt; eine andere Fassung unter derselben Kennung bleibt nicht aktiv."""
+    from homeassistant.helpers import entity_registry as er
+
+    from .test_magic import _rule, _sensor
+
+    device = _device(hass, "Kühlschrank")
+    entity = _sensor(hass, device, "t", "20", "temperature", "°C")
+    other = _sensor(hass, device, "u", "20", "temperature", "°C")
+    manager = hass.data[DATA_MAGIC]
+    rule = await manager.async_save_rule(_rule(device, entity))
+    er.async_get(hass).async_remove(entity)
+    hass.states.async_remove(entity)
+    await hass.async_block_till_done()
+    before = await backup.async_export(hass, ["magic"])
+    await backup.async_import(hass, before, ["magic"], dry_run=False, replace=True)
+    assert [r["id"] for r in manager.rules()] == [rule["id"]]
+    await manager.async_save_rule({**_rule(device, other), "id": rule["id"]})
+    await backup.async_import(hass, before, ["magic"], dry_run=False, replace=True)
+    assert manager.rules() == []
+
+
+async def test_users_with_the_store_of_older_versions(hass: HomeAssistant, setup) -> None:  # noqa: F811
+    """Bis Home Assistant 2025.5 liefert das Frontend ein Paar statt eines Objekts: Sichern und Wiederherstellen gehen damit auch."""
+    from unittest.mock import patch
+
+    user = await hass.auth.async_create_user("Anna")
+    data = {"device_panel_view": {"updated": 1, "desktop": {}}}
+    saved: list[dict] = []
+
+    class OldStore:
+        async def async_save(self, value: dict) -> None:
+            saved.append(dict(value))
+
+    async def old(_hass: HomeAssistant, _user_id: str) -> tuple:
+        return OldStore(), data
+
+    with patch("homeassistant.components.frontend.storage.async_user_store", old):
+        file = await backup.async_export(hass, ["users"])
+        assert user.id in file["sections"]["users"]["items"]
+        data.clear()
+        report = await backup.async_import(hass, file, ["users"], dry_run=False)
+    assert report["sections"]["users"]["changed"] >= 1 and saved and "device_panel_view" in saved[-1]

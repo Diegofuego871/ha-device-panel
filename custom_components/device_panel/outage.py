@@ -142,7 +142,18 @@ class OutageNotifier:
         # neu geladen), hat das Protokoll vor uns bewertet: gleich nachholen
         # (fällige Meldungen, anhaltende Benachrichtigung).
         if self.hass.is_running:
-            self.hass.async_create_task(self.async_flush())
+            self.hass.async_create_task(self.async_handle(self._missed(known=isinstance(stored, dict) and bool(stored))))
+
+    def _missed(self, known: bool) -> list[tuple[str, Any, float]]:
+        """
+        Wechsel, die das Protokoll festhielt, bevor wir zuhörten (Neuladen, wieder eingeschaltet, Teil von Hand neu gestartet). Ohne den Abgleich
+        blieb ein inzwischen zurückgekehrtes Gerät "ausgefallen", und sein nächster Ausfall wurde nicht gemeldet. Ausfälle nur, wenn es schon
+        einen Stand gab: beim ersten Einrichten sollen nicht alle Geräte gemeldet werden, die gerade fehlen.
+        """
+        current = self._log.current()
+        back = [(dev, ONLINE, current[dev][1]) for dev in self._offline if dev in current and current[dev][0] == ONLINE]
+        gone = [(dev, OFFLINE, at) for dev, (state, at) in current.items() if state == OFFLINE and dev not in self._offline] if known else []
+        return [*back, *gone]
 
     async def async_stop(self) -> None:
         for unsub in self._unsubs:

@@ -316,9 +316,15 @@ class BatteryLibrary:
         """Für die Suche: ist nichts geladen, einmal laden (auch mit Battery Notes); nach einem Fehlschlag nicht bei jedem Tastendruck."""
         if not self.enabled() or self.count:
             return
+        # Lädt gerade jemand (der Zeitgeber oder eine andere Suche), darauf warten statt "nichts geladen" zu antworten. asyncio.wait statt await:
+        # wird der Abruf beim Entladen abgebrochen, bekommt die Suche trotzdem ihre Antwort.
+        if self._task is not None and not self._task.done():
+            await asyncio.wait({self._task})
+            return
         if self._attempt is not None and time.time() - self._attempt < ON_DEMAND_PAUSE_S:
             return
-        await self.async_refresh(force=True, on_demand=True)
+        self._task = self.hass.async_create_background_task(self.async_refresh(force=True, on_demand=True), f"{DOMAIN} battery library")
+        await asyncio.wait({self._task})
 
     def search(self, query: str, prefer: str | None = None, limit: int = SEARCH_LIMIT) -> tuple[list[dict[str, Any]], int]:
         """

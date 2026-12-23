@@ -50,14 +50,15 @@ def suspicious(previous: float, level: float, seconds: float) -> bool:
 
 
 class _Entry:
-    __slots__ = ("level", "at", "pending", "since", "seen", "stamp", "ignored")
+    __slots__ = ("level", "at", "pending", "since", "seen", "stamp", "ignored", "state")
 
-    def __init__(self, level: float, at: float, stamp: Any) -> None:
+    def __init__(self, level: float, at: float, stamp: Any, state: Any = None) -> None:
         self.level = level  # letzter glaubwürdiger Stand
         self.at = at
         self.pending: float | None = None  # gehaltener verdächtiger Stand
         self.since = 0.0
         self.seen = 0
+        self.state = state  # der Zustand dazu: Home Assistant führt darin nach, wann er zuletzt (auch unverändert) gemeldet wurde
         self.stamp = stamp  # zuletzt verarbeiteter Zustand (last_updated): jede Meldung nur einmal
         self.ignored: list[float] = []  # Zeitpunkte verworfener Messfehler (für die Fakten der KI, seit 2.45.0)
 
@@ -81,13 +82,18 @@ class BatteryGuard:
         stamp = (getattr(state, "last_updated", None), state.state)
         entry = self._entries.get(entity_id)
         if entry is None:
-            self._entries[entity_id] = _Entry(value, now, stamp)
+            self._entries[entity_id] = _Entry(value, now, stamp, state)
             return value
         if stamp == entry.stamp:
             # Derselbe Zustand noch einmal gelesen: keine neue Meldung, aber die Zeit läuft (Bestätigung durch Dauer).
             self._hold_expired(entity_id, state, entry, now)
             return entry.level
         entry.stamp = stamp
+        # Seit wann der alte Stand belegt ist: seit der letzten Meldung, nicht seit dem letzten Wechsel. Ein Sensor, der stundenlang 76 % meldet,
+        # gälte sonst als "selten meldend", und ein unmöglicher Sturz auf 2 % wäre erlaubt.
+        if entry.pending is None and (reported := getattr(entry.state, "last_reported", None)) is not None:
+            entry.at = max(entry.at, min(reported.timestamp(), now))
+        entry.state = state
         self._process(entity_id, state, entry, value, now)
         return entry.level
 

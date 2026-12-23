@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from datetime import timedelta
 from unittest.mock import patch
 
@@ -14,7 +15,10 @@ from custom_components.device_panel.update_queue import RESTART_DELAY_SECONDS, U
 
 
 def _item(status: str, restart: bool = False) -> dict:
-    return {"status": status, "restart": restart, "platform": "x", "entity_id": "update.x", "installed": "1", "settling": False, "cancel": [], "settle_cancel": None}
+    return {
+        "status": status, "restart": restart, "platform": "x", "entity_id": "update.x", "installed": "1", "settling": False, "cancel": [], "settle_cancel": None,
+        "device_id": None, "kind": "devices", "error": None, "latest": "2", "title": "x", "ended": time.time(),
+    }
 
 
 async def _queue(hass: HomeAssistant, statuses: list[str], restart_after: bool = True) -> tuple[UpdateQueue, list[ServiceCall]]:
@@ -88,3 +92,37 @@ async def test_enqueue_sets_the_switch_only_for_normal_updates(hass: HomeAssista
         q3 = UpdateQueue(hass)
         q3.enqueue(["update.a"], False, False)
         assert q3.restart_after is False
+
+
+def _available(*ids: str) -> list[dict]:
+    return [{**_item("available"), "entity_id": e, "features": 0, "title": e} for e in ids]
+
+
+async def test_retry_keeps_the_wish_while_others_run(hass: HomeAssistant) -> None:
+    """"Erneut versuchen" neben laufenden Updates: "danach neu starten" gilt weiter, auch für das wiederholte."""
+    q, calls = await _queue(hass, ["running", "failed"])
+    with patch.object(update_queue, "available", return_value=_available("update.u0", "update.u1")), patch.object(UpdateQueue, "_pump"):
+        q.enqueue(["update.u1"], False, restart_after=False)
+        assert q.restart_after is True and q._restart_ids == {"update.u0", "update.u1"}
+        for item in q.items.values():
+            q._end(item, "done", pump=False)
+    await _later(hass)
+    assert len(calls) == 1
+
+
+async def test_retry_after_the_failure_brings_the_restart_back(hass: HomeAssistant) -> None:
+    q, calls = await _queue(hass, ["running", "running"])
+    q._end(q.items["update.u0"], "done", pump=False)
+    q._end(q.items["update.u1"], "failed", "boom", pump=False)
+    await _later(hass)
+    assert calls == [] and q.restart_after is False
+    with patch.object(update_queue, "available", return_value=_available("update.u1", "update.neu")), patch.object(UpdateQueue, "_pump"):
+        q.enqueue(["update.u1"], False, restart_after=False)
+        assert q.restart_after is True
+        q._end(q.items["update.u1"], "done", pump=False)
+    await _later(hass)
+    assert len(calls) == 1
+    # Ein neuer Start ohne den Schalter startet nicht neu
+    with patch.object(update_queue, "available", return_value=_available("update.neu")), patch.object(UpdateQueue, "_pump"):
+        q.enqueue(["update.neu"], False, restart_after=False)
+        assert q.restart_after is False

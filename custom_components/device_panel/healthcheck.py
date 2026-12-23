@@ -471,7 +471,9 @@ class HealthCheck:
             result = "error"
         now = dt_util.utcnow()
         status = {"at": now.isoformat(), "sent": sent, "result": result, "code": code, "test": bool(test)}
-        if self.item(hid) is not None:  # inzwischen gelöscht: nichts mehr festhalten
+        # Inzwischen gelöscht oder entladen: nichts mehr festhalten (ein spätes Schreiben legte die Dateien nach dem Entfernen neu an und
+        # überschriebe nach einem Neuladen den Stand der neuen Instanz)
+        if self.item(hid) is not None and self.started:
             self.status[hid] = status
             try:
                 self.log.record(hid, at=now, sent=sent, result=result, code=code, ms=ms, by="test" if test else by, interval=int(item["interval"]))

@@ -17,6 +17,7 @@ from typing import Any
 import voluptuous as vol
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.event import async_call_later
+from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
@@ -39,6 +40,9 @@ QUIET_MODES = ("summary", "single")
 DEFAULT_QUIET_MODE = "summary"
 # Höchstens so viele gehaltene Meldungen (ältere fallen weg): ein Schutz gegen unbegrenztes Wachsen
 QUEUE_MAX = 300
+# So lange nach dem Start wartet eine Meldung auf den Dienst ihres Ziels, und so oft wird nachgesehen
+TARGET_WAIT_S = 600
+TARGET_RETRY_S = 60
 # Namen je Zeile der Zusammenfassung, der Rest als "und N weitere"
 SUMMARY_NAMES_MAX = 6
 _TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
@@ -122,6 +126,9 @@ class QuietManager:
         self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, STORE_KEY)
         self._items: list[dict[str, Any]] = []
         self._timer: CALLBACK_TYPE | None = None
+        self._unsub_started: CALLBACK_TYPE | None = None
+        # Seit wann zugestellt werden darf (None: Home Assistant startet noch)
+        self._ready_at: float | None = None
 
     @property
     def items(self) -> list[dict[str, Any]]:
@@ -137,9 +144,18 @@ class QuietManager:
         raw = stored.get("items") if isinstance(stored, dict) else None
         if isinstance(raw, list):
             self._items = [i for i in raw if isinstance(i, dict) and isinstance(i.get("target"), str) and isinstance(i.get("title"), str)][-QUEUE_MAX:]
+        # Zustellen erst, wenn Home Assistant läuft: Vorher haben die Handys ihren Dienst noch nicht angemeldet, und die Meldungen der Nacht gingen
+        # verloren. Läuft es schon (neu geladen), gilt das sofort.
+        self._unsub_started = async_at_started(self.hass, self._on_started)
+
+    async def _on_started(self, _hass: HomeAssistant) -> None:
+        self._ready_at = dt_util.utcnow().timestamp()
         await self.async_options_changed()
 
     async def async_stop(self) -> None:
+        if self._unsub_started is not None:
+            self._unsub_started()
+            self._unsub_started = None
         if self._timer is not None:
             self._timer()
             self._timer = None
@@ -190,16 +206,23 @@ class QuietManager:
         opts = self._options()
         end = self._end(opts)
         held = set(opts["quiet_topics"])
+        if self._ready_at is None:
+            return
         if end is None:
             release, keep = self._items, []
         else:
             release = [i for i in self._items if i["topic"] not in held]
             keep = [i for i in self._items if i["topic"] in held]
+        # Fehlt der Dienst eines Ziels kurz nach dem Start noch, wartet die Meldung statt verworfen zu werden
+        waiting: list[dict[str, Any]] = []
+        if dt_util.utcnow().timestamp() - self._ready_at < TARGET_WAIT_S:
+            waiting = [i for i in release if not _push().target_exists(self.hass, i["target"])]
+            release = [i for i in release if i not in waiting]
         if release:
-            self._items = keep
+            self._items = [*waiting, *keep]
             self._save()
             await self._deliver(release, opts)
-        self._schedule(end)
+        self._schedule(dt_util.utcnow() + timedelta(seconds=TARGET_RETRY_S) if waiting else end)
 
     async def _deliver(self, items: list[dict[str, Any]], opts: dict[str, Any]) -> None:
         """Gehaltene Meldungen zustellen: je Ziel eine Zusammenfassung, oder alle einzeln (letzte je Tag)."""
@@ -236,30 +259,45 @@ def _short(hass: HomeAssistant, names: list[str]) -> str:
     return shown
 
 
+def _open_label(event: dict[str, Any]) -> str:
+    """Name eines offenen Vorgangs; sind von mehreren Geräten schon einige zurück, zählt "Hue (3)" nur noch die offenen."""
+    if len(event["open"]) == len(event["all"]):
+        return event["label"]
+    return re.sub(r"\(\d+\)$", f"({len(event['open'])})", event["label"])
+
+
 def build_summary(hass: HomeAssistant, items: list[dict[str, Any]]) -> tuple[str, str]:
     """Titel und Text der Zusammenfassung: Ausfälle (offen, behoben), danach die übrigen Arten."""
     lines: list[str] = []
     counts: list[str] = []
-    # Ausfall und Rückkehr desselben Tags (Gerät oder Integration) bilden einen Vorgang
+    # Ein Ausfall (Gerät oder mehrere einer Integration) ist ein Vorgang; behoben ist er, wenn alle seine Geräte zurück sind. Verglichen werden die
+    # Geräte, nicht die Tags: Fallen drei zusammen aus und kommen einzeln zurück, tragen die Meldungen verschiedene Tags.
     events: dict[str, dict[str, Any]] = {}
+    returned: dict[str, dict[str, Any]] = {}
     for item in items:
         if item["topic"] not in ("outage", "online"):
             continue
         quiet = item.get("quiet") or {}
         tag = (item.get("data") or {}).get("tag") or item["title"]
         label = quiet.get("label") or item["title"]
-        entry = events.setdefault(tag, {"label": label, "since": quiet.get("since"), "outage": False, "back": False})
+        devs = {str(d) for d in item.get("devices") or []} or {tag}
         if item["topic"] == "outage":
-            entry["outage"] = True
-            entry["since"] = quiet.get("since") or entry["since"]
-            entry["back"] = False
+            entry = events.setdefault(tag, {"label": label, "since": None, "all": set(), "open": set()})
+            entry["label"], entry["since"] = label, quiet.get("since") or entry["since"]
+            entry["all"] |= devs
+            entry["open"] |= devs
+            returned = {k: r for k, r in returned.items() if not r["devs"] & devs}
         else:
-            entry["back"] = True
-    if events:
-        still = [e for e in events.values() if e["outage"] and not e["back"]]
-        short = [e["label"] for e in events.values() if e["outage"] and e["back"]]
-        back = [e["label"] for e in events.values() if not e["outage"] and e["back"]]
-        counts.append(f"{_push().text(hass, 'quiet_outage')} {sum(1 for e in events.values() if e['outage'])}" if any(e["outage"] for e in events.values()) else f"{_push().text(hass, 'quiet_online')} {len(back)}")
+            hit = [e for e in events.values() if e["open"] & devs]
+            for entry in hit:
+                entry["open"] -= devs
+            returned[tag] = {"label": label, "devs": devs, "events": hit}
+    if events or returned:
+        still = [{**e, "label": _open_label(e)} for e in events.values() if e["open"]]
+        short = [e["label"] for e in events.values() if not e["open"]]
+        # Zurück ohne Ausfall in dieser Nacht, oder ein Teil eines Vorgangs, der noch offen ist
+        back = [r["label"] for r in returned.values() if not r["events"] or any(e["open"] for e in r["events"])]
+        counts.append(f"{_push().text(hass, 'quiet_outage')} {len(events)}" if events else f"{_push().text(hass, 'quiet_online')} {len(back)}")
         if still:
             labels = [e["label"] + (f" ({_push().text(hass, 'outage_since', time=_local(e['since']))})" if e["since"] else "") for e in still]
             lines.append(f"{_push().text(hass, 'quiet_open')}: {_short(hass, labels)}")

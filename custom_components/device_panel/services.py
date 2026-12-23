@@ -49,8 +49,7 @@ SCHEMA_PAUSE = vol.Schema(
 )
 
 
-async def _async_pause(call: ServiceCall) -> None:
-    hass = call.hass
+async def _async_pause(hass: HomeAssistant, call: ServiceCall) -> None:
     device_id = call.data["device_id"]
     if dr.async_get(hass).async_get(device_id) is None:
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key="device_unknown")
@@ -71,7 +70,12 @@ async def _async_pause(call: ServiceCall) -> None:
 def async_register(hass: HomeAssistant) -> None:
     if hass.services.has_service(DOMAIN, SERVICE_PAUSE):
         return
-    async_register_admin_service(hass, DOMAIN, SERVICE_PAUSE, _async_pause, SCHEMA_PAUSE)
+
+    async def pause(call: ServiceCall) -> None:
+        # hass mitgeben: "call.hass" gibt es erst ab Home Assistant 2025.1
+        await _async_pause(hass, call)
+
+    async_register_admin_service(hass, DOMAIN, SERVICE_PAUSE, pause, SCHEMA_PAUSE)
 
 
 def async_unregister(hass: HomeAssistant) -> None:

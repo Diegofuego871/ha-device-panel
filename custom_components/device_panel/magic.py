@@ -49,6 +49,7 @@ from homeassistant.util import dt as dt_util
 
 from . import activity, push, push_icon
 from .compat import registry_devices
+from .renames import rename_in
 from .const import DATA_PROTOCOL, DATA_ROUTINES, DOMAIN, MAGIC_ACTION_PREFIX, NOTIFY_NONE, STORAGE_VERSION
 from .devices import async_integration_info, primary_domain
 from .options_api import effective
@@ -832,6 +833,8 @@ class MagicPush:
         self._reminders: dict[str, float] = {}
         self._remind_timers: dict[str, CALLBACK_TYPE] = {}
         self._integration_names: dict[str, str] = {}
+        # Home Assistant läuft: erst dann werden Bedingungen gemeldet
+        self._ready = False
 
     # -- Start, Stopp -------------------------------------------------------------
 
@@ -872,11 +875,9 @@ class MagicPush:
         self._unsubs.append(self.hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, self._on_device_registry))
         # Tippen auf eine Push-Aktion (die Companion-App meldet es als Ereignis; nur Administratoren und die App können Ereignisse auslösen)
         self._unsubs.append(self.hass.bus.async_listen("mobile_app_notification_action", self._on_action))
-        for rule_id in self._reminders:
-            self._arm_remind(rule_id)
         self._retrack()
         await self.async_load_integration_names()
-        async_at_started(self.hass, self._on_started)
+        self._unsubs.append(async_at_started(self.hass, self._on_started))
 
     async def async_stop(self) -> None:
         for unsub in self._unsubs:
@@ -893,6 +894,12 @@ class MagicPush:
         self._clocks = {}
         # Ausstehendes sofort schreiben (die Dauer überlebt so den Neustart)
         await self._store.async_save(self._data())
+
+    async def async_rename_entity(self, old: str, new: str) -> None:
+        """Entity-ID in Home Assistant geändert: in allen Regeln nachführen (seit 2.268.0)."""
+        if any([rename_in(rule, old, new) for rule in self._rules.values()]):
+            self._retrack()
+            await self._store.async_save(self._data())
 
     def _state_of(self, rule: dict[str, Any]) -> State | None:
         """Zustand der Entität der Regel; None bei einer Regel nur aus Zeit-Bedingungen."""
@@ -915,7 +922,11 @@ class MagicPush:
 
     @callback
     def _on_started(self, _hass: HomeAssistant) -> None:
+        self._ready = True
         self._resync()
+        # Erinnerungen erst jetzt stellen: Während des Starts gibt es die Entitäten noch nicht, eine in dieser Zeit fällige galt als erledigt
+        for rule_id in list(self._reminders):
+            self._arm_remind(rule_id)
 
     @callback
     def _on_device_registry(self, event: Event) -> None:
@@ -1047,7 +1058,8 @@ class MagicPush:
         rule = self._rules.get(rule_id)
         if rule is None or not rule["enabled"]:
             return
-        self._evaluate(rule, self._state_of(rule), None)
+        if self._ready:
+            self._evaluate(rule, self._state_of(rule), None)
         self._arm_clock(rule_id)
 
     # -- Auswerten ----------------------------------------------------------------
@@ -1084,7 +1096,10 @@ class MagicPush:
         new: State | None = event.data.get("new_state")
         old: State | None = event.data.get("old_state")
         for rule in list(self._by_entity.get(entity_id, ())):
-            self._evaluate(rule, new, old)
+            # Während Home Assistant startet, fehlen die Dienste der Handys: eine jetzt gemeldete Bedingung ginge verloren. Der Abgleich nach dem
+            # Start prüft alle Regeln; nur "ändert sich" sieht er nicht, das zählt darum sofort.
+            if self._ready or rule["kind"] == "change":
+                self._evaluate(rule, new, old)
 
     def _cancel(self, rule_id: str) -> None:
         if (cancel := self._timers.pop(rule_id, None)) is not None:
@@ -1232,6 +1247,9 @@ class MagicPush:
         rt = self.runtime(rule_id)
         if rule["kind"] != "change":
             rt["fired"] = True
+        else:
+            # Jede Änderung ist eine neue Meldung: ein früheres "Quittieren" gilt nicht mehr
+            rt["acked"] = False
         rt["last_sent"] = rt["last_fired"] = now
         self._save_now()
         ctx = self._context(rule, state, since=rt["since"] or now, now=now, old=old)
@@ -1314,7 +1332,10 @@ class MagicPush:
         kind = action["kind"]
         if kind == "done":
             self.runtime(rule["id"])["acked"] = True
-            self._cancel(rule["id"])
+            # Nur die Wiederholung endet. Die Wartezeit zum Zurücksetzen läuft weiter, sonst bliebe die Episode offen und die nächste meldete
+            # nichts; bei "ändert sich" gehört ein laufender Zeitgeber schon zur nächsten Änderung.
+            if rule["kind"] != "change" and (cancel := self._timers.pop(rule["id"], None)) is not None:
+                cancel()
             self._cancel_remind(rule["id"])
             self._save_now()
             activity.record(hass, "info", "magic", "magic_action_done", rule["name"], rule["device_id"], title=action["title"])

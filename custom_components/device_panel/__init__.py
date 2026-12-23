@@ -20,7 +20,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.storage import Store
 from homeassistant.loader import async_get_integration
 
-from . import activity, backup, options_api, update_check, updates
+from . import activity, backup, options_api, renames, update_check, updates
 from .availability import RANGES, AvailabilityLog
 from .availability import STORAGE_KEY as AVAILABILITY_STORE_KEY
 from .ai_memory import DATA_KEY as AI_MEMORY_DATA_KEY, STORE_KEY as AI_MEMORY_STORE_KEY
@@ -36,6 +36,8 @@ from .battery_history import RANGES as BATTERY_RANGES
 from .battery_history import async_battery_history, battery_entity
 from .favicon import FaviconError, async_fetch_favicon
 from .outage import STORE_KEY as NOTIFY_STORE_KEY
+from .quiet import STORE_KEY as QUIET_STORE_KEY
+from .backup_alert import STORE_KEY as BACKUP_ALERT_STORE_KEY
 from .outage import OutageNotifier
 from .quiet import QuietManager
 from .signal_history import RANGES as SIGNAL_RANGES
@@ -76,6 +78,8 @@ from .const import (
     CONF_TAB_ROUTINES_ONLY_USED,
     CONF_SHOW_TAB_ROUTINES,
     DATA_HEALTHCHECK,
+    HEALTHCHECK_STORE_KEY,
+    HEALTHLOG_STORE_KEY,
     AI_PROMPT_MAX,
     DATA_PUSHLOG,
     DATA_SUMMARY,
@@ -251,6 +255,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         log = AvailabilityLog(hass)
         await log.async_start()
         hass.data[DATA_AVAILABILITY] = log
+    # Empfängergruppen (seit 2.248.0): eigene Dienste notify.<name> und vor allen Meldungen, die an sie gehen; ein Fehler hier darf das Panel nicht verhindern
+    try:
+        await (await async_get_groups(hass)).async_start()
+    except Exception:  # noqa: BLE001 - Zusatz: das Panel läuft auch ohne die Gruppen
+        _LOGGER.exception("Starting the recipient groups failed; the panel runs without them")
     # Die Ruhezeit zuerst: alle Meldungen laufen durch push.async_push und werden dort gegebenenfalls zurückgehalten
     if DATA_QUIET not in hass.data:
         quiet_manager = QuietManager(hass)
@@ -322,11 +331,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         (await async_get_healthcheck(hass)).async_start()
     except Exception:  # noqa: BLE001 - Zusatz: das Panel läuft auch ohne die Lebenszeichen
         _LOGGER.exception("Starting the health check services failed; the panel runs without them")
-    # Empfängergruppen (seit 2.248.0): eigene Dienste notify.<name>; ein Fehler hier darf das Panel nicht verhindern
-    try:
-        await (await async_get_groups(hass)).async_start()
-    except Exception:  # noqa: BLE001 - Zusatz: das Panel läuft auch ohne die Gruppen
-        _LOGGER.exception("Starting the recipient groups failed; the panel runs without them")
     # Eigene Entitäten (seit 2.122.0): ein Fehler hier darf das Panel nicht verhindern, die Entitäten bleiben dann nur nicht verfügbar
     if DATA_SUMMARY not in hass.data:
         summary_coordinator = SummaryCoordinator(hass, entry)
@@ -337,6 +341,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await update_check.async_load_panel_settings(hass)
     update_check.async_start_daily(hass)
     services.async_register(hass)
+    # Umbenannte Entitäten in Magic Push, Routinen und den Lebenszeichen nachführen (seit 2.268.0)
+    entry.async_on_unload(renames.async_setup(hass))
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     return True
 
@@ -458,7 +464,8 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     Integration entfernt: ihre eigenen Dateien löschen (Entscheid des Nutzers,
     2026-10-02), damit nichts zurückbleibt. Verfügbarkeitsprotokoll,
     Einstellungen pro Gerät (Typ, Verbindungsart, Batterie, Meldungen),
-    gemeldete Ausfälle und Batterien, Empfangsverlauf, gemeinsame
+    gemeldete Ausfälle und Batterien, Empfangsverlauf, HealthCheck-Dienste
+    (ihre Ping-Adressen sind geheim), zurückgehaltene Meldungen, gemeinsame
     Panel-Einstellungen. HA ruft
     das erst nach dem Entladen auf; dort wurde alles Ausstehende geschrieben.
     """
@@ -467,7 +474,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
         protocol_log = Protocol(hass)
         await protocol_log.async_load()
     await protocol_log.async_remove_all()
-    for key in (AVAILABILITY_STORE_KEY, SILENCE_STORE_KEY, NET_PEAKS_STORE_KEY, DEVICES_STORE_KEY, NOTIFY_STORE_KEY, BATTERY_STORE_KEY, NEW_STORE_KEY, UPDATES_STORE_KEY, CHARGE_STORE_KEY, SIGNAL_STORE_KEY, MAGIC_STORE_KEY, RECIPIENT_GROUPS_STORE_KEY, ROUTINES_STORE_KEY, AI_MEMORY_STORE_KEY, SUMMARY_STORE_KEY, PUSH_STORE_KEY, update_check.PANEL_STORE_KEY):
+    for key in (AVAILABILITY_STORE_KEY, SILENCE_STORE_KEY, NET_PEAKS_STORE_KEY, DEVICES_STORE_KEY, NOTIFY_STORE_KEY, BATTERY_STORE_KEY, NEW_STORE_KEY, UPDATES_STORE_KEY, CHARGE_STORE_KEY, SIGNAL_STORE_KEY, MAGIC_STORE_KEY, RECIPIENT_GROUPS_STORE_KEY, ROUTINES_STORE_KEY, AI_MEMORY_STORE_KEY, SUMMARY_STORE_KEY, PUSH_STORE_KEY, HEALTHCHECK_STORE_KEY, HEALTHLOG_STORE_KEY, QUIET_STORE_KEY, BACKUP_ALERT_STORE_KEY, update_check.PANEL_STORE_KEY):
         await Store(hass, STORAGE_VERSION, key).async_remove()
     # Gespeicherte Bibliothek der Batterietypen (seit 2.264.0)
     await Store(hass, battery_library.STORE_VERSION, battery_library.STORE_KEY).async_remove()

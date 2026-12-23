@@ -374,6 +374,7 @@ class AvailabilityLog:
             quiet = device_quiet(self.hass, device, entries, exclude, opts, now)
             online, since = device_status(self.hass, entries, now_dt, self._offline_after(opts, device), exclude, quiet)
             state = None if online is None else ONLINE if online else OFFLINE
+            resumed: float | None = None
             events = self._events.setdefault(device.id, [])
             last = events[-1] if events else None
             if last is not None and last[1] == state:
@@ -393,7 +394,7 @@ class AvailabilityLog:
                 # Pause der Überwachung eben beendet (seit 2.214.0): ein noch laufender Ausfall beginnt jetzt, nicht schon mit der Pause
                 # (eigener Name: "watch" ist die Merkliste der Meldungen und wird für zurückkehrende Geräte desselben Durchlaufs noch gebraucht)
                 if (pause := self.hass.data.get(DATA_MONITOR_PAUSE)) is not None and (resumed := pause.resumed_at.pop(device.id, None)) is not None:
-                    at = max(at, resumed)
+                    at = min(max(at, resumed), now)
             elif state == ONLINE:
                 back = device_back_since(self.hass, entries, exclude, quiet, watch.seen_map(e.entity_id for e in entries) if watch is not None else None)
                 at = back.timestamp() if back else now
@@ -403,6 +404,12 @@ class AvailabilityLog:
             at = min(at, now)
             if last is not None:
                 at = max(at, last[0])
+            if state == OFFLINE and resumed is not None and last is not None and last[1] is None:
+                # Pause bis zu einem Datum, und das Gerät ist noch weg: Der Ausfall davor und der jetzt sind zwei. Ohne Trennung überbrücken
+                # bridged() und open_outage() die Lücke, und die ganze Pause stünde als Ausfall in der Statistik. Eine Sekunde "online" trennt
+                # sie, ohne neuen Wert in der Datei (gleich alt wie der Ausfall fiele sie beim Laden wieder weg).
+                events.append([max(at - 1, last[0]), ONLINE])
+                at = max(at, events[-1][0] + 1)
             events.append([at, state])
             if state is not None:
                 changes.append((device.id, state, at))
@@ -482,6 +489,10 @@ class AvailabilityLog:
 
     def events(self, device_id: str) -> list[list[Any]]:
         return self._events.get(device_id, [])
+
+    def current(self) -> dict[str, tuple[int, float]]:
+        """Letzter beobachteter Zustand je Gerät: (ONLINE oder OFFLINE, seit). Ohne die Geräte, über die gerade nichts bekannt ist."""
+        return {dev: (events[-1][1], events[-1][0]) for dev, events in self._events.items() if events and events[-1][1] is not None}
 
     def open_outage(self, device_id: str) -> tuple[float | None, bool]:
         """

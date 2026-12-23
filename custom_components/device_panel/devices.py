@@ -9,6 +9,7 @@ Schnittstelle, bleibt das Feld leer, statt dass die Liste scheitert.
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import time
 from collections.abc import Iterator, Mapping
@@ -902,7 +903,8 @@ def battery(
             value = battery_guard(hass).level(entry.entity_id, state)
             if value is None:
                 value = _number(state)
-            level, found = round(value), True
+            # Mehrere Batterien (Kopfhörer links und rechts, Schloss mit Reserve): der tiefste Stand zählt, sonst bliebe eine leere unbemerkt
+            level, found = min(round(value), level if level is not None else 100), True
         elif entry.domain == "binary_sensor" and state is not None and state.state != STATE_UNAVAILABLE:
             low, found = low or state.state == STATE_ON, True
     if not found:
@@ -1170,15 +1172,29 @@ def _connection(
     return None
 
 
+async def _integration_info(hass: HomeAssistant, domain: str) -> dict[str, Any] | None:
+    try:
+        integration = await async_get_integration(hass, domain)
+    except Exception:  # noqa: BLE001 - z. B. entfernte Integration
+        return None
+    return {"name": integration.name, "iot_class": integration.iot_class}
+
+
 async def async_integration_info(hass: HomeAssistant, domains: set[str]) -> dict[str, dict[str, Any]]:
-    """Anzeigename und iot_class je Integration (vom Loader zwischengespeichert)."""
+    """
+    Anzeigename und iot_class je Integration, einmal gemerkt (sie ändern sich nur mit einem Neustart). Eine nicht vorhandene Integration (entfernt,
+    ihre Geräte sind noch da) sucht Home Assistant jedes Mal neu. Wird genau diese Suche abgebrochen (Entladen), bleibt sie dort für immer
+    offen, und jeder weitere wartet mit, auch das eigene Einrichten. Darum läuft sie abgeschirmt zu Ende.
+    """
+    known: dict[str, dict[str, Any]] = hass.data.setdefault(f"{DOMAIN}_integration_info", {})
     info: dict[str, dict[str, Any]] = {}
     for domain in domains:
-        try:
-            integration = await async_get_integration(hass, domain)
-            info[domain] = {"name": integration.name, "iot_class": integration.iot_class}
-        except Exception:  # noqa: BLE001 - z. B. entfernte Integration
-            info[domain] = {"name": domain, "iot_class": None}
+        if domain in known:
+            info[domain] = known[domain]
+            continue
+        if (found := await asyncio.shield(_integration_info(hass, domain))) is not None:
+            known[domain] = found
+        info[domain] = found or {"name": domain, "iot_class": None}
     return info
 
 
@@ -1922,6 +1938,23 @@ async def async_set_device_settings(hass: HomeAssistant, device_id: str, **chang
         else:
             settings["notify_off"].add(device_id)
     await _async_save_devices(hass)
+    if "offline" in changes or "monitor_pause" in changes:
+        _monitoring_changed(hass)
+
+
+@callback
+def _monitoring_changed(hass: HomeAssistant) -> None:
+    """Überwachung oder Pause eines Geräts geändert: die beobachteten Batteriesensoren neu bestimmen (sonst fehlten Lademeldungen bis zum Neustart)."""
+    if (charge := hass.data.get(DATA_CHARGE)) is not None:
+        charge.async_schedule_rebuild()
+
+
+async def async_rename_liveness_entity(hass: HomeAssistant, old: str, new: str) -> None:
+    """Entity-ID in Home Assistant geändert: "zählt nicht als Lebenszeichen" nachführen (seit 2.268.0)."""
+    marked = device_settings(hass).get("liveness_exclude") or {}
+    hits = [dev for dev, ids in marked.items() if old in ids]
+    for dev in hits:
+        await async_set_device_settings(hass, dev, liveness_exclude=[new if e == old else e for e in marked[dev]])
 
 
 # Eigene Werte der Lademeldung eines Geräts (Schlüssel in device_settings) und ihre Kurznamen für die Übersicht

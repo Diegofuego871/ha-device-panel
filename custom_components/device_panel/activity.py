@@ -97,6 +97,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "routine_paused": "übersprungen: alle Routinen sind pausiert",
         "routines_resumed": "Die Pause aller Routinen ist abgelaufen: die Routinen laufen wieder",
         "routine_no_target": "Meldung gewünscht, aber kein Push-Ziel gewählt: keine Meldung",
+        "routine_notify_slow": "das Push-Ziel antwortet nach {seconds} Sekunden noch nicht; die Routinen laufen weiter",
         "routine_no_target_d": "Einstellungen › Überwachung und Meldungen › Übersicht, oder bei der Routine einen Empfänger wählen",
         "routine_test": "Test: Meldung wird gesendet",
         # Debug (seit 2.29.0): Zwischenstände, nur bei eingeschaltetem Schalter
@@ -246,6 +247,7 @@ TEXTS: dict[str, dict[str, str]] = {
         "routine_paused": "skipped: all routines are paused",
         "routines_resumed": "The pause of all routines is over: the routines run again",
         "routine_no_target": "notification wanted, but no push target chosen: no notification",
+        "routine_notify_slow": "the push target has not answered after {seconds} seconds; the routines go on",
         "routine_no_target_d": "Settings › Monitoring and notifications › Overview, or choose a recipient in the routine",
         "routine_test": "test: sending the notification",
         # Debug (since 2.29.0): intermediate steps, only while the switch is on

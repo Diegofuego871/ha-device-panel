@@ -28,8 +28,9 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from . import activity, push, push_icon
-from .battery_history import battery_entity
+from .battery_history import battery_entity, is_battery_sensor
 from .battery_guard import get as battery_guard
+from .compat import live_activity_tokens
 from .const import (
     CHARGE_DROP,
     CHARGE_JUMP_FROM,
@@ -232,6 +233,8 @@ class ChargeNotifier:
         self._chg: dict[str, str] = {}
         self._sessions: dict[str, dict[str, Any]] = {}
         self._live_warned: set[str] = set()
+        # Token der Live-Aktivitäten, die Home Assistant kennt: Tag → {Telefon: läuft ab}
+        self._live_tokens: dict[str, dict[str, float]] = {}
         # Änderungen im Entitäts-Register kommen oft gebündelt (Start, Neueinbindung eines Funknetzes): die erste baut sofort neu auf, weitere
         # innert REBUILD_COOLDOWN Sekunden zusammen einmal am Ende (seit 2.204.1; vorher ein ganzer Durchlauf über alle Geräte je Ereignis)
         self._rebuilder: Debouncer[Any] = Debouncer(hass, _LOGGER, cooldown=REBUILD_COOLDOWN, immediate=True, function=self.async_rebuild)
@@ -261,7 +264,7 @@ class ChargeNotifier:
                 if isinstance(k, str) and isinstance(v, dict) and isinstance(v.get("tag"), str) and v.get("phase") in ("active", "done", "dismissed")
                 and isinstance(v.get("at"), (int, float)) and isinstance(v.get("level"), (int, float))
             }
-        # Wegwischen: iOS (Ereignis in Core, sobald vorhanden) und Android (Benachrichtigung entfernt), beide mit dem Tag.
+        # Wegwischen: iOS (Ereignis in Core, sobald vorhanden; bis dahin siehe _live_token_gone) und Android (Benachrichtigung entfernt), beide mit dem Tag.
         self._unsubs.append(self.hass.bus.async_listen(LIVE_EVENT_DISMISSED, self._on_live_event))
         self._unsubs.append(self.hass.bus.async_listen(LIVE_EVENT_CLEARED, self._on_live_event))
         # Neue Entitäten und Geräte (Register) ändern, welche Sensoren zu beobachten sind.
@@ -274,6 +277,11 @@ class ChargeNotifier:
 
     @callback
     def _on_registry(self, _event: Event) -> None:
+        self._rebuilder.async_schedule_call()
+
+    @callback
+    def async_schedule_rebuild(self) -> None:
+        """Die Überwachung eines Geräts hat sich geändert (Pause, "Ausgefallen nach"): bald neu bestimmen, was beobachtet wird."""
         self._rebuilder.async_schedule_call()
 
     @staticmethod
@@ -318,8 +326,12 @@ class ChargeNotifier:
         opts = effective(hass)
         wanted: dict[str, str] = {}
         chg: dict[str, str] = {}
+        # Bei mehreren Batterien bleibt es beim einmal gewählten Sensor: Ein Wechsel zum gerade tieferen sähe wie ein Anstieg oder Abfall aus
+        watched = {dev: entity_id for entity_id, dev in self._entities.items()}
         for device, entries in monitored_devices(hass, opts):
-            if (entity_id := battery_entity(hass, entries)) is not None:
+            if (entity_id := watched.get(device.id)) is None or not is_battery_sensor(hass, entries, entity_id):
+                entity_id = battery_entity(hass, entries)
+            if entity_id is not None:
                 wanted[entity_id] = device.id
                 if (indicator := charging_entity(hass, entries)) is not None:
                     chg[indicator] = device.id
@@ -738,6 +750,9 @@ class ChargeNotifier:
                 self._live.pop(dev, None)
                 self._save()
             return
+        if phase == "active" and self._live_token_gone(live, now):
+            self._live_dismissed(dev, live)
+            return
         if phase == "done":
             if now - (live.get("done_at") or now) >= LIVE_KEEP:
                 self._live_end(dev, "charge_live_why_done")
@@ -761,11 +776,24 @@ class ChargeNotifier:
             self._save()
             self._live_send(dev, update=True)
 
+    def _live_token_gone(self, live: dict[str, Any], now: float) -> bool:
+        """
+        Auf dem iPhone weggewischt (seit 2.268.0)? Home Assistant meldet das bis heute nicht als Ereignis (Pull Request home-assistant/core#183255,
+        offen), entfernt aber den Token der Live-Aktivität. War er bekannt und fehlt er, bevor er abgelaufen ist, hat ihn jemand weggewischt;
+        das nächste Update würde sie sonst neu starten. Nur im Speicher: nach einem Neustart zählt, was dann bekannt ist.
+        """
+        tokens = live_activity_tokens(self.hass, live["tag"])
+        seen = self._live_tokens.setdefault(live["tag"], {})
+        gone = any(phone not in tokens and expires > now for phone, expires in seen.items())
+        self._live_tokens[live["tag"]] = tokens
+        return gone
+
     def _live_end(self, dev: str, why: str, clear: bool = True) -> None:
         """Live-Aktivität beenden: Eintrag zuerst weg (ein Ereignis auf unser eigenes Beenden gilt dann nicht als Wegwischen), dann clear_notification."""
         live = self._live.pop(dev, None)
         if live is None:
             return
+        self._live_tokens.pop(live["tag"], None)
         self._live_warned.discard(dev)
         self._save()
         hass = self.hass
@@ -845,11 +873,16 @@ class ChargeNotifier:
             # Ein Ersetzen durch unser Update kurz davor ist kein Wegwischen
             if event.event_type == LIVE_EVENT_CLEARED and now - live["at"] < 5:
                 continue
-            live["phase"] = "dismissed"
-            self._save()
-            device = dr.async_get(self.hass).async_get(dev)
-            name = (device.name_by_user or device.name or dev) if device is not None else dev
-            activity.record(self.hass, "info", "charge", "charge_live_dismissed", name, dev, target=notify_target(effective(self.hass), "charge"))
+            self._live_dismissed(dev, live)
+
+    def _live_dismissed(self, dev: str, live: dict[str, Any]) -> None:
+        """Weggewischt: für diese Ladung kommt nichts mehr."""
+        live["phase"] = "dismissed"
+        self._live_tokens.pop(live["tag"], None)
+        self._save()
+        device = dr.async_get(self.hass).async_get(dev)
+        name = (device.name_by_user or device.name or dev) if device is not None else dev
+        activity.record(self.hass, "info", "charge", "charge_live_dismissed", name, dev, target=notify_target(effective(self.hass), "charge"))
 
     def _save(self) -> None:
         self._store.async_delay_save(lambda: {"state": self._state, "live": self._live, "charges": self._charges, "sessions": self._sessions}, 1)

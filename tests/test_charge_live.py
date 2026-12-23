@@ -145,6 +145,42 @@ async def test_dismissed_stops_updates_for_this_charge(hass: HomeAssistant, free
     assert len(_live_calls(calls)) == 2
 
 
+async def test_token_gone_on_the_iphone_means_dismissed(hass: HomeAssistant, freezer) -> None:
+    """Home Assistant meldet das Wegwischen auf dem iPhone nicht, entfernt aber den Token: danach kommt für diese Ladung nichts mehr."""
+    calls, device, entity, notifier = await _live_setup(hass)
+    tokens: dict[str, Any] = {}
+    hass.data["mobile_app"] = {"live_activity_tokens": tokens}
+    _bat(hass, entity, 55)
+    await hass.async_block_till_done()
+    tag = _live_calls(calls)[0].data["data"]["tag"]
+    # Noch kein Token (die App meldet ihn erst): weiter wie bisher
+    await _tick(hass, freezer, 60)
+    assert notifier._live[device.id]["phase"] == "active"
+    tokens["iphone"] = {tag: {"token": "x", "expires_at": time.time() + 8 * 3600}}
+    await _tick(hass, freezer, 60)
+    assert notifier._live[device.id]["phase"] == "active"
+    tokens.clear()
+    await _tick(hass, freezer, 60)
+    assert notifier._live[device.id]["phase"] == "dismissed"
+    _bat(hass, entity, 60)
+    await _tick(hass, freezer, LIVE_INTERVAL)
+    assert len(_live_calls(calls)) == 1
+
+
+async def test_expired_token_is_no_dismissal(hass: HomeAssistant, freezer) -> None:
+    calls, device, entity, notifier = await _live_setup(hass)
+    tokens: dict[str, Any] = {}
+    hass.data["mobile_app"] = {"live_activity_tokens": tokens}
+    _bat(hass, entity, 55)
+    await hass.async_block_till_done()
+    tag = _live_calls(calls)[0].data["data"]["tag"]
+    tokens["iphone"] = {tag: {"token": "x", "expires_at": time.time() + 30}}
+    await _tick(hass, freezer, 1)
+    tokens.clear()
+    await _tick(hass, freezer, 60)
+    assert notifier._live[device.id]["phase"] == "active"
+
+
 async def test_android_cleared_event_and_own_replace(hass: HomeAssistant, freezer) -> None:
     calls, _device_, entity, notifier = await _live_setup(hass)
     _bat(hass, entity, 55)

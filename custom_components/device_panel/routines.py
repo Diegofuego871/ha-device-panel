@@ -77,6 +77,7 @@ from .const import (
 from .devices import primary_domain
 from .magic import entity_label, targets_payload
 from .options_api import effective, notify_target
+from .renames import rename_in
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -146,6 +147,8 @@ CALL_GAP_S = 1.0
 # Höchste Wartezeit auf die Antwort eines Schaltbefehls (seit 2.80.0): Antwortet ein Gerät nicht, hielte der Befehl sonst die Sperre
 # für alle Routinen fest. Danach gilt er als fehlgeschlagen (Grund "timeout"), die Wiederholung nach 5 Minuten folgt wie bei jedem Fehler.
 CALL_TIMEOUT_S = 45
+# Höchste Wartezeit auf den Dienst einer Meldung (seit 2.268.0): so lange stehen die übrigen Routinen höchstens still, wenn er nicht antwortet
+NOTIFY_WAIT_S = 15
 # Wort der Meldung nach dem Schalten (push.py: routine_res_*)
 RESULT = {
     ("cover", "on"): "open", ("cover", "off"): "closed", ("valve", "on"): "open", ("valve", "off"): "closed",
@@ -926,6 +929,7 @@ class RoutineManager:
         self._runtime: dict[str, dict[str, Any]] = {}
         self._handles: dict[str, CALLBACK_TYPE] = {}
         self._lock = asyncio.Lock()
+        self._stopped = False
         self._unsubs: list[CALLBACK_TYPE] = []
         # Ende einer befristeten Pause (seit 2.175.0)
         self._resume_unsub: CALLBACK_TYPE | None = None
@@ -962,6 +966,7 @@ class RoutineManager:
         return stored
 
     async def async_start(self) -> None:
+        self._stopped = False
         stored = await self._async_load_stored() or {}
         raw = stored.get("routines") if isinstance(stored, dict) else None
         for routine_id, item in (raw.items() if isinstance(raw, dict) else []):
@@ -978,10 +983,13 @@ class RoutineManager:
         self._unsubs.append(self.hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, self._on_device_registry))
         # Tippen auf die Push-Aktion "Sofort zurückschalten" (die Companion-App meldet es als Ereignis)
         self._unsubs.append(self.hass.bus.async_listen("mobile_app_notification_action", self._on_push_action))
-        async_at_started(self.hass, self._on_started)
+        self._unsubs.append(async_at_started(self.hass, self._on_started))
         self._plan_resume()
 
     async def async_stop(self) -> None:
+        # Ab jetzt plant und speichert dieses Objekt nichts mehr selbst. Läuft gerade ein Schaltbefehl, wird er abgewartet (jeder hat ein Zeitlimit):
+        # Sonst fände die neue Instanz den Lauf noch als fällig vor, und beide schalteten, bis zum Neustart von Home Assistant.
+        self._stopped = True
         if self._resume_unsub is not None:
             self._resume_unsub()
             self._resume_unsub = None
@@ -998,16 +1006,26 @@ class RoutineManager:
             self._track()
             self._track = None
             self._tracked = frozenset()
+        try:
+            async with asyncio.timeout(CALL_TIMEOUT_S + NOTIFY_WAIT_S):
+                async with self._lock:
+                    pass
+        except TimeoutError:
+            _LOGGER.warning("Routinen: ein Lauf war beim Anhalten noch nicht fertig")
         await self._store.async_save(self._data())
 
     def _data(self) -> dict[str, Any]:
         return {"routines": self._routines, "runtime": self._runtime}
 
     def _save(self) -> None:
+        if self._stopped:
+            return
         self._store.async_delay_save(self._data, 2)
 
     def _save_now(self) -> None:
         """Sofort schreiben: nach dem Schalten darf ein Absturz nicht vergessen lassen, dass es schon geschehen ist."""
+        if self._stopped:
+            return
         self.hass.async_create_task(self._store.async_save(self._data()))
 
     @staticmethod
@@ -1156,6 +1174,13 @@ class RoutineManager:
         self._add_switches = add
         self._switches = {}
         self._sync_switches()
+
+    @callback
+    def adopt(self, old: RoutineManager) -> None:
+        """Teil "Routinen" neu gestartet (status.py): Schalter und Knöpfe in HA gehören ab jetzt zu diesem Objekt."""
+        self._switch_entry_id = old._switch_entry_id
+        self._add_switches, self._switches = old._add_switches, old._switches
+        self._add_buttons, self._buttons = old._add_buttons, old._buttons
 
     @callback
     def detach_switches(self) -> None:
@@ -1444,7 +1469,7 @@ class RoutineManager:
         return rt["revert_action"] is not None or any(t["revert_action"] is not None for t in rt["tgt"].values())
 
     def _rearm_runtime(self, routine: dict[str, Any], rt: dict[str, Any]) -> None:
-        rt.update(retry=0, done=None)
+        rt.update(retry=0, retry_ids=[], ran=0, done=None)
         rt["due"] = first_due(routine, time.time(), self.tz) if routine["enabled"] else None
 
     async def async_delete_routine(self, routine_id: str) -> bool:
@@ -1458,6 +1483,20 @@ class RoutineManager:
             await proto.async_forget(routine_id)
         return True
 
+    async def async_rename_entity(self, old: str, new: str) -> None:
+        """Entity-ID in Home Assistant geändert: Ziele, Bedingungen und den laufenden Stand nachführen (seit 2.268.0)."""
+        hits = [routine for routine in self._routines.values() if rename_in(routine, old, new)]
+        if not hits:
+            return
+        for routine in hits:
+            rt = self.runtime(routine["id"])
+            rt["tgt"] = {new if k == old else k: v for k, v in rt["tgt"].items()}
+            rt["retry_ids"] = [new if i == old else i for i in rt["retry_ids"]]
+        self._retrack()
+        await self._store.async_save(self._data())
+        for routine in hits:
+            self.changed(routine["id"])
+
     async def async_set_enabled(self, routine_id: str, enabled: bool) -> dict[str, Any] | None:
         routine = self._routines.get(routine_id)
         if routine is None:
@@ -1470,7 +1509,7 @@ class RoutineManager:
             self._rearm_runtime(routine, rt)
         else:
             routine["enabled"] = False
-            rt.update(due=None, retry=0)
+            rt.update(due=None, retry=0, retry_ids=[], ran=0)
         self._arm(routine_id)
         self._init_met(routine_id)
         self._retrack()
@@ -1502,6 +1541,8 @@ class RoutineManager:
 
     def _arm(self, routine_id: str) -> None:
         """Einen Aufruf zum nächsten Ereignis (Ausführen, Zurückschalten oder Wiederholen) planen."""
+        if self._stopped:
+            return
         if (cancel := self._handles.pop(routine_id, None)) is not None:
             cancel()
         routine = self._routines.get(routine_id)
@@ -1543,7 +1584,7 @@ class RoutineManager:
         queued = time.time()
         async with self._lock:
             routine = self._routines.get(routine_id)
-            if routine is None:
+            if routine is None or self._stopped:
                 return
             rt = self.runtime(routine_id)
             now = time.time()
@@ -1647,7 +1688,8 @@ class RoutineManager:
     async def _async_fire(self, routine: dict[str, Any], rt: dict[str, Any], now: float, queued: float | None = None) -> None:
         hass = self.hass
         name, device = routine["name"], log_device(routine)
-        late = min(now, queued if queued is not None else now) - float(rt["due"])
+        planned = rt["due"]
+        late = min(now, queued if queued is not None else now) - float(planned)
         src = "trigger" if routine["kind"] == "trigger" else "time"
         trace: list[dict[str, Any]] = []
         _trace_step(trace, "trigger", src=src, due=rt["due"], late=round(late, 1), grace=self._grace())
@@ -1656,14 +1698,14 @@ class RoutineManager:
             self._log(routine, "missed", src, ok=False, late=late, trace=trace)
             activity.record(hass, "warning", "routine", "routine_missed", name, device, minutes=int(late // 60))
             rt["last"] = {"at": now, "ok": False, "what": "missed", "reason": None}
-            self._finish(routine, rt, now)
+            self._finish(routine, rt, now, planned)
             return
         if self.paused():
             _trace_step(trace, "result", what="paused")
             self._log(routine, "paused", src, ok=False, trace=trace)
             activity.record(hass, "info", "routine", "routine_paused", name, device)
             rt["last"] = {"at": now, "ok": False, "what": "paused", "reason": None}
-            self._finish(routine, rt, now)
+            self._finish(routine, rt, now, planned)
             return
         if routine["window"]:
             _trace_step(trace, "window", window=routine["window"])
@@ -1678,10 +1720,11 @@ class RoutineManager:
             await self._async_notify(routine, ok=True, action=routine["action"], trace=trace)
             _trace_step(trace, "result", what="run")
             self._log(routine, "run", src, ok=True, act=routine["action"], late=late, trace=trace)
-            self._finish(routine, rt, now)
+            self._finish(routine, rt, now, planned)
             return
         reason = fails[0][1]
-        if rt["retry"] < MAX_RETRY:
+        # Ist inzwischen ein anderer Termin gesetzt, gibt es für diesen Lauf keine Wiederholung mehr
+        if rt["retry"] < MAX_RETRY and rt["due"] == planned:
             rt["retry"] += 1
             rt["due"] = now + RETRY_S
             # Beim nächsten Versuch nur die Ziele, die noch nicht geschaltet sind
@@ -1704,7 +1747,7 @@ class RoutineManager:
         await self._async_notify(routine, ok=False, action=routine["action"], reason=reason or "error", trace=trace, failed=[i for i, _ in fails], done=done)
         _trace_step(trace, "result", what=what)
         self._log(routine, what, src, ok=False, act=routine["action"], err=reason, late=late, trace=trace)
-        self._finish(routine, rt, now)
+        self._finish(routine, rt, now, planned)
 
     def _failed_names(self, routine: dict[str, Any], fails: list[tuple[int, str | None]]) -> str:
         """Namen der Ziele, die nicht geschaltet werden konnten (für das Protokoll und die Meldung)."""
@@ -1779,9 +1822,16 @@ class RoutineManager:
             self._end_met[routine["id"]] = self._eval(routine["back_conditions"])
             self._retrack()
 
-    def _finish(self, routine: dict[str, Any], rt: dict[str, Any], now: float) -> None:
-        """Nach dem Ausführen (oder Verpassen): wiederholte Routinen planen den nächsten, einmalige sind erledigt und aus."""
-        rt["retry"] = 0
+    def _finish(self, routine: dict[str, Any], rt: dict[str, Any], now: float, planned: float | None) -> None:
+        """
+        Nach dem Ausführen (oder Verpassen): wiederholte Routinen planen den nächsten, einmalige sind erledigt und aus. "planned" ist der Termin,
+        zu dem dieser Lauf begann: Hat ihn inzwischen jemand geändert (Routine bearbeitet oder aus- und eingeschaltet), gilt der neue.
+        """
+        rt.update(retry=0, retry_ids=[], ran=0)
+        if rt["due"] != planned:
+            return
+        # Während des Laufs gespeichert, ohne die Zeit zu ändern (zum Beispiel umbenannt): ab jetzt zählt die neue Fassung
+        routine = self._routines.get(routine["id"], routine)
         if routine["kind"] == "trigger":
             # Ein Auslöser bleibt aktiv und wartet auf das nächste Eintreten; "nur einmal" schaltet ihn danach aus
             rt["due"] = None
@@ -1964,6 +2014,8 @@ class RoutineManager:
 
     def _retrack(self) -> None:
         """Die Entitäten beobachten, auf die ein Auslöser oder ein Zurückschalten gerade wartet (ein Abonnement für alle)."""
+        if self._stopped:
+            return
         wanted: set[str] = set()
         for routine in self._routines.values():
             if routine["kind"] == "trigger" and routine["enabled"]:
@@ -2056,7 +2108,8 @@ class RoutineManager:
             self._skip(routine, "routine_skip_pause")
             return
         rt["last_trigger"] = now
-        rt["due"] = now
+        # Ein neuer Auslöser ist ein neuer Lauf mit allen Zielen, auch wenn vom letzten noch eine Wiederholung für einzelne aussteht
+        rt.update(due=now, retry=0, retry_ids=[], ran=0)
         self.hass.async_create_task(self._async_process(routine["id"]))
 
     def _end_fire(self, routine: dict[str, Any]) -> None:
@@ -2159,7 +2212,14 @@ class RoutineManager:
         actions = None
         if ok and routine.get("push_back") and routine.get("id") and self._pending(self.runtime(routine["id"])):
             actions = [{"action": f"{ROUTINE_BACK_ACTION_PREFIX}{routine['id']}", "title": push.text(self.hass, "action_revert_now")}]
-        sent = await self._async_send(routine, title, message, outcome, actions)
+        # Der Lauf hält die Sperre aller Routinen: Antwortet der Dienst nicht, geht es nach NOTIFY_WAIT_S weiter. Die Meldung läuft dabei weiter
+        # (abbrechen könnte eine verschlucken, die nur langsam ist).
+        task = self.hass.async_create_background_task(self._async_send(routine, title, message, outcome, actions), "device panel routine notification")
+        await asyncio.wait({task}, timeout=NOTIFY_WAIT_S)
+        sent = task.done() and not task.cancelled() and task.exception() is None and task.result()
+        if not task.done():
+            outcome = {"err": "timeout"}
+            activity.record(self.hass, "warning", "routine", "routine_notify_slow", routine["name"], log_device(routine), seconds=NOTIFY_WAIT_S)
         _trace_step(trace, "notify", res="held" if outcome.get("held") else "sent" if sent else "failed", target=self.target(routine), title=title, err=outcome.get("err"))
 
     async def _async_send(self, routine: dict[str, Any], title: str, message: str, outcome: dict[str, Any] | None = None, actions: list[dict[str, str]] | None = None) -> bool:

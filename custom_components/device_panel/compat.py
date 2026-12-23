@@ -69,3 +69,35 @@ def registry_devices(dev_reg: Any) -> list[Any]:
     if items and isinstance(items[0], str):
         return list(devices.values())
     return items
+
+
+def live_activity_tokens(hass: Any, tag: str) -> dict[str, float]:
+    """
+    Telefone (Kennung → läuft ab), deren Live-Aktivität mit diesem Tag Home Assistant gerade kennt. Interne Ablage der Integration mobile_app
+    (seit HA 2026.7); fehlt sie oder sieht sie anders aus, leer.
+    """
+    try:
+        stored = hass.data["mobile_app"]["live_activity_tokens"]
+        return {str(phone): float(tokens[tag]["expires_at"]) for phone, tokens in stored.items() if tag in tokens}
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return {}
+
+
+class _OldUserStore:
+    """Ablage eines Benutzers im Frontend bis HA 2025.5 (Paar aus Store und Daten), mit den Namen der heutigen Klasse."""
+
+    def __init__(self, store: Any, data: dict[str, Any]) -> None:
+        self._store = store
+        self.data = data
+
+    async def async_set_item(self, key: str, value: Any) -> None:
+        self.data[key] = value
+        await self._store.async_save(self.data)
+
+
+async def user_store(hass: Any, user_id: str) -> Any:
+    """Persönliche Daten eines Benutzers (Panel-Ansicht, Launcher): Objekt mit "data" und "async_set_item" in jeder HA-Version."""
+    from homeassistant.components.frontend.storage import async_user_store  # noqa: PLC0415
+
+    found = await async_user_store(hass, user_id)
+    return _OldUserStore(*found) if isinstance(found, tuple) else found

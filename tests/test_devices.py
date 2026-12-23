@@ -191,3 +191,17 @@ async def test_new_devices_marked_for_three_days(hass: HomeAssistant, setup, fre
     dr.async_get(hass).devices[fresh.id] = attr.evolve(fresh, created_at=dt_util.utc_from_timestamp(0))
     data = (await _by_name(hass))["Neue Lampe"]
     assert data["created_at"] is None and data["new"] is False
+
+
+async def test_cancelled_lookup_of_a_missing_integration_blocks_nobody(hass: HomeAssistant) -> None:
+    """Eine Suche nach einer entfernten Integration, die mitten drin abgebrochen wird (Entladen), hält die nächste nicht für immer auf."""
+    import asyncio
+
+    from custom_components.device_panel.devices import async_integration_info
+
+    first = asyncio.create_task(async_integration_info(hass, {"gibt_es_nicht"}))
+    await asyncio.sleep(0)
+    first.cancel()
+    async with asyncio.timeout(5):
+        info = await async_integration_info(hass, {"gibt_es_nicht"})
+    assert info == {"gibt_es_nicht": {"name": "gibt_es_nicht", "iot_class": None}}

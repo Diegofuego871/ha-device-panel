@@ -195,3 +195,33 @@ async def test_search_failure_does_not_retry_each_key(hass: HomeAssistant, setup
     await lib.async_ensure_loaded()
     await lib.async_ensure_loaded()
     assert battery_library_offline["calls"] == 1 and lib.count == 0 and lib.error == "offline"
+
+
+async def test_search_waits_for_a_running_download(hass: HomeAssistant, setup, monkeypatch) -> None:  # noqa: F811
+    """Sucht jemand, während der erste Abruf läuft: ein Abruf, beide Suchen mit Treffern statt "nichts geladen"; beim Entladen kommt eine Antwort."""
+    import asyncio
+
+    go, calls = asyncio.Event(), []
+
+    async def slow(_hass: HomeAssistant) -> tuple[bytes, None]:
+        calls.append(1)
+        await go.wait()
+        return json.dumps(LIBRARY).encode(), None
+
+    monkeypatch.setattr(battery_library, "_async_download", slow)
+    lib = battery_library.get(hass)
+    lib._tick()
+    waiting = [asyncio.create_task(lib.async_ensure_loaded()) for _ in range(2)]
+    for _ in range(3):
+        await asyncio.sleep(0)
+    assert not any(t.done() for t in waiting)
+    go.set()
+    await asyncio.gather(*waiting)
+    assert len(calls) == 1 and lib.count == 7
+    lib._by_manufacturer, lib.count, lib._attempt = {}, 0, None
+    go.clear()
+    last = asyncio.create_task(lib.async_ensure_loaded())
+    for _ in range(3):
+        await asyncio.sleep(0)
+    await lib.async_stop()
+    await asyncio.wait_for(last, 5)

@@ -87,6 +87,8 @@ class UpdateQueue:
         self.restart_after = False
         self._restart_cancel: CALLBACK_TYPE | None = None
         self._restart_ids: set[str] = set()
+        # Der Neustart entfiel, weil ein Update scheiterte: gelingt dessen Wiederholung, wird er nachgeholt
+        self._restart_skipped = False
 
     def snapshot(self) -> list[dict[str, Any]]:
         now = time.time()
@@ -98,6 +100,14 @@ class UpdateQueue:
     def enqueue(self, entity_ids: list[str], backup: bool, restart_after: bool = False) -> list[dict[str, Any]]:
         """Gewählte Updates einreihen; was schon wartet oder läuft, bleibt wie es ist; Fertiges und Fehlgeschlagenes wird neu eingereiht."""
         by_id = {u["entity_id"]: u for u in available(self.hass)}
+        # Der Wunsch "danach neu starten" gilt für den ganzen Durchgang: "Erneut versuchen" (oder ein zweites Fenster) hebt ihn nicht auf, solange
+        # noch etwas läuft, und nach einem Fehlschlag lebt er mit der Wiederholung wieder auf
+        going = self.restart_after and any(i["status"] in ("waiting", "running") for i in self.items.values())
+        again = self._restart_skipped and bool(entity_ids) and all(e in self._restart_ids and self.items.get(e, {}).get("status") == "failed" for e in entity_ids)
+        if self.restart_after and self._restart_cancel is not None:
+            going = True  # die kurze Frist vor dem Neustart
+        restart_after = bool(restart_after) or going or again
+        before = set(self._restart_ids) if going or again else set()
         # Nur ein Update, das neu startet, je Start: danach ist die Warteschlange weg; ein zweites (Core und Betriebssystem) bliebe liegen
         restart_taken = any(i["restart"] and i["status"] in ("waiting", "running") for i in self.items.values())
         for eid in sorted(entity_ids, key=lambda e: by_id.get(e, {}).get("restart", False)):
@@ -112,9 +122,10 @@ class UpdateQueue:
             self.items[eid] = {**u, "backup": backup, "status": "waiting", "error": None, "seen": False, "settling": False, "started": 0.0, "ended": 0.0, "cancel": [], "settle_cancel": None}
         # Nur wenn wirklich etwas eingereiht wurde; ein Update, das selbst neu startet (Core, Betriebssystem), braucht den Schalter nicht
         queued = any(i["status"] in ("waiting", "running") for i in self.items.values())
-        self.restart_after = bool(restart_after) and queued and not any(i["restart"] and i["status"] in ("waiting", "running") for i in self.items.values())
+        self.restart_after = restart_after and queued and not any(i["restart"] and i["status"] in ("waiting", "running") for i in self.items.values())
         # Nur die Updates dieses Starts entscheiden (ein altes, fehlgeschlagenes aus einem früheren Start bleibt unbeachtet)
-        self._restart_ids = {e for e, i in self.items.items() if i["status"] in ("waiting", "running")} if self.restart_after else set()
+        self._restart_ids = before | {e for e, i in self.items.items() if i["status"] in ("waiting", "running")} if self.restart_after else set()
+        self._restart_skipped = False
         self._listen()
         self._pump()
         return self.snapshot()
@@ -253,6 +264,7 @@ class UpdateQueue:
         done = any(i["status"] == "done" for i in mine)
         if failed or not done:
             if failed:
+                self._restart_skipped = True
                 activity.record(self.hass, "warning", "updates", "queue_restart_skipped", "Device Panel", None, count=failed)
             return
         activity.record(self.hass, "info", "updates", "queue_restart", "Device Panel")

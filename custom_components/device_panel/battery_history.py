@@ -55,15 +55,29 @@ LAST_KNOWN_TTL = 600
 
 
 def battery_entity(hass: HomeAssistant, entries: list[er.RegistryEntry]) -> str | None:
-    """Prozent-Sensor der Batterie (wie devices.battery), sonst None."""
+    """Prozent-Sensor der Batterie (wie devices.battery: bei mehreren der tiefste Stand), sonst None."""
     from .devices import _device_class  # noqa: PLC0415
 
+    found: list[str] = []
     for entry in entries:
         if entry.disabled_by or entry.domain != "sensor":
             continue
         if _device_class(entry, hass.states.get(entry.entity_id)) == "battery":
-            return entry.entity_id
-    return None
+            found.append(entry.entity_id)
+    if len(found) < 2:
+        return found[0] if found else None
+    # Mehrere Batterien: der Sensor mit dem tiefsten Stand, wie in der Liste und bei der Warnung; ohne Stand der erste
+    from .battery_guard import get as battery_guard  # noqa: PLC0415
+
+    levels = {e: battery_guard(hass).level(e, hass.states.get(e)) for e in found}
+    return min(found, key=lambda e: levels[e] if levels[e] is not None else 101.0)
+
+
+def is_battery_sensor(hass: HomeAssistant, entries: list[er.RegistryEntry], entity_id: str) -> bool:
+    """Ist die Entität (noch) ein Prozent-Sensor der Batterie dieses Geräts?"""
+    from .devices import _device_class  # noqa: PLC0415
+
+    return any(e.entity_id == entity_id and not e.disabled_by and e.domain == "sensor" and _device_class(e, hass.states.get(entity_id)) == "battery" for e in entries)
 
 
 def _value(state: str) -> float | None:

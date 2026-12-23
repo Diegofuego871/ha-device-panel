@@ -226,6 +226,13 @@ class UpdateNotifier:
                 out.append(item)
         return sorted(out, key=lambda i: i["name"].lower())
 
+    def _still_open(self, entity_id: str) -> bool:
+        """Kann das gemeldete Update noch offen sein? Nein, wenn die Entität "aus" meldet oder es sie nicht mehr gibt."""
+        state = self.hass.states.get(entity_id)
+        if state is None:
+            return er.async_get(self.hass).async_get(entity_id) is not None
+        return state.state != "off"
+
     async def async_report(self, only: set[str] | None = None) -> None:
         """Fällige Updates in einer Meldung senden und als gemeldet merken."""
         hass = self.hass
@@ -235,8 +242,8 @@ class UpdateNotifier:
         now = time.time()
         items = self.due(opts, only, now)
         # Nicht mehr offene Updates vergessen, damit ein späteres neues wieder gemeldet wird.
-        open_ids = {s.entity_id for s in hass.states.async_all("update") if s.state == "on"}
-        self._known = {k: v for k, v in self._known.items() if k in open_ids}
+        # "Nicht verfügbar" heisst nicht erledigt: Ein Gerät, das kurz weg war, meldete dasselbe Update sonst nochmals.
+        self._known = {k: v for k, v in self._known.items() if self._still_open(k)}
         if items:
             activity.record(hass, "info", "updates", "updates_no_target" if notify_target(opts, "updates") == NOTIFY_NONE else "updates_sent", "Home Assistant", count=len(items))
         if items and notify_target(opts, "updates") != NOTIFY_NONE:

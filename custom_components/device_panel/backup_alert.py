@@ -18,7 +18,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from homeassistant.const import EVENT_COMPONENT_LOADED, EVENT_STATE_CHANGED
-from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
+from homeassistant.core import CALLBACK_TYPE, CoreState, Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.start import async_at_started
@@ -123,6 +123,7 @@ class BackupAlert:
         self._unsub_timer: CALLBACK_TYPE | None = None
         self._unsub_state: CALLBACK_TYPE | None = None
         self._unsub_started: CALLBACK_TYPE | None = None
+        self._unsub_send: CALLBACK_TYPE | None = None
 
     async def async_start(self) -> None:
         data = await self._store.async_load()
@@ -207,7 +208,7 @@ class BackupAlert:
 
     async def async_stop(self) -> None:
         self._cancel_run()
-        for name in ("_unsub_events", "_unsub_loaded", "_unsub_timer", "_unsub_state", "_unsub_started"):
+        for name in ("_unsub_events", "_unsub_loaded", "_unsub_timer", "_unsub_state", "_unsub_started", "_unsub_send"):
             if (unsub := getattr(self, name)) is not None:
                 unsub()
                 setattr(self, name, None)
@@ -398,9 +399,18 @@ class BackupAlert:
         failed = dt_util.as_local(dt_util.utc_from_timestamp(self._pending["ts"]))
         due = release_at(effective(self.hass)[CONF_STATUS_BACKUP_TIME], failed)
         if due is None or due <= dt_util.now():
-            self.hass.async_create_task(self._on_timer(None))
+            # Während des Starts fehlen die Dienste der Handys noch: dann erst senden, wenn Home Assistant läuft
+            if self.hass.state is CoreState.running:
+                self.hass.async_create_task(self._on_timer(None))
+            elif self._unsub_send is None:
+                self._unsub_send = async_at_started(self.hass, self._send_started)
             return
         self._unsub_timer = async_call_later(self.hass, (due - dt_util.now()).total_seconds(), self._on_timer)
+
+    @callback
+    def _send_started(self, _hass: HomeAssistant) -> None:
+        self._unsub_send = None
+        self.hass.async_create_task(self._on_timer(None))
 
     async def _on_timer(self, _now: Any) -> None:
         self._unsub_timer = None

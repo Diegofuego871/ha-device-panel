@@ -65,3 +65,15 @@ async def test_service_removed_on_unload(hass: HomeAssistant, setup) -> None:  #
     assert not hass.services.has_service(DOMAIN, "pause_monitoring")
 
 
+
+
+async def test_works_without_hass_on_the_call(hass: HomeAssistant, setup, monkeypatch) -> None:  # noqa: F811
+    """Home Assistant 2024.12 kennt "call.hass" noch nicht: der Dienst darf es nicht lesen."""
+    from pathlib import Path
+
+    from custom_components.device_panel import services
+
+    assert ".hass\n" not in "\n".join(line for line in Path(services.__file__).read_text().splitlines() if "call." in line and "#" not in line) + "\n"
+    device = _device(hass, "Pumpe")
+    await hass.services.async_call(DOMAIN, "pause_monitoring", {"device_id": device.id}, blocking=True)
+    assert device.id in device_settings(hass)["monitor_pause"]

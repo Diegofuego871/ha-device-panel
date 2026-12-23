@@ -525,6 +525,12 @@ def _journal(
         log.add(devices, title, message, target, topic or "", res)
 
 
+def target_exists(hass: HomeAssistant, target: str) -> bool:
+    """Gibt es das Ziel jetzt (Dienst oder Entität)? Kurz nach dem Start fehlen die Dienste der Handys noch."""
+    domain, _, object_id = target.partition(".")
+    return domain != "notify" or hass.services.has_service("notify", object_id) or hass.states.get(target) is not None
+
+
 async def async_push(
     hass: HomeAssistant,
     target: str,

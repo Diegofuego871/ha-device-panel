@@ -16,14 +16,14 @@ import time
 from datetime import timedelta
 from typing import Any
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
 from . import activity
-from .const import PAUSE_DATE, PAUSE_ONLINE
+from .const import CONF_STARTUP_GRACE, PAUSE_DATE, PAUSE_ONLINE
 from .devices import (
     async_load_type_overrides,
     async_set_device_settings,
@@ -48,9 +48,12 @@ class MonitorPauseWatch:
         self._online_since: dict[str, float] = {}
         # Gerät → Zeit, zu der seine Pause endete (nur im Speicher: gilt bis der Verfügbarkeitslauf den Wechsel festhält)
         self.resumed_at: dict[str, float] = {}
+        self._started = 0.0
 
     async def async_start(self) -> None:
         await async_load_type_overrides(self.hass)
+        # Läuft Home Assistant schon (Integration neu geladen), sind die Geräte da: keine Anlaufphase
+        self._started = 0.0 if self.hass.state is CoreState.running else time.time()
         self._unsub = async_track_time_interval(self.hass, self._tick, TICK)
         await self.async_check()
 
@@ -103,7 +106,8 @@ class MonitorPauseWatch:
         reachable, _since = device_status(self.hass, entries, dt_util.utc_from_timestamp(now), 0, exclude, device_quiet(self.hass, device, entries, exclude, opts, now))
         if not pause["seen_off"]:
             # Erst muss das Gerät weg gewesen sein, sonst endete die Pause bei einem Gerät, das noch läuft, gleich wieder
-            if reachable is False:
+            # Nach dem Start fehlen viele Geräte kurz, bis ihre Integration läuft: das ist kein "weg gewesen"
+            if reachable is False and not self._starting(opts, now):
                 await async_set_device_settings(self.hass, dev, monitor_pause={"mode": PAUSE_ONLINE, "seen_off": True})
             return
         if reachable:
@@ -112,6 +116,10 @@ class MonitorPauseWatch:
                 await self._resume(device, "online", now)
         else:
             self._online_since.pop(dev, None)
+
+    def _starting(self, opts: dict[str, Any], now: float) -> bool:
+        """Läuft die Anlaufphase noch (Einstellung "Anlaufphase", mindestens zwei Minuten)?"""
+        return self.hass.state is not CoreState.running or now - self._started < max(opts[CONF_STARTUP_GRACE] * 60, ONLINE_CONFIRM)
 
     async def _resume(self, device: dr.DeviceEntry, reason: str, now: float) -> None:
         self._online_since.pop(device.id, None)

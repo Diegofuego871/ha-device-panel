@@ -217,10 +217,15 @@ class StatusWatch:
                     except Exception:  # noqa: BLE001 - ein hängendes Teil darf den Neustart nicht verhindern
                         _LOGGER.exception("Status: %s liess sich nicht sauber anhalten", key)
             fresh = self._build(key)
-            for obj in fresh:
+            for was, obj in zip(old, fresh, strict=True):
+                # Was andere Teile von Home Assistant am alten Objekt halten (Schalter und Knöpfe der Routinen), geht mit
+                if was is not None and hasattr(obj, "adopt"):
+                    obj.adopt(was)
                 await obj.async_start()
             for k, obj in zip(keys, fresh, strict=True):
                 hass.data[k] = obj
+                if hasattr(obj, "adopt"):
+                    obj.changed(None)
         except Exception as err:  # noqa: BLE001
             _LOGGER.exception("Status: Neustart von %s fehlgeschlagen", key)
             for obj in fresh:
