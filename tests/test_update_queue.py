@@ -59,6 +59,18 @@ async def test_available_lists_every_kind(hass: HomeAssistant, setup) -> None:
     assert by[core]["kind"] == "core" and by[core]["restart"] and by[os_]["restart"]
 
 
+async def test_only_integrations_need_a_restart(hass: HomeAssistant, setup) -> None:
+    """HACS und der Marketplace nennen ein Bild nur bei Integrationen; Karten, Apps und Firmware (auch mit Bild) brauchen keinen Neustart (2.269.0)."""
+    fw = _update(hass, _device(hass, "Lampe"), "shelly", entity_picture="/api/brands/integration/shelly/icon.png")
+    addon = _plain(hass, "hassio", "esphome_device_builder_update", entity_picture="/api/hassio/addons/esphome/icon")
+    card = _plain(hass, "hacs", "karte_update")
+    old = _plain(hass, "hacs", "beispiel_update", entity_picture="https://brands.home-assistant.io/_/beispiel/icon.png")
+    new = _plain(hass, "marketplace", "beispiel_zwei_update", entity_picture="/api/brands/integration/beispiel_zwei/icon.png")
+    core = _plain(hass, "hassio", "home_assistant_core_update", entity_picture="/x/icon.png")
+    assert {u["entity_id"] for u in available(hass) if u["needs_restart"]} == {old, new}
+    assert {fw, addon, card, core} <= {u["entity_id"] for u in available(hass)}
+
+
 async def test_restart_updates_run_last_and_alone(hass: HomeAssistant, setup) -> None:
     calls = async_mock_service(hass, "update", "install")
     fw = _update(hass, _device(hass, "Lampe"), "shelly")

@@ -3,6 +3,12 @@
 Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 `CLAUDE.md`, `docs/CONCEPT.md`, `docs/LEARNINGS.md`, `docs/DESIGN.md`.
 
+## Stand (2.269.0, Neustart-Schalter der App "Updates" nur bei Integrationen)
+
+- Frage und Entscheid des Nutzers (2026-12-23): Der Schalter "Danach Home Assistant neu starten" stand auch bei Firmware (Shelly). Neu nur mit einer Integration aus HACS/Marketplace in der Auswahl. Vorher erkennbar an `entity_picture` der
+  Update-Entität: HACS (`update.py`) und der eingebaute Marketplace (`marketplace/update.py`, geprüft in 2026.12.0) setzen es nur bei der Kategorie "integration". Feld `needs_restart` in `update_queue.available`; der Server verwirft `restart_after`
+  ohne eine solche Integration. Fiele das Merkmal weg, fehlte der Schalter; der Hinweis "Neustart nötig" (`restart_pending.py`) hängt nicht daran.
+
 ## Stand (2.268.1, Fenster "Eigene App" breiter)
 
 - Wunsch des Nutzers (2026-12-23, Bildschirmfoto): `dialog.app-dlg` auf dem Computer 640 statt 480 px; ab 601 px zehn Symbole je Reihe und alle zehn Farben in einer Reihe. Handy unverändert (8 und 5 je Reihe). Prüfung in `launcher-e2e`.

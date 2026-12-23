@@ -17,7 +17,8 @@ const LIST = [
   mk("s1", "shelly", "s1", "Licht Bad/Dusche", "1.7.5", "1.7.6"), mk("s2", "shelly", "s2", "Wandschalter Flur", "1.7.5", "1.7.6"),
   mk("s3", "shelly", "s3", "Steckdose Büro", "1.7.4", "1.7.6"), mk("s4", "shelly", "s4", "Rollladen Küche", "1.7.5", "1.7.6"),
   mk("z1", "zha", "b", "Bewegungsmelder Keller", "2.1", "2.2"), mk("z2", "zha", "z2", "Leuchte Wohnzimmer", "1.0.3", "1.0.4"),
-  mk("e1", "esphome", "h", "Stromzähler Haus", "2026.9", "2026.10"),
+  // Als einziges Update, nach dem Home Assistant neu starten muss (sonst nur Integrationen aus dem Marketplace, siehe updappall-e2e): für den Schalter
+  { ...mk("e1", "esphome", "h", "Stromzähler Haus", "2026.9", "2026.10"), needs_restart: true },
 ];
 
 for (const lang of ["de", "en"]) {
@@ -81,6 +82,9 @@ for (const lang of ["de", "en"]) {
     await tap('dialog.updapp-dlg [data-ua="back"]');
     check(`[${tag}] zurück zur Auswahl, Auswahl bleibt`, await wait(`return !!r.querySelector('dialog.updapp-dlg [data-ua="next"]') && r.querySelectorAll("dialog.updapp-dlg [data-ua-sel]:checked").length === 3`));
     // Neustart nach den Updates (2.261.0): Schalter in der Fusszeile über den Knöpfen, standardmässig aus
+    check(`[${tag}] nur Firmware von Shelly gewählt: kein Schalter (2.269.0)`, await ev(`return !r.querySelector("dialog.updapp-dlg [data-ua-restart]")`));
+    await tap('dialog.updapp-dlg .ua-chips .chip:nth-child(1)');
+    await wait(`return !!r.querySelector("dialog.updapp-dlg [data-ua-restart]")`);
     check(`[${tag}] Schalter "Danach Home Assistant neu starten" in der Fusszeile, aus`, await ev(`const o = r.querySelector("dialog.updapp-dlg [data-ua-foot] [data-ua-restart]"); return !!o && !o.checked`));
     check(`[${tag}] Schalter steht über den Knöpfen der Fusszeile (Fusszeile höher)`, await ev(`const o = r.querySelector("dialog.updapp-dlg [data-ua-foot] .ua-ropt").getBoundingClientRect(), b = r.querySelector('dialog.updapp-dlg [data-ua="next"]').getBoundingClientRect(); return o.bottom <= b.top + 1 && o.left < b.left`));
     await ev(`r.querySelector("dialog.updapp-dlg [data-ua-restart]").click()`);

@@ -293,9 +293,11 @@ export class UpdApp {
     this.render();
   }
 
-  // Schalter "Danach Home Assistant neu starten" (seit 2.261.0): nur bei einer Auswahl ohne Update, das selbst neu startet (Core, Betriebssystem)
+  // Schalter "Danach Home Assistant neu starten" (seit 2.261.0): nur mit einer Integration aus dem Marketplace in der Auswahl (seit 2.269.0; Firmware, Apps
+  // und Karten brauchen keinen Neustart) und ohne Update, das selbst neu startet (Core, Betriebssystem)
   restartOption(ids) {
-    return ids.length > 0 && !ids.some((id) => this.byId(id)?.restart);
+    const picked = ids.map((id) => this.byId(id));
+    return picked.some((u) => u?.needs_restart) && !picked.some((u) => u?.restart);
   }
 
   restartOptHtml(ids) {

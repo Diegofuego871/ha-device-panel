@@ -13,6 +13,7 @@ fertig, fehlgeschlagen.
 from __future__ import annotations
 
 import time
+from collections.abc import Mapping
 from functools import partial
 from typing import Any
 
@@ -48,6 +49,15 @@ RESTART_IDS = frozenset({"update.home_assistant_core_update", "update.home_assis
 KIND_ORDER = {"core": 0, "addons": 1, "hacs": 2, "devices": 3}
 
 
+def _needs_restart(kind: str, attrs: Mapping[str, Any]) -> bool:
+    """
+    Danach muss Home Assistant neu starten, tut es aber nicht von selbst: nur Integrationen aus HACS oder dem Marketplace (bis dahin läuft der alte Code).
+    Beide setzen entity_picture nur bei Integrationen, nie bei Karten, Themes oder Vorlagen (HACS update.py, core marketplace/update.py). Firmware, Apps
+    und Supervisor brauchen keinen.
+    """
+    return kind == "hacs" and bool(attrs.get("entity_picture"))
+
+
 def available(hass: HomeAssistant) -> list[dict[str, Any]]:
     """Offene Updates, die sich installieren lassen: Geräte, Apps, HACS, Home Assistant (nach Art, Integration und Name)."""
     registry = er.async_get(hass)
@@ -68,6 +78,7 @@ def available(hass: HomeAssistant) -> list[dict[str, Any]]:
                 "platform": entry.platform,
                 "kind": kind,
                 "restart": state.entity_id in RESTART_IDS,
+                "needs_restart": _needs_restart(kind, attrs),
                 "features": features,
                 "installed": attrs.get("installed_version"),
                 "latest": attrs.get("latest_version"),
@@ -130,6 +141,10 @@ class UpdateQueue:
         self.restart_after = restart_after and queued and not any(i["restart"] and i["status"] in ("waiting", "running") for i in self.items.values())
         # Nur die Updates dieses Starts entscheiden (ein altes, fehlgeschlagenes aus einem früheren Start bleibt unbeachtet)
         self._restart_ids = before | {e for e, i in self.items.items() if i["status"] in ("waiting", "running")} if self.restart_after else set()
+        # Ohne eine Integration darunter bringt der Neustart nichts (seit 2.269.0; der Schalter erscheint dann auch nicht)
+        if not any(self.items.get(e, {}).get("needs_restart") for e in self._restart_ids):
+            self.restart_after = False
+            self._restart_ids = set()
         self._restart_skipped = False
         self._listen()
         self._pump()

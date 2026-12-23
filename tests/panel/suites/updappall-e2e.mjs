@@ -15,7 +15,7 @@ const dev = (id, platform, device, title) => ({ entity_id: `update.${id}`, devic
 const LIST = [
   dev("s1", "shelly", "s1", "Licht Bad/Dusche"), dev("s2", "shelly", "s2", "Wandschalter Flur"),
   { entity_id: "update.esphome_device_builder_update", device_id: null, platform: "hassio", kind: "addons", restart: false, features: 29, installed: "2026.10.1", latest: "2026.10.2", title: "ESPHome Device Builder" },
-  { entity_id: "update.beispiel_karte_update", device_id: "hacs-dienst", platform: "hacs", kind: "hacs", restart: false, features: 17, installed: "2.0", latest: "2.1", title: "Beispiel-Karte" },
+  { entity_id: "update.beispiel_karte_update", device_id: "hacs-dienst", platform: "hacs", kind: "hacs", restart: false, needs_restart: true, features: 17, installed: "2.0", latest: "2.1", title: "Beispiel-Karte" },
   { entity_id: "update.home_assistant_supervisor_update", device_id: null, platform: "hassio", kind: "core", restart: false, features: 29, installed: "2026.10.0", latest: "2026.10.1", title: "Supervisor" },
   { entity_id: "update.home_assistant_core_update", device_id: null, platform: "hassio", kind: "core", restart: true, features: 29, installed: "2026.10.3", latest: "2026.11.0", title: "Home Assistant Core" },
   { entity_id: "update.home_assistant_operating_system_update", device_id: null, platform: "hassio", kind: "core", restart: true, features: 29, installed: "16.2", latest: "16.3", title: "Home Assistant Betriebssystem" },
@@ -53,6 +53,11 @@ for (const lang of ["de", "en"]) {
     check(`[${tag}] Core gewählt: Schalter weg (Core startet selbst neu)`, await wait(`return !r.querySelector("${D} [data-ua-restart]")`));
     await ev(`r.querySelector('${D} [data-ua-sel="${CORE}"]').click()`);
     check(`[${tag}] Core wieder abgewählt: Schalter wieder da`, await wait(`return !!r.querySelector("${D} [data-ua-restart]")`));
+    // 2.269.0: nur eine Integration aus dem Marketplace braucht den Neustart; ohne sie (Firmware, Apps, Supervisor) fehlt der Schalter
+    await ev(`r.querySelector('${D} [data-ua-sel="update.beispiel_karte_update"]').click()`);
+    check(`[${tag}] Integration abgewählt, Firmware, App und Supervisor bleiben: Schalter weg`, (await wait(`return !r.querySelector("${D} [data-ua-restart]")`)) && (await checked()).length === 4);
+    await ev(`r.querySelector('${D} [data-ua-sel="update.beispiel_karte_update"]').click()`);
+    check(`[${tag}] Integration wieder gewählt: Schalter wieder da`, await wait(`return !!r.querySelector("${D} [data-ua-restart]")`));
     check(`[${tag}] Chips: ${L.all} 7, ${L.ha} 3, ${L.apps} 1, ${L.hacs} 1, Shelly 2`, await ev(`const c = [...r.querySelectorAll("${D} .ua-chips .chip")].map((x) => x.innerText.replace(/\\s+/g," ").trim()); return JSON.stringify(c) === ${JSON.stringify(JSON.stringify([`${L.all} 7`, `${L.ha} 3`, `${L.apps} 1`, `${L.hacs} 1`, "Shelly 2"]))}`));
     check(`[${tag}] Zeile Apps: Art "${L.app}", Version; Core und Betriebssystem tragen den Neustart-Hinweis`, await ev(`const rows = [...r.querySelectorAll("${D} .ua-row")]; const t = (id) => rows.find((x) => x.querySelector('[data-entity="' + id + '"]'))?.innerText.replace(/\\s+/g, " ") || ""; return t("update.esphome_device_builder_update").includes(${JSON.stringify(L.app)}) && t("update.esphome_device_builder_update").includes("2026.10.1") && t(${JSON.stringify(CORE)}).includes(${JSON.stringify(L.restartCore)}) && t(${JSON.stringify(OS)}).includes(${JSON.stringify(L.restartOs)}) && !t("update.s1").includes(${JSON.stringify(L.restartCore)})`));
     // Symbol der App (2.201.1): das eigene Symbol der App aus entity_picture (Pfad dieser Instanz), nie eine fremde Adresse; ohne Bild das Logo wie bisher

@@ -7,7 +7,15 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.269.0] - 2026-12-23
+
+### Geändert
+
+- **Updates, "Danach Home Assistant neu starten":** Der Schalter erscheint nur noch, wenn eine Integration aus dem Marketplace (HACS) ausgewählt ist, denn nur deren neue Version braucht einen Neustart von Home Assistant. Bei reiner Firmware (zum Beispiel Shelly), Apps und Dashboard-Karten fehlt er. Bei einer gemischten Auswahl bleibt er, und der Neustart wartet weiterhin auf alle Updates.
+
 ## [2.268.1] - 2026-12-23
+
+Nicht veröffentlicht; enthalten in 2.269.0.
 
 ### Geändert
 
@@ -7142,7 +7150,7 @@ Erste Vorabversion.
   GitHub Actions für die Prüfungen von HACS und hassfest sowie die Tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
-[2.268.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.268.1
+[2.269.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.269.0
 [2.268.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.268.0
 [2.267.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.267.2
 [2.267.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.267.1

@@ -16,7 +16,7 @@ from custom_components.device_panel.update_queue import RESTART_DELAY_SECONDS, U
 
 def _item(status: str, restart: bool = False) -> dict:
     return {
-        "status": status, "restart": restart, "platform": "x", "entity_id": "update.x", "installed": "1", "settling": False, "cancel": [], "settle_cancel": None,
+        "status": status, "restart": restart, "needs_restart": True, "platform": "x", "entity_id": "update.x", "installed": "1", "settling": False, "cancel": [], "settle_cancel": None,
         "device_id": None, "kind": "devices", "error": None, "latest": "2", "title": "x", "ended": time.time(),
     }
 
@@ -79,7 +79,7 @@ async def test_new_update_during_the_delay_postpones_the_restart(hass: HomeAssis
 
 async def test_enqueue_sets_the_switch_only_for_normal_updates(hass: HomeAssistant) -> None:
     entries = [
-        {"entity_id": "update.a", "device_id": None, "platform": "x", "kind": "devices", "restart": False, "features": 1, "installed": "1", "latest": "2", "title": "A"},
+        {"entity_id": "update.a", "device_id": None, "platform": "hacs", "kind": "hacs", "restart": False, "needs_restart": True, "features": 1, "installed": "1", "latest": "2", "title": "A"},
         {"entity_id": "update.home_assistant_core_update", "device_id": None, "platform": "hassio", "kind": "core", "restart": True, "features": 1, "installed": "1", "latest": "2", "title": "Core"},
     ]
     with patch.object(update_queue, "available", lambda _h: entries), patch.object(UpdateQueue, "_pump", lambda self: None), patch.object(UpdateQueue, "_listen", lambda self: None):
@@ -94,8 +94,46 @@ async def test_enqueue_sets_the_switch_only_for_normal_updates(hass: HomeAssista
         assert q3.restart_after is False
 
 
-def _available(*ids: str) -> list[dict]:
-    return [{**_item("available"), "entity_id": e, "features": 0, "title": e} for e in ids]
+def _available(*ids: str, needs_restart: bool = True) -> list[dict]:
+    return [{**_item("available"), "entity_id": e, "features": 0, "title": e, "needs_restart": needs_restart} for e in ids]
+
+
+async def test_no_restart_without_an_integration(hass: HomeAssistant) -> None:
+    """Firmware, Apps und Karten brauchen keinen Neustart: der Server lehnt den Wunsch ab, auch wenn ihn ein altes Panel noch schickt (2.269.0)."""
+    q, calls = await _queue(hass, [], restart_after=False)
+    firmware = _available("update.shelly", needs_restart=False)
+    with patch.object(update_queue, "available", return_value=firmware), patch.object(UpdateQueue, "_pump"):
+        q.enqueue(["update.shelly"], False, restart_after=True)
+        assert q.restart_after is False and q._restart_ids == set()
+        q._end(q.items["update.shelly"], "done", pump=False)
+    await _later(hass)
+    assert calls == []
+    # Mit einer Integration daneben gilt er, und er wartet auf beide
+    with patch.object(update_queue, "available", return_value=[*firmware, *_available("update.integration")]), patch.object(UpdateQueue, "_pump"):
+        q.enqueue(["update.shelly", "update.integration"], False, restart_after=True)
+        assert q.restart_after is True and q._restart_ids == {"update.shelly", "update.integration"}
+        q._end(q.items["update.integration"], "done", pump=False)
+        await _later(hass)
+        assert calls == []
+        q._end(q.items["update.shelly"], "done", pump=False)
+    await _later(hass)
+    assert len(calls) == 1
+
+
+async def test_retry_of_firmware_after_an_integration_was_updated(hass: HomeAssistant) -> None:
+    """Die Integration ist durch, die Firmware scheiterte: gelingt sie im zweiten Versuch, kommt der Neustart, den die Integration braucht."""
+    q, calls = await _queue(hass, ["running", "running"])
+    q.items["update.u1"]["needs_restart"] = False
+    q._end(q.items["update.u0"], "done", pump=False)
+    q._end(q.items["update.u1"], "failed", "boom", pump=False)
+    await _later(hass)
+    assert calls == []
+    with patch.object(update_queue, "available", return_value=_available("update.u1", needs_restart=False)), patch.object(UpdateQueue, "_pump"):
+        q.enqueue(["update.u1"], False, restart_after=False)
+        assert q.restart_after is True
+        q._end(q.items["update.u1"], "done", pump=False)
+    await _later(hass)
+    assert len(calls) == 1
 
 
 async def test_retry_keeps_the_wish_while_others_run(hass: HomeAssistant) -> None:

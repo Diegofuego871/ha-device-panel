@@ -2541,8 +2541,9 @@
       if (msg.type === "device_panel/updates_start") {
         if (window.__updFails) throw { code: "invalid_format", message: window.__updFails };
         window.__uqCalls = [...(window.__uqCalls || []), { entity_ids: msg.entity_ids, backup: msg.backup, restart_after: msg.restart_after }];
-        window.__uqRestart = Boolean(msg.restart_after);
         const list = window.__appUpdates || window.__devices.filter((d) => d.update_install).map((d) => ({ entity_id: `update.${d.id}_fw`, device_id: d.id, platform: d.integration.domain, features: 13, installed: d.sw_version, latest: d.update, title: d.name }));
+        // Wie der Server (2.269.0): nur mit einer Integration aus dem Marketplace darunter
+        window.__uqRestart = Boolean(msg.restart_after) && list.some((u) => msg.entity_ids.includes(u.entity_id) && u.needs_restart);
         window.__uq = window.__uq || [];
         for (const id of msg.entity_ids) {
           const u = list.find((x) => x.entity_id === id);

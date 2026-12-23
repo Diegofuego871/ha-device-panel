@@ -7,7 +7,15 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.269.0] - 2026-12-23
+
+### Changed
+
+- **Updates, "Restart Home Assistant afterwards":** the switch only appears when the selection contains an integration from the Marketplace (HACS), because only its new version needs a restart of Home Assistant. With firmware (for example Shelly), apps and dashboard cards alone it is gone. In a mixed selection it stays, and the restart still waits for all updates.
+
 ## [2.268.1] - 2026-12-23
+
+Not released; included in 2.269.0.
 
 ### Changed
 
@@ -7041,7 +7049,7 @@ First pre-release.
   GitHub Actions for HACS/hassfest validation and tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
-[2.268.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.268.1
+[2.269.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.269.0
 [2.268.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.268.0
 [2.267.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.267.2
 [2.267.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.267.1
