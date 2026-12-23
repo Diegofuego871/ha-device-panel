@@ -214,6 +214,9 @@ Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 ## Sicherheitsprüfung gegen eingeschleustes HTML (2.99.2)
 
 - `cd tests/panel && PANEL_JOBS=6 node xss-run.mjs` (optional `PANEL_XSS_OUT=/tmp/x.txt` für den Kontext jeder Fundstelle): Simulator mit vergifteten Texten (`PANEL_XSS=1` setzt `window.__XSS_MODE` in `sim/ha-sim.html`; die Antworten von `callWS` bekommen an Anzeige-Schlüsseln `"'><img src=x onerror=top.__xssHit(this)>` angehängt). Die Prüfungen der Suiten schlagen dabei erwartungsgemäss fehl, gezählt werden nur Treffer (`/__xss` am Server). Nach jeder Änderung an Texten, die als HTML gebaut werden, laufen lassen; Erwartung: "Keine Treffer".
+- Im normalen Lauf (auch in der CI) prüft `suites/xsstour-e2e.mjs` dasselbe als Rundgang (2.268.0): öffnet jedes Fenster mit `?xss=1`, tippt jeden Reiter, Filter und Aufklapper an und verlangt null Treffer sowie
+  vergiftete Texte im Fenster. Der Rundgang hängt an keinem Text, während die übrigen Suiten vergiftet oft früh abbrechen und darum Lücken übersehen (Gegenprobe mit einer absichtlichen Lücke in der Trefferliste der
+  Batterietypen). **Neue Fenster dort in `STOPS` eintragen**, Fenster ohne Texte aus dem Backend mit "(ohne Namen)" im Titel. `PANEL_XSS_LIMIT` (Sekunden je Suite, Standard 240) begrenzt `xss-run.mjs`.
 - Regel: `escape()`/`esc()` ersetzt `& < > " '`; Hilfsfunktionen, die Text liefern (z. B. `sentenceOf`, `condText`, `whenText`), immer erst beim Einsetzen escapen.
 
 ## Stand (Testlauf: parallel)
