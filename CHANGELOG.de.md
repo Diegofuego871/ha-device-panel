@@ -7,6 +7,12 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.268.1] - 2026-12-23
+
+### Geändert
+
+- **Launcher, eigene App:** Das Fenster zum Hinzufügen und Ändern einer eigenen App ist auf dem Computer breiter (640 statt 480 px). Es zeigt zehn Symbole je Reihe und alle Farben in einer Reihe, du scrollst also weniger. Auf dem Handy ändert sich nichts.
+
 ## [2.268.0] - 2026-12-23
 
 Der zweite Teil des vollständigen Reviews: verlorene Meldungen, Routinen, die doppelt oder gar nicht liefen, verschwundene Eingaben, dazu deutlich weniger Last für Home Assistant.
@@ -7136,6 +7142,7 @@ Erste Vorabversion.
   GitHub Actions für die Prüfungen von HACS und hassfest sowie die Tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.268.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.268.1
 [2.268.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.268.0
 [2.267.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.267.2
 [2.267.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.267.1

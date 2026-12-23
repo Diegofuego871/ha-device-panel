@@ -2359,7 +2359,7 @@ dialog.magic-dlg[open] > .mgw-body.two { display: flex; gap: 22px; overflow: hid
 dialog.apps-dlg, dialog.app-dlg { padding: 0; border: none; border-radius: 22px; background: var(--dp-card); color: var(--dp-text); box-shadow: var(--dp-shadow);
   overflow: auto; overscroll-behavior: contain; max-height: calc(100% - 48px); clip-path: inset(0 round 22px); }
 dialog.apps-dlg { width: min(450px, calc(100vw - 32px)); margin: 0; inset: auto; border: 1px solid var(--dp-divider); }
-dialog.app-dlg { width: min(480px, calc(100vw - 32px)); }
+dialog.app-dlg { width: min(640px, calc(100vw - 32px)); }
 dialog.apps-dlg::backdrop { background: transparent; }
 dialog.app-dlg::backdrop { background: rgba(0,0,0,0.5); }
 .ap-head { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 8px; padding: 14px 14px 6px 18px; background: var(--dp-card); }
@@ -2571,7 +2571,7 @@ dialog.app-dlg::backdrop { background: rgba(0,0,0,0.5); }
 .ap-favctl .dlg-btn { flex: none; min-height: 42px; width: 100%; }
 .ap-favctl .dlg-btn:disabled { opacity: .45; cursor: default; }
 .ap-favctl .ap-hint { margin: 6px 0 0; }
-/* Farbe einer eigenen App (seit 2.199.0): die Akzentfarben des Panels als runde Punkte, fünf pro Reihe; "Standard" folgt der Akzentfarbe */
+/* Farbe einer eigenen App (seit 2.199.0): die Akzentfarben des Panels als runde Punkte, auf dem Handy fünf pro Reihe; "Standard" folgt der Akzentfarbe */
 .ap-colrow { display: grid; gap: 8px; margin-bottom: 10px; }
 .ap-colrow[hidden] { display: none; }
 .ap-collbl { font-size: 13px; color: var(--dp-text2); }
@@ -2585,6 +2585,8 @@ dialog.app-dlg::backdrop { background: rgba(0,0,0,0.5); }
 .ap-col:focus-visible { outline: 2px solid var(--dp-primary); outline-offset: -2px; }
 .ap-ic { display: grid; place-items: center; height: 40px; padding: 0; border: 0; border-radius: 12px; background: var(--dp-subtle); color: var(--dp-text2); cursor: pointer; }
 .ap-ic.on { background: var(--dp-primary-soft); color: var(--dp-primary); box-shadow: inset 0 0 0 1.5px var(--dp-primary); }
+/* Computer (2.268.1): das breitere Fenster zeigt zehn Symbole je Reihe und alle Farben in einer, dadurch ist es auch niedriger */
+@media (min-width: 601px) { dialog.app-dlg :is(.ap-icons, .ap-cols) { grid-template-columns: repeat(10, minmax(0, 1fr)); } }
 .ap-chk { display: flex; align-items: center; gap: 12px; min-height: 48px; margin-top: 10px; cursor: pointer; font-size: 14.5px; }
 .ap-ta { height: auto; min-height: 84px; padding: 10px 14px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; line-height: 1.4; }
 .ap-chk input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--dp-primary); }

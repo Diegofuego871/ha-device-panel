@@ -3,6 +3,10 @@
 Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 `CLAUDE.md`, `docs/CONCEPT.md`, `docs/LEARNINGS.md`, `docs/DESIGN.md`.
 
+## Stand (2.268.1, Fenster "Eigene App" breiter)
+
+- Wunsch des Nutzers (2026-12-23, Bildschirmfoto): `dialog.app-dlg` auf dem Computer 640 statt 480 px; ab 601 px zehn Symbole je Reihe und alle zehn Farben in einer Reihe. Handy unverändert (8 und 5 je Reihe). Prüfung in `launcher-e2e`.
+
 ## Stand (2.268.0, zweiter Teil des Reviews)
 
 - Nutzer: aus dem Bericht alles umsetzen ausser SEC-B2-01 und SEC-B1-02 (verworfen, nicht wieder vorschlagen), alles in einem Paket. Gerätewechsel mit offenen Änderungen: Rückfrage statt still verwerfen.

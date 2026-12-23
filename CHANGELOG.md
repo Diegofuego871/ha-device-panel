@@ -7,6 +7,12 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.268.1] - 2026-12-23
+
+### Changed
+
+- **Launcher, custom app:** the window for adding and editing a custom app is wider on the computer (640 instead of 480 px). It shows ten icons per row and all colours in one row, so you scroll less. Nothing changes on the phone.
+
 ## [2.268.0] - 2026-12-23
 
 The second part of the complete review: notifications that got lost, routines that ran twice or not at all, unsaved input that vanished, and clearly less load on Home Assistant.
@@ -7035,6 +7041,7 @@ First pre-release.
   GitHub Actions for HACS/hassfest validation and tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.268.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.268.1
 [2.268.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.268.0
 [2.267.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.267.2
 [2.267.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.267.1

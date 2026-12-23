@@ -210,6 +210,9 @@ for (const lang of ["de", "en"]) {
     await tap(`${D} [data-ap="add"]`);
     const F = "dialog.app-dlg";
     check(`[${tag}] Formular "${T.formNew}": Art "Seite", Beschriftung "${T.labelPage}"`, (await wait(`return r.querySelector("${F}")?.open`)) && (await text(`${F} .ap-title`)) === T.formNew && (await ev(`return r.querySelector('${F} [data-set="fkind"][data-v="page"]').classList.contains("on")`)) && (await text(`${F} [data-f-label]`)) === T.labelPage);
+    // 2.268.1: auf dem Computer breiter (640 px), zehn Symbole je Reihe und alle Farben in einer; auf dem Handy wie bisher
+    const box = await ev(`const cols = (s) => getComputedStyle(r.querySelector("${F} " + s)).gridTemplateColumns.split(" ").length; const f = r.querySelector("${F}"); return [f.offsetWidth, cols(".ap-icons"), cols(".ap-cols"), f.scrollWidth <= f.clientWidth]`);
+    check(`[${tag}] Formular: Breite und Raster`, JSON.stringify(box) === JSON.stringify(mobile ? [390, 8, 5, true] : [640, 10, 10, true]), JSON.stringify(box));
     await tap(`${F} [data-ap="fsave"]`);
     check(`[${tag}] ohne Name: "${T.errName}"`, (await text(`${F} [data-f-err]`)) === T.errName);
     await (await handle(`${F} [data-f="name"]`)).fill("Kamera Eingang");
