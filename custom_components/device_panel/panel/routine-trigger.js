@@ -47,9 +47,13 @@ export function treeFromServer(tree) {
   };
 }
 const leafPlain = (l) => ({ entity_id: l.entity_id, kind: l.kind, value: l.value ?? "" });
-export function treeToServer(tree) {
-  // Über und unter: das Komma gilt als Dezimalzeichen, wie in leafValid. "ist" bleibt, wie getippt (ein Zustand kann Text mit Komma sein)
-  const leaf = (l) => ({ entity_id: l.entity_id, kind: l.kind, value: l.kind === "above" || l.kind === "below" ? Number(String(l.value).replace(",", ".")) : l.kind === "is" ? (Number.isFinite(Number(l.value)) && String(l.value).trim() !== "" ? l.value : String(l.value)) : null });
+const pointed = (v) => String(v ?? "").replace(",", ".");
+const isNum = (v) => String(v ?? "").trim() !== "" && Number.isFinite(Number(v));
+// isNumber(entity_id): zeigt die Entität eine Zahl? Ohne diese Angabe gelten alle als Text
+export function treeToServer(tree, isNumber = () => false) {
+  // Das Komma gilt als Dezimalzeichen, wie in leafValid. Bei "ist" nur für Entitäten mit Zahl: ein Zustand kann auch Text mit Komma sein
+  const is = (l) => (isNum(l.value) ? l.value : isNumber(l.entity_id) && isNum(pointed(l.value)) ? pointed(l.value).trim() : String(l.value));
+  const leaf = (l) => ({ entity_id: l.entity_id, kind: l.kind, value: l.kind === "above" || l.kind === "below" ? Number(pointed(l.value)) : l.kind === "is" ? is(l) : null });
   return { op: tree.op, items: tree.items.map((i) => (i.items ? { op: i.op, items: i.items.map(leaf) } : leaf(i))) };
 }
 
@@ -79,11 +83,11 @@ export function triggerFromRoutine(rt) {
   };
 }
 
-export function triggerPayload(d) {
+export function triggerPayload(d, isNumber) {
   const trig = d.kind === "trigger";
   const back = d.backKind;
   return {
-    conditions: trig ? treeToServer(d.conds) : null,
+    conditions: trig ? treeToServer(d.conds, isNumber) : null,
     hold_s: trig ? d.holdS : 0,
     window: trig && d.winOn ? { from: d.winFrom, to: d.winTo } : null,
     // Die Pause gilt nur beim Auslöser, geht aber immer mit: eine dort ungültig getippte darf eine Routine zu einer Zeit nicht aufhalten
@@ -91,7 +95,7 @@ export function triggerPayload(d) {
     once_trigger: trig && d.onceTrig,
     back_kind: back,
     back_time: back === "time" ? d.backTime : null,
-    back_conditions: back === "trigger" ? treeToServer(d.backConds) : null,
+    back_conditions: back === "trigger" ? treeToServer(d.backConds, isNumber) : null,
     back_hold_s: back === "trigger" ? d.backHoldS : 0,
     back_max_s: back === "trigger" && d.backMaxOn ? d.backMaxS : null,
   };
@@ -445,7 +449,7 @@ export const triggerMethods = {
           hit.node.kind = el.dataset.kind;
           const e = this.entDesc(hit.node.entity_id);
           if (hit.node.kind === "is" && e?.kind !== "number" && !hit.node.value) hit.node.value = e?.options?.[0]?.value ?? "";
-          if ((hit.node.kind === "above" || hit.node.kind === "below") && !Number.isFinite(Number(hit.node.value))) hit.node.value = e?.number ?? 0;
+          if ((hit.node.kind === "above" || hit.node.kind === "below") && !Number.isFinite(Number(pointed(hit.node.value)))) hit.node.value = e?.number ?? 0;
         }
         this.afterCond();
         break;

@@ -421,3 +421,34 @@ async def test_old_routines_load_with_derived_back_kind(hass: HomeAssistant, rig
     raw = {"id": "0123456789ab", "device_id": device.id, "entity_id": plug, "name": "Alt", "action": "on", "kind": "countdown", "delay_s": 600, "back_s": 1200, "enabled": False}
     routine = routines.RoutineManager._clean_stored(raw)
     assert routine["back_kind"] == "duration" and routine["back_s"] == 1200 and routine["conditions"] is None and routine["once_trigger"] is False
+
+
+@pytest.mark.parametrize("change", [{"back_kind": "none", "back_conditions": None}, {"back_kind": "duration", "back_s": 600, "back_conditions": None}, {"back_kind": "time", "back_time": "23:30", "back_conditions": None}])
+async def test_changed_switch_back_while_waiting_arms_again(hass: HomeAssistant, rig, freezer, change: dict[str, Any]) -> None:
+    """Wird "Zurückschalten durch Auslöser" geändert, während die Routine darauf wartet: Das Gerät bleibt an, der nächste Auslöser wirkt wieder."""
+    manager, device, plug = rig
+    on, off = async_mock_service(hass, "switch", "turn_on"), async_mock_service(hass, "switch", "turn_off")
+    saved = await manager.async_save_routine(_trig(device, plug, back_kind="trigger", back_conditions=_tree(_is(DOOR)), pause_s=10))
+    await _set(hass, MOTION, "on")
+    await _set(hass, MOTION, "off")
+    assert len(on) == 1 and manager._pending(manager.runtime(saved["id"]))
+    await manager.async_save_routine({**saved, **change})
+    rt = manager.runtime(saved["id"])
+    assert not manager._pending(rt) and rt["revert_due"] is None
+    await _set(hass, DOOR, "on")
+    assert off == []
+    freezer.tick(60)
+    await _set(hass, MOTION, "on")
+    assert len(on) == 2
+
+
+async def test_stuck_switch_back_is_released_after_a_restart(hass: HomeAssistant, rig) -> None:
+    """Ein Stand, der schon vor 2.267.2 hängen blieb, löst sich beim Start von selbst; ein echtes Warten auf den Auslöser bleibt."""
+    manager, device, plug = rig
+    stuck = await manager.async_save_routine(_trig(device, plug, back_kind="none", pause_s=10))
+    manager.runtime(stuck["id"])["revert_action"] = "off"
+    waiting = await manager.async_save_routine(_trig(device, plug, back_kind="trigger", back_conditions=_tree(_is(DOOR)), pause_s=10))
+    manager.runtime(waiting["id"])["revert_action"] = "off"
+    manager = await _restart(hass)
+    assert not manager._pending(manager.runtime(stuck["id"]))
+    assert manager._pending(manager.runtime(waiting["id"]))

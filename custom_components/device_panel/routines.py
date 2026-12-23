@@ -1508,6 +1508,7 @@ class RoutineManager:
         if routine is None:
             return
         rt = self.runtime(routine_id)
+        self._release_stuck(routine, rt)
         points = [p for p in (rt["due"] if routine["enabled"] else None, rt["revert_due"]) if p is not None]
         if not points:
             return
@@ -1518,6 +1519,18 @@ class RoutineManager:
         self._handles[routine_id] = async_track_point_in_utc_time(
             self.hass, partial(self._on_routine, routine_id), dt_util.utc_from_timestamp(when)
         )
+
+    def _release_stuck(self, routine: dict[str, Any], rt: dict[str, Any]) -> None:
+        """
+        Ein Zurückschalten verwerfen, das nie mehr käme (seit 2.267.2): Wer "durch einen Auslöser" ändert, während die Routine darauf wartet,
+        liess einen Stand ohne Zeitpunkt und ohne Beobachtung zurück. Er sperrte jeden weiteren Auslöser, auch über Neustarts. Das Gerät bleibt,
+        wie es ist, denn gewünscht ist jetzt ein anderes "Danach"; mit "spätestens nach" gibt es einen Zeitpunkt, und es bleibt beim Plan.
+        """
+        if rt["revert_due"] is not None or routine["back_kind"] == "trigger" or not self._pending(rt):
+            return
+        for state in (rt, *rt["tgt"].values()):
+            state.update(revert_action=None, snapshot=None, rretry=0)
+        self._end_done(routine)
 
     @callback
     def _on_routine(self, routine_id: str, _now: datetime) -> None:

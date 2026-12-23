@@ -1256,7 +1256,7 @@ export class RoutineUi {
       more: more.map(one),
       name: d.name.trim(),
       back_s: d.backKind === "duration" ? d.back_s || null : null,
-      ...triggerPayload(d),
+      ...triggerPayload(d, (id) => this.entDesc(id)?.kind === "number"),
       kind: d.kind,
       delay_s: d.kind === "countdown" ? d.delay_s : null,
       date: d.kind === "once" && d.date ? d.date : null,

@@ -551,6 +551,12 @@ auftritt (HA-Frontend, nicht das Panel).
   Liegt der Stand auf einem anderen Branch, zeigt der Tag auf den falschen
   Commit (so geschehen bei `v0.1.0b1`). Deshalb nur auf `main` arbeiten.
 
+- **Zuweisung im Ausdruck (`:=`) überschreibt auch einen Namen von weiter oben** (behoben in 2.267.2): In `evaluate()` hiess die Merkliste der Meldungen `watch`, und eine Bedingung
+  in der Schleife setzte mit `(watch := …)` dieselbe Variable auf ein anderes Objekt. Der Fehler trat nur auf, wenn im selben Durchlauf ein Gerät ausfiel und ein späteres
+  zurückkam; kein Test hatte beides zugleich. In langen Funktionen für `:=` immer einen eigenen Namen nehmen.
+- **Neue Art in einer Aufzählung: alle Texte dazu per Test prüfen** (behoben in 2.267.2): "usb" kam in `CONNECTION_TYPES` und ins Panel, aber nicht in `push.TEXTS`; der KeyError
+  brach das Senden aller Meldungen des Laufs ab. `test_every_connection_has_a_text` geht jetzt über alle Arten.
+
 - **Dunkles Band am Handy: ein absolut positioniertes Pseudo-Element ohne Bezugsrahmen** (behoben in 2.267.1, nach mehreren Fehlversuchen seit 2.254.2). `.dev-tabs::after`
   (`position: absolute; top: 100%`) hing an der klebenden Reiterleiste. Seit 2.243.0 war die Leiste am Handy `position: static`, damit kein Bezugsrahmen mehr: Der
   Schatten bezog sich auf `dialog.device`, lag an dessen unterem Rand (Lage = Höhe des Fensters minus `scrollTop`) und scrollte mit. Merksatz: Wer `sticky` oder

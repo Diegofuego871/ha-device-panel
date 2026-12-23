@@ -3,6 +3,13 @@
 Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 `CLAUDE.md`, `docs/CONCEPT.md`, `docs/LEARNINGS.md`, `docs/DESIGN.md`.
 
+## Stand (2.267.2, Korrekturen aus dem vollständigen Review)
+
+- Nutzer: vollständiges Review (Performance, Security, Logik, Altlasten) mit unabhängiger Gegenprüfung. Behoben ist, was im Normalbetrieb nichts ändert (Commits "review: ID …"), dazu auf seine Freigabe vier Fehler mit sichtbarer Wirkung: `availability.py` (`watch` überschrieben), `push.py` (`conn_usb`), `routines.py` (`_release_stuck`), `routine-trigger.js` (Komma bei "ist", nur für Entitäten mit Zahl).
+- `_release_stuck` (in `_arm`): Zurückschalten ohne Zeitpunkt und ohne Auslöser wird verworfen, das Gerät bleibt an (Entscheid des Nutzers). Läuft auch beim Start und löst so alte hängende Stände.
+- Der Bericht mit den offenen Befunden liegt beim Nutzer, nicht im Repository (es ist öffentlich). Weitere Korrekturen erst nach seinem Entscheid, weil sie Verhalten, Meldungen oder Texte ändern.
+- Offen: Mindestversion 2024.12 ist nicht mit Tests belegt (zwei Stellen brechen dort ab: `services.py` `call.hass`, `backup.py` Benutzerdaten bis 2025.5).
+
 ## Stand (2.267.1, dunkles Band im Geräte-Fenster: Ursache behoben)
 
 - Ursache: `.dev-tabs::after` ohne Bezugsrahmen, seit die Leiste am Handy `static` war (2.243.0); auf Android sichtbar seit 2.261.1. Jetzt `relative` und ohne Schatten bis 600 px. Einzelheiten in `docs/LEARNINGS.md`.

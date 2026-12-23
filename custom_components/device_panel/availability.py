@@ -391,7 +391,8 @@ class AvailabilityLog:
                     continue
                 at = since.timestamp() if since else now
                 # Pause der Überwachung eben beendet (seit 2.214.0): ein noch laufender Ausfall beginnt jetzt, nicht schon mit der Pause
-                if (watch := self.hass.data.get(DATA_MONITOR_PAUSE)) is not None and (resumed := watch.resumed_at.pop(device.id, None)) is not None:
+                # (eigener Name: "watch" ist die Merkliste der Meldungen und wird für zurückkehrende Geräte desselben Durchlaufs noch gebraucht)
+                if (pause := self.hass.data.get(DATA_MONITOR_PAUSE)) is not None and (resumed := pause.resumed_at.pop(device.id, None)) is not None:
                     at = max(at, resumed)
             elif state == ONLINE:
                 back = device_back_since(self.hass, entries, exclude, quiet, watch.seen_map(e.entity_id for e in entries) if watch is not None else None)

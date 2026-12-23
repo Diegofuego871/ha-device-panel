@@ -7,6 +7,36 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.267.2] - 2026-12-23
+
+Fixes from a complete review of the integration: lost outage notifications, routines that got stuck, and less load on Home Assistant.
+
+### Fixed
+
+- **Lost outage notifications:** if one device went offline while another one came back within the same check (every 30 seconds), the check stopped with an error. The outage was in the history, but neither a push nor the persistent notification was ever sent.
+- **USB devices:** notifications about devices with the connection "USB" (for example Home Assistant Connect ZBT-1 and ZBT-2) failed when the connection is part of the notification, and took the notifications of other devices in the same run with them. They now arrive and say "USB".
+- **Routines with a trigger could get stuck:** if "Switch back" was changed from "by a trigger" to something else while the routine was waiting for that trigger, it never ran again, not even after a restart. The device now stays as it is and the routine is ready for its next trigger. Routines that are already stuck are released at the next start. With "at the latest after" the routine still switches back at that time.
+- **Threshold with a comma in routines:** "above 21,5" and "below 21,5" were rejected, "is 21,5" was saved but never triggered. All three now work. Save a routine with "is 21,5" once again so that it takes effect.
+- **Copying without HTTPS:** several copy buttons said "Copied" although nothing had been copied; the backup and the report showed an error.
+- **Routines:** saving is no longer blocked by an invalid pause of the trigger in a routine that runs at a time, or by a switch back that the remaining device does not support. An unfinished second device no longer leaves a remove button without effect.
+- **Settings and device window:** saving is no longer blocked after resetting an invalid time of "Outage on silence". Typed values are kept while the panel refreshes (rise for charging, status settings during saving). A late answer no longer renames, closes or rebuilds the window opened in the meantime.
+- **Settings per device:** of two changes in quick succession the later one could be missing after a restart. A pause removed by resetting no longer comes back after a restart. A battery type copied from the web with invisible characters no longer disappears.
+- **Setup assistant:** continuing it no longer drops exclusions of devices and integrations that are disabled at the moment.
+- **History:** the HealthCheck history no longer shows the data of another period after switching quickly, the loading animation no longer gets stuck, and a download no longer mixes two views.
+- **Restore:** a damaged entry in a backup file is skipped instead of aborting the preview, and the same file can be chosen again after an error.
+- **Panel stayed empty after an update:** one file was loaded without its version, so that an old copy from the browser cache could stop the whole panel.
+
+### Changed
+
+- **Less load:** the device list no longer uses a function that Home Assistant 2026.9 and later reports on every call and that will be removed in 2027.8 (noticeable with many Bluetooth devices). Heavy calculations for Magic Push and the history no longer block Home Assistant, charging writes to disk only when something changed, saving a setting no longer trims all histories, and timers of the panel stop when their window is closed.
+- **Settings take effect right away**, even if GitHub does not answer.
+
+### Security
+
+- **Favicon:** the block for addresses of the own machine also covers other spellings of the address.
+- **Update window:** links from an update entity that would run code are no longer clickable.
+- **AI assessment:** a malformed answer can no longer block Home Assistant for seconds.
+
 ## [2.267.1] - 2026-12-22
 
 Fix: no more dark band across tiles and rows of the device window on the phone. This time the actual cause is fixed.
@@ -6944,6 +6974,7 @@ First pre-release.
   GitHub Actions for HACS/hassfest validation and tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.267.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.267.2
 [2.267.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.267.1
 [2.267.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.267.0
 [2.266.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.266.0

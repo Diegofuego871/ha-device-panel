@@ -7,6 +7,36 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.267.2] - 2026-12-23
+
+Korrekturen aus einem vollständigen Review der Integration: verlorene Ausfall-Meldungen, hängende Routinen und weniger Last für Home Assistant.
+
+### Behoben
+
+- **Verlorene Ausfall-Meldungen:** Fiel ein Gerät aus, während in derselben Prüfung (alle 30 Sekunden) ein anderes zurückkam, brach die Prüfung mit einem Fehler ab. Der Ausfall stand im Protokoll, aber weder Push noch anhaltende Benachrichtigung gingen je hinaus.
+- **USB-Geräte:** Meldungen zu Geräten mit der Verbindung "USB" (zum Beispiel Home Assistant Connect ZBT-1 und ZBT-2) scheiterten, wenn die Verbindung zum Inhalt der Meldung gehört, und rissen die Meldungen anderer Geräte im selben Lauf mit. Sie kommen jetzt an und nennen "USB".
+- **Routinen mit Auslöser konnten hängen bleiben:** Wurde "Zurückschalten" von "durch einen Auslöser" auf etwas anderes gestellt, während die Routine auf diesen Auslöser wartete, lief sie nie mehr, auch nicht nach einem Neustart. Das Gerät bleibt jetzt, wie es ist, und die Routine ist für den nächsten Auslöser bereit. Schon hängende Routinen lösen sich beim nächsten Start. Mit "spätestens nach" schaltet die Routine weiterhin zu diesem Zeitpunkt zurück.
+- **Schwellenwert mit Komma in Routinen:** "über 21,5" und "unter 21,5" wurden abgelehnt, "ist 21,5" wurde gespeichert, löste aber nie aus. Alle drei wirken jetzt. Eine Routine mit "ist 21,5" einmal neu speichern, damit sie wirkt.
+- **Kopieren ohne HTTPS:** Mehrere Knöpfe meldeten "Kopiert", obwohl nichts kopiert war; Sicherung und Bericht zeigten einen Fehler.
+- **Routinen:** Das Speichern ist nicht mehr gesperrt durch eine ungültige Pause des Auslösers in einer Routine zu einer Zeit oder durch ein Zurückschalten, das das übrige Gerät nicht kann. Ein unfertiges zweites Gerät lässt keinen Knopf zum Entfernen ohne Wirkung mehr zurück.
+- **Einstellungen und Geräte-Fenster:** Das Speichern ist nach dem Zurücksetzen einer ungültigen Zeit von "Ausfall bei Stille" nicht mehr gesperrt. Getipptes bleibt stehen, während sich das Panel auffrischt (Anstieg beim Laden, Einstellungen der Status-App während des Speicherns). Eine späte Antwort ändert, schliesst oder erneuert nicht mehr das inzwischen geöffnete Fenster.
+- **Einstellungen je Gerät:** Von zwei Änderungen kurz nacheinander konnte die spätere nach einem Neustart fehlen. Eine durch Zurücksetzen entfernte Pause kommt nach einem Neustart nicht mehr zurück. Ein aus dem Web kopierter Batterietyp mit unsichtbaren Zeichen verschwindet nicht mehr.
+- **Einrichtungsassistent:** Beim Fortsetzen gehen Ausschlüsse von Geräten und Integrationen, die gerade deaktiviert sind, nicht mehr verloren.
+- **Protokoll:** Der HealthCheck-Verlauf zeigt nach schnellem Umschalten nicht mehr die Daten eines anderen Zeitraums, die Ladeanzeige bleibt nicht mehr stehen, und ein Download mischt nicht mehr zwei Ansichten.
+- **Wiederherstellen:** Ein beschädigter Eintrag in einer Sicherungsdatei wird übersprungen, statt die Vorschau abzubrechen, und dieselbe Datei lässt sich nach einem Fehler nochmals wählen.
+- **Leeres Panel nach einem Update:** Eine Datei wurde ohne ihre Version geladen, eine alte Kopie aus dem Browser-Cache konnte so das ganze Panel aufhalten.
+
+### Geändert
+
+- **Weniger Last:** Die Geräteliste nutzt eine Funktion nicht mehr, die Home Assistant ab 2026.9 bei jedem Aufruf meldet und mit 2027.8 entfernt (spürbar mit vielen Bluetooth-Geräten). Schwere Rechnungen für Magic Push und die Verläufe halten Home Assistant nicht mehr auf, das Laden schreibt nur noch bei Änderungen auf die Platte, das Speichern einer Einstellung kürzt nicht mehr alle Verläufe, und Zeitgeber des Panels enden mit ihrem Fenster.
+- **Einstellungen wirken sofort**, auch wenn GitHub nicht antwortet.
+
+### Sicherheit
+
+- **Favicon:** Die Sperre für Adressen des eigenen Rechners gilt auch für andere Schreibweisen der Adresse.
+- **Update-Fenster:** Links aus einer Update-Entität, die Code ausführen würden, sind nicht mehr anklickbar.
+- **KI-Einschätzung:** Eine fehlerhafte Antwort kann Home Assistant nicht mehr sekundenlang aufhalten.
+
 ## [2.267.1] - 2026-12-22
 
 Korrektur: kein dunkles Band mehr quer durch Kacheln und Zeilen des Geräte-Fensters am Handy. Diesmal ist die tatsächliche Ursache behoben.
@@ -7045,6 +7075,7 @@ Erste Vorabversion.
   GitHub Actions für die Prüfungen von HACS und hassfest sowie die Tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.267.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.267.2
 [2.267.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.267.1
 [2.267.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.267.0
 [2.266.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.266.0

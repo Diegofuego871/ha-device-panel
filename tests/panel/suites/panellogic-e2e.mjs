@@ -40,10 +40,12 @@ async function open(query = "", path = "ha-sim.html?lang=de&theme=light") {
 {
   const { ev, done } = await open();
   const res = await ev(`const T = await import("/device_panel/panel/routine-trigger.js");
-    const tree = (kind, value) => ({ op: "and", items: [{ uid: "1", entity_id: "sensor.t", kind, value }] }); const sent = (kind, value) => T.treeToServer(tree(kind, value)).items[0].value;
-    return { valid: T.treeValid(tree("above", "21,5")), above: sent("above", "21,5"), below: sent("below", "5.5"), minus: sent("below", "-3"), is: sent("is", "21,5"), text: sent("is", "an"), change: sent("change", "") };`);
+    const tree = (kind, value) => ({ op: "and", items: [{ uid: "1", entity_id: "sensor.t", kind, value }] }); const sent = (kind, value) => T.treeToServer(tree(kind, value)).items[0].value; const num = (kind, value) => T.treeToServer(tree(kind, value), () => true).items[0].value;
+    return { valid: T.treeValid(tree("above", "21,5")), above: sent("above", "21,5"), below: sent("below", "5.5"), minus: sent("below", "-3"), is: sent("is", "21,5"), text: sent("is", "an"), change: sent("change", ""),
+      num: num("is", "21,5"), numPoint: num("is", "21.5"), numStep: num("is", 21.5), numWord: num("is", "voll"), payload: T.triggerPayload({ ...T.triggerDefaults(), kind: "trigger", conds: tree("is", "21,5"), backKind: "trigger", backConds: tree("is", "4,5") }, () => true) };`);
   check("Bedingung über/unter mit Komma: gültig und als Zahl gesendet", res.valid && res.above === 21.5 && res.below === 5.5 && res.minus === -3, JSON.stringify(res));
-  check("Bedingung \"ist\" bleibt, wie getippt", res.is === "21,5" && res.text === "an" && res.change === null, JSON.stringify(res));
+  check("Bedingung \"ist\" mit Text bleibt, wie getippt", res.is === "21,5" && res.text === "an" && res.change === null, JSON.stringify(res));
+  check("Bedingung \"ist\" mit Zahl: Komma gilt als Dezimalzeichen, auch beim Zurückschalten", res.num === "21.5" && res.numPoint === "21.5" && res.numStep === 21.5 && res.numWord === "voll" && res.payload.conditions.items[0].value === "21.5" && res.payload.back_conditions.items[0].value === "4.5", JSON.stringify(res));
   await done("Bedingungen");
 }
 

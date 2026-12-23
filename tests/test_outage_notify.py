@@ -14,7 +14,8 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import EntityCategory
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed, async_mock_service
 
-from custom_components.device_panel.const import DATA_AVAILABILITY, DATA_OUTAGE, DOMAIN, PERSISTENT_OUTAGE_ID
+from custom_components.device_panel import push
+from custom_components.device_panel.const import CONNECTION_TYPES, DATA_AVAILABILITY, DATA_OUTAGE, DOMAIN, PERSISTENT_OUTAGE_ID
 from custom_components.device_panel.devices import async_list_devices, async_set_connection_override, async_set_device_settings
 
 
@@ -293,3 +294,47 @@ async def test_persistent_outage_escapes_markdown_in_names(hass: HomeAssistant, 
     assert "](https://evil" not in message and "![i]" not in message and "<b>" not in message
     line = next(x for x in message.splitlines() if "zweite Zeile" in x)
     assert line.startswith("- [") and f"(/device-panel?device={lamp.id})" in line
+
+
+async def test_outage_and_return_in_the_same_pass(hass: HomeAssistant, setup, freezer) -> None:
+    """Fällt ein Gerät aus, während im selben Durchlauf ein anderes zurückkommt, gehen beide Meldungen hinaus (bis 2.267.1 brach die Bewertung ab)."""
+    calls = async_mock_service(hass, "notify", "handy")
+    first, second = _device(hass, "Lampe"), _device(hass, "Sensor")
+    a, b = _entity(hass, first, "light", "l", "on"), _entity(hass, second, "light", "l", "on")
+    await _options(hass, notify_service="notify.handy", notify_outage=True, notify_online=True, notify_delay=2, notify_group=False)
+    setup.evaluate()
+    hass.states.async_set(b, "unavailable")
+    await _tick(hass, setup, freezer, 3)
+    assert [c.data["title"] for c in calls] == ["🔴 Offline: Sensor"]
+    hass.states.async_set(a, "unavailable")
+    freezer.tick(timedelta(minutes=3))
+    hass.states.async_set(b, "on")
+    setup.evaluate()
+    for _ in range(3):
+        await _tick(hass, setup, freezer, 5)
+    titles = [c.data["title"] for c in calls]
+    assert "🔴 Offline: Lampe" in titles
+    assert any("Sensor" in t for t in titles[1:])
+    assert set(hass.data[DATA_OUTAGE].offline) == {first.id}
+
+
+async def test_outage_message_of_a_usb_device(hass: HomeAssistant, setup, freezer) -> None:
+    """Die Verbindungsart USB hat einen Text: Die Meldung kommt an und reisst die übrigen nicht mit."""
+    calls = async_mock_service(hass, "notify", "handy")
+    stick, lamp = _device(hass, "Stick"), _device(hass, "Lampe")
+    a, b = _entity(hass, stick, "light", "l", "on"), _entity(hass, lamp, "light", "l", "on")
+    await async_set_connection_override(hass, stick.id, "usb")
+    await _options(hass, notify_service="notify.handy", notify_outage=True, notify_delay=2, notify_group=False, notify_fields=["connection"])
+    setup.evaluate()
+    hass.states.async_set(a, "unavailable")
+    hass.states.async_set(b, "unavailable")
+    await _tick(hass, setup, freezer, 3)
+    by_title = {c.data["title"]: c.data["message"] for c in calls}
+    assert set(by_title) == {"🔴 Offline: Stick", "🔴 Offline: Lampe"}
+    assert "USB" in by_title["🔴 Offline: Stick"]
+
+
+def test_every_connection_has_a_text() -> None:
+    """Jede Verbindungsart hat in beiden Sprachen einen Text für die Meldungen (eine fehlende bricht das Senden ab)."""
+    for lang in ("de", "en"):
+        assert [c for c in CONNECTION_TYPES if not push.TEXTS[lang].get(f"conn_{c}")] == []
