@@ -6,7 +6,6 @@ from datetime import timedelta
 from typing import Any
 
 import pytest
-from homeassistant.components.recorder.models import StatisticMeanType
 from homeassistant.components.recorder.statistics import async_import_statistics
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
@@ -16,6 +15,8 @@ from pytest_homeassistant_custom_component.components.recorder.common import asy
 
 from custom_components.device_panel import system_stats
 from custom_components.device_panel.const import DOMAIN
+
+from .stats_meta import stat_meta
 
 
 @pytest.fixture
@@ -144,7 +145,7 @@ async def test_history_for_cpu_and_statistics_for_the_disk(recorder_mock, hass: 
     rows = [{"start": top - timedelta(days=d), "mean": 40 + (200 - d) * 0.1, "min": 40, "max": 60} for d in range(200, 0, -1)]
     async_import_statistics(
         hass,
-        {"mean_type": StatisticMeanType.ARITHMETIC, "has_sum": False, "name": None, "source": "recorder", "statistic_id": disk, "unit_class": None, "unit_of_measurement": "%"},
+        stat_meta(disk, "%", mean=True),
         rows,
     )
     await async_wait_recording_done(hass)

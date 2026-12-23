@@ -6,7 +6,6 @@ from datetime import timedelta
 from typing import Any
 
 import pytest
-from homeassistant.components.recorder.models import StatisticMeanType
 from homeassistant.components.recorder.statistics import async_import_statistics
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
@@ -17,6 +16,8 @@ from pytest_homeassistant_custom_component.components.recorder.common import asy
 
 from custom_components.device_panel.battery_history import CHANGE_JUMP, changes, forecast, thin
 from custom_components.device_panel.const import DOMAIN
+
+from .stats_meta import stat_meta
 
 
 @pytest.fixture
@@ -185,10 +186,7 @@ async def test_statistics_for_long_ranges(recorder_mock, hass: HomeAssistant, ha
         rows.append({"start": start, "mean": mean, "min": mean, "max": mean})
     async_import_statistics(
         hass,
-        {
-            "mean_type": StatisticMeanType.ARITHMETIC, "has_sum": False, "name": None, "source": "recorder",
-            "statistic_id": bat, "unit_class": None, "unit_of_measurement": "%",
-        },
+        stat_meta(bat, "%", mean=True),
         rows,
     )
     await async_wait_recording_done(hass)
@@ -229,7 +227,7 @@ async def test_history_carries_the_forecast_independent_of_the_range(recorder_mo
     rows = [{"start": top - timedelta(days=d), "mean": 70 + 0.3 * (d - 1), "min": 70, "max": 100} for d in range(100, 0, -1)]
     async_import_statistics(
         hass,
-        {"mean_type": StatisticMeanType.ARITHMETIC, "has_sum": False, "name": None, "source": "recorder", "statistic_id": bat, "unit_class": None, "unit_of_measurement": "%"},
+        stat_meta(bat, "%", mean=True),
         rows,
     )
     await async_wait_recording_done(hass)

@@ -11,7 +11,6 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
-from homeassistant.components.recorder.models import StatisticMeanType
 from homeassistant.components.recorder.statistics import async_import_statistics
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
@@ -21,6 +20,8 @@ from pytest_homeassistant_custom_component.components.recorder.common import asy
 
 from custom_components.device_panel import net_peak, system_stats
 from custom_components.device_panel.const import DATA_NET_PEAKS, DOMAIN
+
+from .stats_meta import stat_meta
 
 MIB_BITS = 8 * 1024**2
 ONE = MIB_BITS / 1e6  # 1 MiB/s in Mbit/s
@@ -94,7 +95,7 @@ async def test_cpu_average_over_time_and_peak_from_the_statistics_maximum(record
     ]
     async_import_statistics(
         hass,
-        {"mean_type": StatisticMeanType.ARITHMETIC, "has_sum": False, "name": None, "source": "recorder", "statistic_id": cpu, "unit_class": None, "unit_of_measurement": "%"},
+        stat_meta(cpu, "%", mean=True),
         rows,
     )
     await async_wait_recording_done(hass)
@@ -182,7 +183,7 @@ async def test_net_peak_for_long_ranges_comes_from_the_own_record(recorder_mock,
         rows = [{"start": top - timedelta(hours=h), "sum": (40 * 24 - h + 1) * step, "state": (40 * 24 - h + 1) * step} for h in range(40 * 24, 0, -1)]
         async_import_statistics(
             hass,
-            {"mean_type": StatisticMeanType.NONE, "has_sum": True, "name": None, "source": "recorder", "statistic_id": sid, "unit_class": None, "unit_of_measurement": "MiB"},
+            stat_meta(sid, "MiB", mean=False),
             rows,
         )
     await async_wait_recording_done(hass)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 from typing import Any
 from unittest.mock import patch
 
@@ -15,6 +16,12 @@ from custom_components.device_panel import battery_guard, battery_library, updat
 REAL_GET_JSON = update_check._async_get_json
 
 pytest_plugins = "pytest_homeassistant_custom_component"
+
+# Der Aufräum-Thread von pycares (Namensauflösung) startet sonst mitten in einem Test; Home Assistant 2024.12 zählt ihn dort als übrig geblieben
+with contextlib.suppress(ImportError, AttributeError):
+    import pycares
+
+    pycares._shutdown_manager.start()
 
 # Antworten von GitHub in Tests: ohne Eintrag kein stabiles Release (404) und
 # keine Vorabversion. Tests setzen eigene Werte (siehe test_update_check.py).

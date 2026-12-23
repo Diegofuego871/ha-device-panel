@@ -6,7 +6,6 @@ from datetime import timedelta
 from typing import Any
 
 import pytest
-from homeassistant.components.recorder.models import StatisticMeanType
 from homeassistant.components.recorder.statistics import async_import_statistics
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
@@ -16,6 +15,8 @@ from pytest_homeassistant_custom_component.components.recorder.common import asy
 
 from custom_components.device_panel import system_stats
 from custom_components.device_panel.const import DOMAIN
+
+from .stats_meta import stat_meta
 
 MIB_BITS = 8 * 1024**2
 ATTRS = {"unit_of_measurement": "MiB", "state_class": "total_increasing", "device_class": "data_size"}
@@ -208,7 +209,7 @@ async def test_statistics_for_the_long_ranges(recorder_mock, hass: HomeAssistant
     for sid, rows in ((ein, rows_in), (aus, rows_out)):
         async_import_statistics(
             hass,
-            {"mean_type": StatisticMeanType.NONE, "has_sum": True, "name": None, "source": "recorder", "statistic_id": sid, "unit_class": None, "unit_of_measurement": "MiB"},
+            stat_meta(sid, "MiB", mean=False),
             rows,
         )
     await async_wait_recording_done(hass)
