@@ -136,7 +136,13 @@ jobs:
         run: npx playwright-core install --with-deps chromium
 
       - name: Suiten mit vergifteten Texten
-        run: node xss-run.mjs XSSLISTE
+        env:
+          # Manche Suiten warten vergeblich auf einen Text, den es vergiftet nicht gibt
+          PANEL_XSS_LIMIT: "60"
+        run: >-
+          node xss-run.mjs battype notes-e2e deviceupdate updapp popup devicelog labels-e2e recipients routineall routineadd routinefold magicadd magicfold
+          magic-cond review area filter table integ-e2e overview status-e2e launcher-e2e card-e2e listsearch levels notify-e2e backup-e2e ai-e2e hc-e2e
+          wizard-e2e protocol-e2e settings-e2e
 
   panel:
     # Ein Ergebnis für alle Teile unter dem bisherigen Namen: wer auf "Panel (Playwright)" schaut (oder es als Pflichtprüfung setzt), sieht weiter eine Zeile
