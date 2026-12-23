@@ -514,9 +514,10 @@ tr.dev.flaky td:first-child { box-shadow: inset 4px 0 0 var(--dp-warning); }
 .avc { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .avc.bad { color: var(--dp-error); }
 svg.strip { flex: none; display: block; }
-svg.strip .s0 { fill: color-mix(in srgb, var(--dp-success) 50%, var(--dp-card)); }
-svg.strip .s1 { fill: var(--dp-error); }
-svg.strip .s2 { fill: var(--dp-bar-off); }
+svg.strip path { fill: none; stroke-width: 1.4; stroke-linecap: round; }
+svg.strip .s0 { stroke: color-mix(in srgb, var(--dp-success) 50%, var(--dp-card)); }
+svg.strip .s1 { stroke: var(--dp-error); }
+svg.strip .s2 { stroke: var(--dp-bar-off); }
 .t3 { color: var(--dp-text3); }
 .note { color: var(--dp-text2); padding: 28px 18px; }
 .foot { display: flex; justify-content: space-between; gap: 12px; position: sticky; left: 0; padding: 10px 6px 0; font-size: 12px; color: var(--dp-text2); }

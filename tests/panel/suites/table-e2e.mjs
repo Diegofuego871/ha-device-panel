@@ -95,7 +95,7 @@ for (const lang of ["de", "en"]) {
       const row2 = await ev(`return r.querySelectorAll("tr.dev")[1].textContent.replace(/\\s+/g," ")`);
       check(`[${tag}] Zeile mit Dauer, Empfang, Hub, Update`, row2.includes(T.statusOffline) && row2.includes("LQI 38") && row2.includes(T.via) && row2.includes("Update"), row2);
       check(`[${tag}] Zeile mit Typ, Integration und Eintrag`, row2.includes(T.type) && row2.includes("Zigbee Home Automation") && row2.includes("Funkstick Erdgeschoss"), row2);
-      check(`[${tag}] Verfügbarkeit 24 Std. mit Streifen`, /90[.,]2 %/.test(row2) && (await ev(`return r.querySelectorAll("tr.dev")[1].querySelectorAll("svg.strip rect").length`)) === 48, row2);
+      check(`[${tag}] Verfügbarkeit 24 Std. mit Streifen`, /90[.,]2 %/.test(row2) && (await ev(`return [...r.querySelectorAll("tr.dev")[1].querySelectorAll("svg.strip path")].reduce((n, e) => n + e.getAttribute("d").split("M").length - 1, 0)`)) === 48, row2);
       check(`[${tag}] Eintragstitel gleich Name ausgeblendet (Matter)`, (await ev(`return r.querySelectorAll("tr.dev")[2].children[5].textContent.trim()`)) === "Matter");
       const flaky = await ev(`return [...r.querySelectorAll("tr.dev.flaky")].map(t=>t.textContent.replace(/\\s+/g," "))`);
       check(`[${tag}] instabile Zeilen`, flaky.length === 2 && flaky[0].includes(T.flaky) && flaky[0].includes(T.flakyCount), JSON.stringify(flaky));

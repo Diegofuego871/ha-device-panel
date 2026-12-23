@@ -61,6 +61,7 @@ from .const import (
     CONF_HIDE_CONNECTIONS,
     CONNECTION_MANUAL,
     DATA_BLE_BEST,
+    DATA_AVAILABILITY,
     DATA_ROUTINES,
     DATA_SIGNAL,
     DATA_BLE_STAMPS,
@@ -1471,6 +1472,9 @@ def effective_type(
 
 DEVICES_STORE_KEY = f"{DOMAIN}.devices"
 DATA_DEVICES_STORE = f"{DOMAIN}_devices_store"
+# Geteilte Geräteliste (async_shared_list): (Zeit, Aufgabe) und wie alt sie höchstens sein darf; das Panel fragt alle 10 Sekunden
+DATA_LIST = f"{DOMAIN}_list"
+LIST_SHARE_S = 5
 
 
 def _types_store(hass: HomeAssistant) -> Store[dict[str, Any]]:
@@ -2284,6 +2288,26 @@ def primary_domain(hass: HomeAssistant, device: dr.DeviceEntry) -> str | None:
     return scope_of(hass, device, primary.domain) if primary else None
 
 
+async def async_shared_list(hass: HomeAssistant) -> dict[str, Any]:
+    """
+    Die Geräteliste, höchstens LIST_SHARE_S alt, für Abfragen im Takt (seit 2.268.0): offene Panels, die eigenen Entitäten und die Ereignisse des
+    Empfangs rechnen sie sonst jeder für sich, bei vielen Geräten jedes Mal rund 100 ms am Stück. Nach einer Änderung fragt das Panel ohne diesen
+    Weg und bekommt den Stand von jetzt. Das Ergebnis gehört allen: nicht verändern.
+    """
+    cached = hass.data.get(DATA_LIST)
+    if cached is None or not 0 <= hass.loop.time() - cached[0] <= LIST_SHARE_S:
+        # Die Rechnung selbst teilen: wer währenddessen fragt, wartet auf dieselbe
+        cached = hass.data[DATA_LIST] = (hass.loop.time(), hass.async_create_task(async_list_devices(hass, hass.data.get(DATA_AVAILABILITY)), eager_start=False))
+    task = cached[1]
+    try:
+        # Abgeschirmt: bricht einer ab (Verbindung weg), rechnet es für die anderen weiter
+        return await asyncio.shield(task)
+    except BaseException:
+        if hass.data.get(DATA_LIST) is cached and task.done():
+            hass.data.pop(DATA_LIST)
+        raise
+
+
 async def async_list_devices(hass: HomeAssistant, log: Any = None) -> dict[str, Any]:
     """Alle überwachten Geräte für das Panel, dazu Integrationen, Protokoll und Serverzeit."""
     dev_reg = dr.async_get(hass)
@@ -2319,6 +2343,8 @@ async def async_list_devices(hass: HomeAssistant, log: Any = None) -> dict[str, 
 
     devices: list[dict[str, Any]] = []
     names: dict[str, str] = {}
+    # Abschnitte der letzten 24 Std. je Gerät, für den Ausfall-Puls unten nochmals gebraucht
+    day_segs: dict[str, list[list[Any]]] = {}
     for device, entries, domains in raw:
         area = area_reg.async_get_area(device.area_id) if device.area_id else None
         disabled = bool(device.disabled_by)
@@ -2345,8 +2371,8 @@ async def async_list_devices(hass: HomeAssistant, log: Any = None) -> dict[str, 
         names[device.id] = name
         avail = None
         if log is not None and not no_status:
-            summary = log.device_summary(device.id, 86400, now_ts)
-            avail = {**(summary or {}), "strip": log.device_strip(device.id, now_ts), "down": log.down_now(device.id, now_ts) or online is False} if summary else None
+            summary, day_strip, down, day_segs[device.id] = log.device_day(device.id, now_ts)
+            avail = {**summary, "strip": day_strip, "down": down or online is False} if summary else None
         bat_fields = _battery_fields(hass, opts, device, entries, scope)
         # Ausgefallen: der Sensor meldet "nicht verfügbar", die Batterie fehlt. Dann der letzte Stand vor dem Ausfall, nur zur Anzeige
         # (keine Warnung, kein Push daraus).
@@ -2533,7 +2559,7 @@ async def async_list_devices(hass: HomeAssistant, log: Any = None) -> dict[str, 
         # Nur die gezeigten, überwachten Geräte: ausgeschlossene und
         # deaktivierte zählen nicht mit.
         shown = {d["id"] for d in devices if not d["disabled"] and not d["unmonitored"] and not d["no_status"]}
-        result["pulse"] = log.pulse(now_ts, only=shown, down_now={d["id"] for d in devices if d["id"] in shown and d["online"] is False})
+        result["pulse"] = log.pulse(now_ts, only=shown, down_now={d["id"] for d in devices if d["id"] in shown and d["online"] is False}, segs=day_segs)
         domain_of = {d["id"]: (d["integration"] or {}).get("domain") for d in devices}
         result["incidents"] = [
             {

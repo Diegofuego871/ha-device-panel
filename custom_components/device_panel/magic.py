@@ -53,6 +53,7 @@ from .renames import rename_in
 from .const import DATA_PROTOCOL, DATA_ROUTINES, DOMAIN, MAGIC_ACTION_PREFIX, NOTIFY_NONE, STORAGE_VERSION
 from .devices import async_integration_info, primary_domain
 from .options_api import effective
+from .storage_util import PeriodicSaver
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -61,6 +62,10 @@ KINDS = ("above", "below", "is", "change", "time")
 NUMERIC_KINDS = ("above", "below")
 MAX_PER_DEVICE = 20
 MAX_TOTAL = 200
+# Spätestens so viele Sekunden nach einer Änderung schreiben: Beginn und Ende einer Bedingung; eine wartende Änderung ("ändert sich" mit Dauer) früher,
+# ohne sie ginge nach einem Absturz die Meldung verloren
+SAVE_DELAY = 60
+SAVE_PENDING = 20
 NAME_MAX = 60
 TEXT_MAX = 300
 VALUE_MAX = 64
@@ -817,6 +822,7 @@ class MagicPush:
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
         self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, STORE_KEY)
+        self._saver = PeriodicSaver(self._store, self._data, SAVE_DELAY)
         self._rules: dict[str, dict[str, Any]] = {}
         self._runtime: dict[str, dict[str, Any]] = {}
         self._by_entity: dict[str, list[dict[str, Any]]] = {}
@@ -893,13 +899,13 @@ class MagicPush:
         self._rtimers = {}
         self._clocks = {}
         # Ausstehendes sofort schreiben (die Dauer überlebt so den Neustart)
-        await self._store.async_save(self._data())
+        await self._saver.async_save()
 
     async def async_rename_entity(self, old: str, new: str) -> None:
         """Entity-ID in Home Assistant geändert: in allen Regeln nachführen (seit 2.268.0)."""
         if any([rename_in(rule, old, new) for rule in self._rules.values()]):
             self._retrack()
-            await self._store.async_save(self._data())
+            await self._saver.async_save()
 
     def _state_of(self, rule: dict[str, Any]) -> State | None:
         """Zustand der Entität der Regel; None bei einer Regel nur aus Zeit-Bedingungen."""
@@ -913,12 +919,16 @@ class MagicPush:
     def _data(self) -> dict[str, Any]:
         return {"rules": self._rules, "runtime": self._runtime, "pending": self._pending, "reminders": self._reminders}
 
-    def _save(self) -> None:
-        self._store.async_delay_save(self._data, 5)
+    def _save(self, delay: float | None = None) -> None:
+        """
+        Gebündelt schreiben. Ein Messwert, der um die Schwelle schwankt, beginnt und beendet die Bedingung ständig, ohne dass je etwas gemeldet wird;
+        nach einem Absturz fehlt höchstens eine Minute der Dauer.
+        """
+        self._saver.schedule(delay)
 
     def _save_now(self) -> None:
         """Sofort schreiben: nach einer Meldung darf ein Absturz nicht vergessen lassen, dass sie schon raus ist (seit 2.17.1)."""
-        self.hass.async_create_task(self._store.async_save(self._data()))
+        self.hass.async_create_task(self._saver.async_save())
 
     @callback
     def _on_started(self, _hass: HomeAssistant) -> None:
@@ -936,7 +946,7 @@ class MagicPush:
         for rule in [r for r in self._rules.values() if r["device_id"] == gone]:
             self._forget(rule["id"])
         self._retrack()
-        self._store.async_delay_save(self._data, 1)
+        self._saver.schedule(1)
 
     # -- Regeln -------------------------------------------------------------------
 
@@ -974,7 +984,7 @@ class MagicPush:
         if changed:
             self._reset(rule["id"])
         self._retrack()
-        await self._store.async_save(self._data())
+        await self._saver.async_save()
         state = self._state_of(rule)
         if state is not None or not rule["entity_id"]:
             self._evaluate(rule, state, None)
@@ -985,7 +995,7 @@ class MagicPush:
             return False
         self._forget(rule_id)
         self._retrack()
-        await self._store.async_save(self._data())
+        await self._saver.async_save()
         if (proto := self.hass.data.get(DATA_PROTOCOL)) is not None:
             await proto.async_forget(rule_id)
         return True
@@ -997,7 +1007,7 @@ class MagicPush:
         rule["enabled"] = enabled
         self._reset(rule_id)
         self._retrack()
-        await self._store.async_save(self._data())
+        await self._saver.async_save()
         if enabled and ((state := self._state_of(rule)) is not None or not rule["entity_id"]):
             self._evaluate(rule, state, None)
         return rule
@@ -1146,7 +1156,7 @@ class MagicPush:
                 self._fire(rule, state, now, old=old.state)
             else:
                 self._pending[rule_id] = {"old": old.state, "new": state.state, "due": due}
-                self._save()
+                self._save(SAVE_PENDING)
                 self._timers[rule_id] = async_call_later(self.hass, due - now, partial(self._on_timer, rule_id))
             return
         # Mit mehreren Bedingungen kann sich eine andere Entität geändert haben: Stand der ersten für Variablen und Meldung
@@ -1230,7 +1240,7 @@ class MagicPush:
         now = time.time()
         if rule["kind"] == "change":
             pending = self._pending.pop(rule_id, None)
-            self._save()
+            self._save(SAVE_PENDING)
             if pending and state.state == pending["new"]:
                 self._fire(rule, state, now, old=pending["old"])
             return
@@ -1265,7 +1275,11 @@ class MagicPush:
         rt = self.runtime(rule_id)
         since, fired = rt["since"] or now, rt["fired"]
         self._reset(rule_id)
-        self._save_now()
+        # Ohne Meldung gibt es nichts, was ein Absturz vergessen lassen dürfte: nicht bei jedem Zurückfallen unter die Schwelle sofort schreiben
+        if fired:
+            self._save_now()
+        else:
+            self._save()
         if fired and rule["recover"]:
             ctx = self._context(rule, state, since=since, now=now)
             title = render(rule["recover_message"], ctx)

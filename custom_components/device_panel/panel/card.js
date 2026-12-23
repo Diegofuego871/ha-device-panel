@@ -4,11 +4,60 @@
  * Die Karten laufen in der Oberfläche von Home Assistant (nicht im iframe des Panels) und lesen nur den Sensor "Verfügbarkeit"
  * (summary._availability): kein WebSocket-Befehl des Panels, kein Token. Das Panel verlangt Administratorrechte, die Karten nicht;
  * darum steht darin nur, was auch die Sensoren zeigen (Zahlen, Zeiten, Namen der ausgefallenen Geräte). Aussehen und Texte kommen aus
- * styles.js und strings.js des Panels, damit Karte und Panel gleich aussehen.
+ * styles.js und strings.js des Panels, damit Karte und Panel gleich aussehen. Home Assistant lädt diese Datei auf jeder Seite, auch ohne eine
+ * Karte: Texte und Stile (rund 800 KB) kommen darum erst, wenn eine Karte gebaut wird (seit 2.268.0); hier steht nur, was die Auswahl der Karten braucht.
  */
 
 const V = new URL(import.meta.url).search;
-const [{ STRINGS, pickLang }, { PANEL_CSS }] = await Promise.all([import(`./strings.js${V}`), import(`./styles.js${V}`)]);
+// Dieselben Texte wie in strings.js (tests/test_dashboard_card.py vergleicht sie)
+const META = {
+  de: {
+    cardAvailName: "Device Panel: Verfügbarkeit",
+    cardAvailDesc: "Wie viele Geräte gerade online sind, mit Durchschnitt der letzten 24 Stunden.",
+    cardOfflineName: "Device Panel: Gerade ausgefallen",
+    cardOfflineDesc: "Wie viele Geräte gerade ausgefallen sind, dazu pausierte Geräte und Warnungen.",
+    cardAllName: "Device Panel: Übersicht",
+    cardAllDesc: "Verfügbarkeit, ausgefallene Geräte und der Ausfall-Puls der letzten 24 Stunden.",
+    cardEntity: "Sensor \"Verfügbarkeit\" von Device Panel",
+  },
+  en: {
+    cardAvailName: "Device Panel: Availability",
+    cardAvailDesc: "How many devices are online right now, with the average of the last 24 hours.",
+    cardOfflineName: "Device Panel: Offline right now",
+    cardOfflineDesc: "How many devices are offline right now, plus paused devices and warnings.",
+    cardAllName: "Device Panel: Overview",
+    cardAllDesc: "Availability, offline devices and the outage pulse of the last 24 hours.",
+    cardEntity: "Device Panel sensor \"Availability\"",
+  },
+};
+// Wie pickLang in strings.js
+function pickLang(hass) {
+  const lang = String((hass && (hass.locale?.language || hass.language)) || "en").toLowerCase();
+  return lang === "de" || lang.startsWith("de-") ? "de" : "en";
+}
+
+let STRINGS = null;
+let sheets = null; // Stile als geteilte Blätter: alle Karten der Seite nutzen dieselben, statt 330 KB je Karte
+let css = "";
+let loading = null;
+let tries = 0;
+function assets() {
+  // Nach einem Fehler mit anderer Adresse: manche Browser merken sich den fehlgeschlagenen Import
+  const q = tries ? `${V || "?"}&r=${tries}` : V;
+  loading ||= Promise.all([import(`./strings.js${q}`), import(`./styles.js${q}`)]).then(([strings, styles]) => {
+    css = `${styles.PANEL_CSS}${CARD_CSS}`;
+    try {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(css);
+      sheets = [sheet];
+    } catch {
+      sheets = null; // ältere Browser: eigenes <style> je Karte
+    }
+    STRINGS = strings.STRINGS;
+  });
+  return loading;
+}
+const RETRY_MS = 15000;
 
 const PANEL_PATH = "/device-panel";
 const DOCS = "https://github.com/Diegofuego871/ha-device-panel#dashboard-cards";
@@ -97,7 +146,7 @@ class DevicePanelBaseCard extends HTMLElement {
     super();
     this.attachShadow({ mode: "open" });
     // Stile einmal: sie sind gross, nur der Inhalt wird neu gezeichnet. Tippen und Tasten einmal an der Wurzel (nicht je Kachel und Zeichnung)
-    this.shadowRoot.innerHTML = `<style>${PANEL_CSS}${CARD_CSS}</style><div class="body"></div><dialog class="discard-dlg pause-dlg"></dialog>`;
+    this.shadowRoot.innerHTML = `<div class="body"></div><dialog class="discard-dlg pause-dlg"></dialog>`;
     this._dlg = this.shadowRoot.querySelector("dialog");
     this._dlg.addEventListener("click", (ev) => this._onDialogClick(ev));
     this._dlg.addEventListener("change", (ev) => {
@@ -136,7 +185,7 @@ class DevicePanelBaseCard extends HTMLElement {
   }
 
   static getConfigForm() {
-    const t = (k) => STRINGS[docLang()][k];
+    const t = (k) => META[docLang()][k];
     return {
       schema: [{ name: "entity", selector: { entity: { domain: "sensor", integration: "device_panel" } } }],
       computeLabel: (schema) => (schema.name === "entity" ? t("cardEntity") : schema.name),
@@ -468,9 +517,32 @@ class DevicePanelBaseCard extends HTMLElement {
     }
   }
 
+  // Texte und Stile holen, dann zeichnen; ohne Verbindung etwas später noch einmal
+  async _prepare() {
+    if (this._preparing) return;
+    this._preparing = true;
+    try {
+      await assets();
+      if (sheets) this.shadowRoot.adoptedStyleSheets = sheets;
+      else this.shadowRoot.prepend(Object.assign(document.createElement("style"), { textContent: css }));
+      this._styled = true;
+      this._draw();
+    } catch {
+      if (loading) tries += 1;
+      loading = null;
+      setTimeout(() => this.isConnected && this._draw(), RETRY_MS);
+    } finally {
+      this._preparing = false;
+    }
+  }
+
   _draw() {
     const hass = this._hass;
     if (!hass) return;
+    if (!this._styled) {
+      this._prepare();
+      return;
+    }
     const id = this._config.entity || findEntity(hass);
     const st = id ? hass.states[id] : null;
     const a = st && st.state !== "unavailable" && st.state !== "unknown" && Number.isFinite(Number(st.state)) ? { ...st.attributes, share: Number(st.state) } : null;
@@ -532,10 +604,10 @@ for (const [type, cls] of CARDS) {
     window.customCards.push({
       type,
       get name() {
-        return STRINGS[docLang()][cls.nameKey];
+        return META[docLang()][cls.nameKey];
       },
       get description() {
-        return STRINGS[docLang()][cls.descKey];
+        return META[docLang()][cls.descKey];
       },
       preview: true,
       documentationURL: DOCS,

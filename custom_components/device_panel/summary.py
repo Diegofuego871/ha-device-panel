@@ -1,7 +1,7 @@
 """
 Eigene Entitäten (seit 2.122.0): Zahlen und Zustände des Panels für Automationen und Dashboards.
 
-Ein Koordinator rechnet alle 30 Sekunden aus derselben Liste wie das Panel (async_list_devices) nach, wie viele Geräte aktiv, ausgeblendet,
+Ein Koordinator rechnet alle 30 Sekunden aus derselben Liste wie das Panel (async_shared_list) nach, wie viele Geräte aktiv, ausgeblendet,
 ausgefallen oder in Warnung sind und so weiter. Die Entitäten schreiben nur bei Änderung in den Recorder. Die Zählung der Warnungen folgt
 dem Panel (devWarn): instabil, Batterie niedrig, schwacher Empfang oder keine Daten, ohne Ausfälle; deaktivierte und nicht überwachte Geräte zählen nicht.
 
@@ -26,7 +26,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from . import activity
 from .const import CONF_EXCLUDE_DEVICES, DATA_AVAILABILITY, DATA_STATUS, DOMAIN, STORAGE_VERSION
-from .devices import async_list_devices, signal_limit, signal_weak
+from .devices import async_list_devices, async_shared_list, signal_limit, signal_weak
 from .options_api import effective
 
 _LOGGER = logging.getLogger(__name__)
@@ -122,9 +122,9 @@ def _availability(listing: dict[str, Any], active: list[dict[str, Any]]) -> dict
     }
 
 
-async def async_summary(hass: HomeAssistant, ack_at: float = 0.0) -> dict[str, Any]:
-    """Alle Werte der Entitäten; jede Zahl mit den Namen der betroffenen Geräte."""
-    listing = await async_list_devices(hass, hass.data.get(DATA_AVAILABILITY))
+async def async_summary(hass: HomeAssistant, ack_at: float = 0.0, *, shared: bool = False) -> dict[str, Any]:
+    """Alle Werte der Entitäten; jede Zahl mit den Namen der betroffenen Geräte. shared: eine wenige Sekunden alte Liste genügt (Takt)."""
+    listing = await async_shared_list(hass) if shared else await async_list_devices(hass, hass.data.get(DATA_AVAILABILITY))
     devices = listing["devices"]
     active = [d for d in devices if not d["disabled"] and not d["unmonitored"]]
     groups: dict[str, list[dict[str, Any]]] = {
@@ -179,7 +179,7 @@ class SummaryCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.ack_at = float(stored["ack_at"])
 
     async def _async_update_data(self) -> dict[str, Any]:
-        return await async_summary(self.hass, self.ack_at)
+        return await async_summary(self.hass, self.ack_at, shared=True)
 
     async def async_acknowledge(self) -> None:
         """Fehler quittieren: der Zähler beginnt bei null, das Log bleibt unberührt."""

@@ -577,3 +577,13 @@ auftritt (HA-Frontend, nicht das Panel).
   Abgleich bleibt, weil Fokus, Scrollposition und laufende Animationen erhalten bleiben. Dabei: Formularwerte aus dem neuen HTML übernehmen (wie innerHTML), `lastHtml`
   der abgeglichenen Elemente löschen (Teil-Updates wie `_paintSeen` schreiben sonst nicht neu), ein verschachtelter Aufruf (blur beim Entfernen) erst danach. Von
   Skripten eingefügte Elemente (Kapsel `.seg-pill`) nur dort stehen lassen, wo sie hingehören: Der Abgleich macht aus einer Leiste auch einmal eine Kachel.
+
+- **Escape und `preventDefault` auf "cancel"** (2.268.0): Chromium lässt es nur einmal je Bedienung zu; das nächste Escape schliesst das Fenster ohne Rückfrage. Darum fängt das Panel
+  die Taste ab (`_escape`). Die Zurück-Geste am Handy schliesst weiterhin selbst: jedes Fenster mit eigenem Stand braucht einen "close"-Hörer, der aufräumt.
+- **Datums- und Zeitfelder melden "change" bei jeder Ziffer** (Chromium), mit leerem Wert oder Jahren wie 0002. Im Handler nie das Feld neu bauen, Jahre vor 2000 als unvollständig
+  behandeln. `activeElement` hilft dabei nicht immer: beim Sprung von Tag zu Monat hat kurz kein Element den Fokus.
+- **Nach einem `await` nie den ganzen Entwurf leeren:** nur, was gesendet wurde, gilt als gespeichert.
+- **Daten des Benutzers gehören mehreren offenen Panels:** vor dem Schreiben den Stand von HA lesen und nur die eigenen Änderungen dazugeben.
+- **Lebenszeichen und Protokoll in getrennten Dateien:** das Lebenszeichen darf nicht neuer sein als der letzte gespeicherte Stand, sonst gilt nach einem Absturz ein alter Zustand weiter.
+- **Nachschlagen einer Integration nie abbrechen:** `async_get_integration` abgebrochen lässt in HA eine Future für immer offen; mit `asyncio.shield` aufrufen.
+- **Im Test mit `freezer` steht auch die Uhr des Event Loops:** Zeitlimits laufen nur mit `freezer.tick` ab.

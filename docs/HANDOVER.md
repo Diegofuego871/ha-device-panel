@@ -3,6 +3,15 @@
 Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
 `CLAUDE.md`, `docs/CONCEPT.md`, `docs/LEARNINGS.md`, `docs/DESIGN.md`.
 
+## Stand (2.268.0, zweiter Teil des Reviews)
+
+- Nutzer: aus dem Bericht alles umsetzen ausser SEC-B2-01 und SEC-B1-02 (verworfen, nicht wieder vorschlagen), alles in einem Paket. Gerätewechsel mit offenen Änderungen: Rückfrage statt still verwerfen.
+- Backend: `renames.py` (umbenannte Entitäten), `quiet.py`/`backup_alert.py`/`magic.py` warten auf Start und Push-Ziele, `routines.py` (`_stopped`, `planned`, `adopt`), `charge.py` `_live_token_gone` (weggewischte Live-Aktivität am fehlenden Token; core#183255 ist weiterhin offen, die Lösung wirkt mit und ohne).
+- Geteilte Liste: `devices.async_shared_list` (5 s, WS `list_devices` mit `shared: true`); das Panel sendet `shared` nur im Takt, nach `_fetch(true)` nicht. Das geteilte Ergebnis nie verändern.
+- Ablagen: `availability_alive` (Lebenszeichen, reicht nie über das gespeicherte Protokoll hinaus: `_unsaved`), `signal_recent` (24 Std., alle 15 Min.) neben `signal` (lang, alle 6 Std.); beim Laden zusammengeführt. Steht in `signal` noch `blocks`, ist es die alte Form und gilt allein. `thin_via` ab `VIA_MAX` Wechseln.
+- Panel: `_escape` gibt dem obersten Fenster sein `cancel`, `mergeIds`/`mergeFields` für Benutzerdaten, `_openWork`, `setTable`/`morphRow` (nur geänderte Zeilen), `card.js` lädt Texte und Stile erst mit einer Karte. Suiten `dataloss-e2e`, `perf-e2e`; Tests `test_lost_messages`, `test_routine_runs`, `test_performance`.
+- Offen: die übrigen Befunde (überwiegend "Niedrig") liegen im Bericht beim Nutzer.
+
 ## Stand (2.267.2, Korrekturen aus dem vollständigen Review)
 
 - Nutzer: vollständiges Review (Performance, Security, Logik, Altlasten) mit unabhängiger Gegenprüfung. Behoben ist, was im Normalbetrieb nichts ändert (Commits "review: ID …"), dazu auf seine Freigabe vier Fehler mit sichtbarer Wirkung: `availability.py` (`watch` überschrieben), `push.py` (`conn_usb`), `routines.py` (`_release_stuck`), `routine-trigger.js` (Komma bei "ist", nur für Entitäten mit Zahl).

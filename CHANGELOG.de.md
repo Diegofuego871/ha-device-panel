@@ -7,6 +7,43 @@ Alle nennenswerten Änderungen an dieser Integration stehen in dieser Datei.
 Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionsnummern folgen [Semantic Versioning](https://semver.org/lang/de/).
 
+## [2.268.0] - 2026-12-23
+
+Der zweite Teil des vollständigen Reviews: verlorene Meldungen, Routinen, die doppelt oder gar nicht liefen, verschwundene Eingaben, dazu deutlich weniger Last für Home Assistant.
+
+### Geändert
+
+- **Ein anderes Gerät öffnen mit ungespeicherten Änderungen fragt nach:** Tippst du auf eine Meldung zu Gerät B, während Gerät A mit Änderungen, einem angefangenen Umbenennen oder einem offenen Assistenten offen ist, kommt jetzt "Änderungen verwerfen?". Bisher gingen die Änderungen verloren oder gehörten zum falschen Gerät.
+- **Sichern:** Dialog und Handbuch sagen jetzt, dass der Bereich "Meldungen und Überwachung" die Ping-Adressen deiner HealthCheck-Dienste enthält. Wer eine Adresse kennt, kann Lebenszeichen fälschen. Hast du eine solche Datei schon weitergegeben, erneuere die Adressen beim Dienst.
+- **Weniger Last für Home Assistant:** Offene Panels und die eigenen Entitäten teilen sich die Geräteliste bis zu 5 Sekunden, statt sie jeder für sich zu rechnen, und die Rechnung ist schneller. Nach einer eigenen Änderung bekommt das Panel weiterhin den Stand von jetzt.
+- **Weniger Schreiben auf die Platte:** Der Verfügbarkeits-Verlauf wird nur bei einer Änderung geschrieben (eine kleine Datei hält das Lebenszeichen), der Empfangsverlauf ist in eine kleine und eine grosse Datei geteilt, und eine Regel in Magic Push schreibt nicht mehr jedes Mal, wenn ein Wert ohne Meldung unter die Schwelle fällt.
+- **Weg des Empfangs ("Verbunden über"):** Ein Gerät, das den Empfänger sehr oft wechselt (mehr als 1000 Wechsel), wird mit dem Alter gröber gespeichert: 7 Tage jeder Wechsel, danach der überwiegende Empfänger je Stunde, nach 31 Tagen je Tag. Die Grenze in MB erfasst jetzt auch den Weg; ein solches Gerät verdrängt nicht mehr die Verläufe aller anderen.
+- **Weniger Arbeit im Browser:** Die Tabelle erneuert nur geänderte Zeilen, das Fenster "Status" lädt die Einstellungen nur für ihren Reiter, und die Dashboard-Karten laden Texte und Stile (rund 800 KB) nur auf Seiten mit einer Karte.
+
+### Behoben
+
+- **Verlorene Meldungen:** Ein Gerät, das während des Neuladens der Integration zurückkommt, gilt nicht mehr weiter als ausgefallen. Meldungen beim Start von Home Assistant (Ruhezeit, Backup, Erinnerungen) warten, bis die Handys angemeldet sind. "Pausieren bis wieder online" übersteht einen Neustart, und ein Ausfall vor einer Pause bis zu einem Datum wird nicht mehr mit dem danach zusammengezählt.
+- **Magic Push:** "Quittieren" hält die nächste Meldung nicht mehr auf, und eine Erinnerung, die während eines Neustarts fällig wird, kommt nach.
+- **Umbenannte Entitäten:** Benennst du eine Entität in Home Assistant um, ziehen Magic Push, Auslöser von Routinen und ausgeschlossene Lebenszeichen nach. Bisher verstummten sie.
+- **Batterie:** Bei mehreren Batterie-Sensoren an einem Gerät zählt überall der tiefste Stand, und der Schutz vor Messfehlern greift auch nach langer Zeit ohne Änderung. Nach einer Pause der Überwachung wird das Laden wieder beobachtet. Ein Update wird nicht mehr doppelt gemeldet, wenn seine Entität kurz nicht verfügbar war.
+- **Live-Aktivität (iPhone):** Wischst du sie weg, bleibt sie bis zum nächsten Laden weg. Home Assistant meldet das noch nicht, das Panel erkennt es selbst. Wegwischen in der ersten Minute wird nicht erkannt, und bei einer Gruppe zählt die ganze Gruppe.
+- **Routinen:** Mit mehreren Geräten schaltet der nächste Lauf nicht mehr nur das zuletzt gescheiterte. Bearbeiten während eines Laufs wird nicht mehr überschrieben, Neuladen während eines Laufs führt nicht mehr zu doppeltem Schalten, ein hängender Push hält nicht mehr alle Routinen auf, und die Schalter und Knöpfe in Home Assistant wirken auch nach einem Neustart des Teils "Routinen".
+- **Änderungen während des Speicherns:** Was du an einem Gerät oder in den Einstellungen änderst, während das Speichern noch läuft, bleibt offen, statt zu verschwinden.
+- **Favoriten, Ansicht und Lieblings-Routinen:** Mehrere offene Geräte (Computer, Handy) überschreiben sich die Änderungen nicht mehr.
+- **Routine-Assistent:** "Zurück" und "Weiter" auf der Seite "Gerät" verwerfen Geräte, Uhrzeit und Namen nicht mehr.
+- **Einrichtungsassistent:** Geräte und Updates, die seit dem Zwischenstand dazukamen, folgen deinen Einstellungen, statt ausgeschaltet zu werden.
+- **Escape:** Mehrmals gedrückt schliesst es ein Fenster mit ungespeicherten Änderungen nicht mehr ohne Rückfrage.
+- **Uhrzeit und Datum am Computer tippen:** geht in Magic Push ("Von bis"), im Protokoll und in der Dashboard-Karte.
+- **Geräte-Update:** Lässt es sich nicht starten, steht der Grund da.
+- **Matter-Geräte** behalten nach einer gescheiterten Abfrage ihre Verbindungsart (Thread oder WLAN); nach 5 Minuten folgt ein neuer Versuch.
+- **Listen in den Einstellungen:** Die Suche nach Wörtern wie "Matter" filtert wieder. Die Vorschauen der Meldungen haben wieder das vorgesehene Aussehen. Die Suche in der Batterie-Bibliothek zeigt nach dem Einschalten nicht mehr eine Minute lang "ausgeschaltet".
+- **Rückgängig nach dem Wiederherstellen** behält Regeln und Routinen, deren Entität gerade fehlt. "Danach Home Assistant neu starten" in der App "Updates" bleibt an, wenn ein Update erneut versucht wird.
+- **Ältere Versionen von Home Assistant (2024.12 bis 2025.5):** Die Aktion "Überwachung pausieren" und das Sichern der Benutzerdaten funktionieren.
+
+### Sicherheit
+
+- **Entfernen der Integration** löscht jetzt alle ihre Dateien, auch die mit den geheimen Ping-Adressen.
+
 ## [2.267.2] - 2026-12-23
 
 Korrekturen aus einem vollständigen Review der Integration: verlorene Ausfall-Meldungen, hängende Routinen und weniger Last für Home Assistant.
@@ -7075,6 +7112,7 @@ Erste Vorabversion.
   GitHub Actions für die Prüfungen von HACS und hassfest sowie die Tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.268.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.268.0
 [2.267.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.267.2
 [2.267.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.267.1
 [2.267.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.267.0

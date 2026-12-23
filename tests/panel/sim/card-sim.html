@@ -54,8 +54,11 @@ const hass = { themes: { darkMode: (q.get("theme") || "light") === "dark" }, sta
 const root = document.createElement("home-assistant");
 root.hass = hass;
 document.body.append(root);
-import("/device_panel/panel/card.js?v=1").then(() => {
-  for (const id of ["a", "o", "all"]) { const el = document.getElementById(id); el.setConfig({}); el.hass = hass; }
+import("/device_panel/panel/card.js?v=1").then(async () => {
+  const cards = ["a", "o", "all"].map((id) => document.getElementById(id));
+  for (const el of cards) { el.setConfig({}); el.hass = hass; }
+  // Texte und Stile holt die erste Karte nach (card.js): bereit ist die Seite erst, wenn alle gezeichnet sind
+  while (!cards.every((el) => el.shadowRoot.querySelector(".body > *"))) await new Promise((ok) => setTimeout(ok, 20));
   window.__ready = true;
 }).catch((e) => { window.__err = String(e); });
 </script>

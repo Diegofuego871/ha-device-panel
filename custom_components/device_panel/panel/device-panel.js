@@ -13,7 +13,7 @@
  */
 
 const MODULE_VERSION = new URL(import.meta.url).search;
-const [{ escape, MDI, mdiPath, mdi }, { initSeg }, { STRINGS, pickLang }, { PANEL_CSS }, { MagicPush }, { RoutineUi, DOMAIN_EMOJI }, { AppLauncher }, { StatusUi }, { ProtocolUi }, { WizardUi }, { UpdApp }, { ChargesUi }, { LearnUi }, { HealthCheckUi }, { HealthLogUi }, { RecipientGroupsUi }, { targetRows, optionsHtml }, { lastHtml, morphInto, isMorphing, setInner }] = await Promise.all([
+const [{ escape, MDI, mdiPath, mdi }, { initSeg }, { STRINGS, pickLang }, { PANEL_CSS }, { MagicPush }, { RoutineUi, DOMAIN_EMOJI }, { AppLauncher }, { StatusUi }, { ProtocolUi }, { WizardUi }, { UpdApp }, { ChargesUi }, { LearnUi }, { HealthCheckUi }, { HealthLogUi }, { RecipientGroupsUi }, { targetRows, optionsHtml }, { lastHtml, morphInto, morphRow, isMorphing, setInner }] = await Promise.all([
   import(`./icons.js${MODULE_VERSION}`),
   import(`./seg.js${MODULE_VERSION}`),
   import(`./strings.js${MODULE_VERSION}`),
@@ -182,6 +182,25 @@ function setHtml(el, html) {
     return true;
   }
   morphInto(el, html);
+  syncBeats(el.getRootNode?.(), running ? el : null);
+  return true;
+}
+
+// Die Geräteliste als Tabelle (seit 2.268.0): parts = { frame, rows } aus _tableHtml, frame = alles ausser den Zeilen. Blieb der Rahmen gleich, werden nur die
+// Zeilen angefasst, deren HTML sich geändert hat; sonst müsste der Browser bei jeder Abfrage die ganze Tabelle lesen und vergleichen (bei 500 Geräten über 1 MB).
+const tableParts = new WeakMap();
+function setTable(el, html, parts) {
+  const prev = tableParts.get(el);
+  const same = prev && parts && !isMorphing(el) && lastHtml.get(el) === prev.html && prev.frame === parts.frame && prev.rows.length === parts.rows.length;
+  const trs = same && prev.html !== html ? el.querySelector("tbody")?.rows : null;
+  if (parts) tableParts.set(el, { ...parts, html });
+  else tableParts.delete(el);
+  if (!trs || trs.length !== parts.rows.length) return setHtml(el, html);
+  const list = [...trs];
+  const at = parts.rows.map((row, i) => (row === prev.rows[i] ? -1 : i)).filter((i) => i >= 0);
+  const running = at.some((i) => /has-dot/.test(parts.rows[i])) && (el.getAnimations?.({ subtree: true }) || []).some((a) => BEAT_RE.test(a.animationName || "") && beatAligned(a) && a.effect?.getComputedTiming().progress != null);
+  for (const i of at) morphRow(list[i], parts.rows[i]);
+  lastHtml.set(el, html);
   syncBeats(el.getRootNode?.(), running ? el : null);
   return true;
 }
@@ -710,8 +729,13 @@ function hue(text) {
 
 // Verfügbarkeit 24 Std. als Streifen: 0 online, 1 Unterbruch, 2 keine Daten.
 function stripSvg(strip) {
-  const rects = strip.map((v, i) => `<rect x="${i * 2}" y="0" width="1.4" height="14" rx=".5" class="s${v}"/>`).join("");
-  return `<svg class="strip" width="${strip.length * 2}" height="14" viewBox="0 0 ${strip.length * 2} 14" aria-hidden="true">${rects}</svg>`;
+  // Je Zustand ein Pfad mit allen seinen Balken (senkrechte Striche) statt ein Rechteck je Balken: höchstens 3 statt 48 Elemente je Gerät
+  const bars = ["", "", ""];
+  strip.forEach((v, i) => {
+    if (bars[v] !== undefined) bars[v] += `M${(i * 2 + 0.7).toFixed(1)} .5v13`;
+  });
+  const paths = bars.map((d, v) => (d ? `<path class="s${v}" d="${d}"/>` : "")).join("");
+  return `<svg class="strip" width="${strip.length * 2}" height="14" viewBox="0 0 ${strip.length * 2} 14" aria-hidden="true">${paths}</svg>`;
 }
 
 // Verbindungsarten [[Art, Anzahl], …] in der eingestellten Reihenfolge
@@ -2237,7 +2261,17 @@ class DevicePanel extends HTMLElement {
     const seen = this._changes || 0;
     const stale = () => (this._changes || 0) !== seen;
     try {
-      const result = await this._callWithTimeout({ type: "device_panel/list_devices" });
+      // Im Takt genügt eine wenige Sekunden alte Liste, die sich alle offenen Panels teilen; nach einer eigenen Änderung nur der Stand von jetzt
+      const msg = { type: "device_panel/list_devices" };
+      const result = await (seen === (this._freshChanges || 0) && !this._noShared
+        ? this._callWithTimeout({ ...msg, shared: true }).catch((err) => {
+            // Zwischen Update und Neustart von Home Assistant läuft noch das alte Backend, das "shared" ablehnt: dann wie bisher fragen
+            if (err?.code !== "invalid_format") throw err;
+            this._noShared = true;
+            return this._callWithTimeout(msg);
+          })
+        : this._callWithTimeout(msg));
+      this._freshChanges = seen;
       if (stale()) return;
       // Gleiche Daten wie bei der letzten Abfrage (nur die Serverzeit ist neu): das Zeichnen danach entfällt (seit 2.204.1). Die Liste zeichnet sich
       // ohnehin alle 30 s für die Dauern neu; eine Änderung durch den Benutzer (changed) oder ein Wechsel aus Fehler oder Offline zeichnet immer.
@@ -3496,7 +3530,9 @@ class DevicePanel extends HTMLElement {
     setHtml(root.querySelector(".viewline"), this._loading || !this._narrowQuery.matches ? "" : this._viewLineHtml());
     this._syncSticky();
     const rows = all.filter((d) => this._matches(d));
-    setHtml(root.querySelector(".list"), this._listHtml(rows));
+    this._tableParts = null;
+    const listHtml = this._listHtml(rows);
+    setTable(root.querySelector(".list"), listHtml, this._tableParts);
     if (this._areaOpen) {
       this._renderAreaList();
       this._placeAreas();
@@ -4414,19 +4450,17 @@ class DevicePanel extends HTMLElement {
     const areaSub = !keys.includes("area");
     const chargingView = this._chargingView();
     const span = keys.length + 1;
-    const body = this._groups(rows)
-      .map(([cls, title, hint, list]) =>
-        (title == null ? "" : `<tr class="grp ${cls}"><td colspan="${span}"><span class="gl">${escape(title)} · ${list.length}${hint ? ` <small>${escape(hint)}</small>` : ""}</span></td></tr>`) +
-        list
-          .map(
-            (d) => `<tr class="dev ${d.online === false ? "off" : d.online && d.flaky ? "flaky" : ""}" data-open="${escape(d.id)}" tabindex="0">
+    const lines = this._groups(rows).flatMap(([cls, title, hint, list]) => [
+      ...(title == null ? [] : [`<tr class="grp ${cls}"><td colspan="${span}"><span class="gl">${escape(title)} · ${list.length}${hint ? ` <small>${escape(hint)}</small>` : ""}</span></td></tr>`]),
+      ...list.map(
+        (d) => `<tr class="dev ${d.online === false ? "off" : d.online && d.flaky ? "flaky" : ""}" data-open="${escape(d.id)}" tabindex="0">
             <td><div class="nc">${this._avatar(d)}<div>${escape(d.name)}${this._newTagHtml(d)}${this._overrideHtml(d)}${this._chargingPillHtml(d)}${chargingView ? this._chargingInfoHtml(d) : areaSub && d.area ? `<span class="sub">${escape(d.area)}</span>` : ""}</div></div></td>
             ${keys.map((k) => `<td>${cell[k](d)}</td>`).join("")}</tr>`
-          )
-          .join("")
-      )
-      .join("");
-    return `<div class="tcard"><table>${head}<tbody>${body}</tbody></table></div>`;
+      ),
+    ]);
+    // Rahmen und Zeilen getrennt für setTable: es gleicht nur die geänderten Zeilen ab
+    this._tableParts = { frame: head, rows: lines };
+    return `<div class="tcard"><table>${head}<tbody>${lines.join("")}</tbody></table></div>`;
   }
 
   // Eine Angabe auf der Karte (Handy); leer, wenn das Gerät sie nicht hat.

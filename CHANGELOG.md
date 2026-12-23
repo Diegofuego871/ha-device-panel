@@ -7,6 +7,43 @@ All notable changes to this integration are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.268.0] - 2026-12-23
+
+The second part of the complete review: notifications that got lost, routines that ran twice or not at all, unsaved input that vanished, and clearly less load on Home Assistant.
+
+### Changed
+
+- **Opening another device with unsaved changes asks first:** tapping a notification for device B while device A is open with changes, an unfinished rename or an open assistant now asks "Discard changes?". Before, the changes were lost or belonged to the wrong device.
+- **Backup:** the dialog and the manual now say that the section "Notifications and monitoring" contains the ping addresses of your HealthCheck services. Anyone who knows an address can fake signs of life. If you have already passed on such a file, renew the addresses at the service.
+- **Less load on Home Assistant:** open panels and the own entities share the device list for up to 5 seconds instead of each calculating it, and it is calculated faster. After a change of your own the panel still gets the present state.
+- **Fewer writes to disk:** the availability history is written only when something changed (a small file holds the sign of life), the signal history is split into a small and a large file, and a rule in Magic Push no longer writes every time a value drops below the threshold without a notification.
+- **Path of the signal ("Connected via"):** a device that changes its receiver very often (more than 1000 changes) is stored more coarsely with age: every change for 7 days, then the predominant receiver per hour, after 31 days per day. The limit in MB now covers the path too, so that one such device no longer pushes out the histories of all others.
+- **Less work in the browser:** the table updates only rows that changed, the status window loads the settings only for their tab, and the dashboard cards load their texts and styles (about 800 KB) only on pages with a card.
+
+### Fixed
+
+- **Lost notifications:** a device that comes back while the integration reloads is no longer considered offline. Notifications at the start of Home Assistant (quiet hours, backup, reminders) wait until the phones are registered. "Pause until online again" survives a restart, and an outage before a pause until a date is no longer merged with the one after it.
+- **Magic Push:** "Acknowledge" no longer blocks the next notification, and a reminder that becomes due during a restart is made up for.
+- **Renamed entities:** if you rename an entity in Home Assistant, Magic Push, triggers of routines and excluded signs of life follow. Before, they went silent.
+- **Battery:** with several battery sensors on one device the lowest level counts everywhere, and the protection against false readings also works after a long time without a change. After a pause of monitoring, charging is watched again. An update is no longer reported twice after its entity was unavailable.
+- **Live Activity (iPhone):** if you swipe it away, it stays away until the next charge. Home Assistant does not report this yet; the panel notices it by itself. Swiping it away within the first minute is not detected, and for a group the whole group counts.
+- **Routines:** with several devices the next run no longer switches only the one that failed last. Editing during a run is no longer overwritten, reloading during a run no longer leads to double switching, a push that hangs no longer stops all routines, and the switches and buttons in Home Assistant keep working after restarting the part "Routines".
+- **Changes during saving:** what you change in a device or in the settings while saving is still running stays open instead of vanishing.
+- **Favourites, view and favourite routines:** several open devices (computer, phone) no longer overwrite each other's changes.
+- **Routine assistant:** "Back" and "Next" on the page "Device" no longer discard the devices, the time and the name.
+- **Setup assistant:** devices and updates added since the saved draft follow your settings instead of being switched off.
+- **Escape:** pressing it repeatedly no longer closes a window with unsaved changes without asking.
+- **Typing time and date on the computer:** works in Magic Push ("From to"), in the log and in the dashboard card.
+- **Device update:** if the update cannot be started, the reason is shown.
+- **Matter devices** keep their connection (Thread or Wi-Fi) after a failed query, which is repeated after 5 minutes.
+- **Lists in the settings:** the search for words such as "Matter" filters again. The previews of notifications have their intended look again. Searching the battery library no longer shows "switched off" for a minute after switching it on.
+- **Undo after restoring a backup** keeps rules and routines whose entity is missing at the moment. "Restart Home Assistant afterwards" in the app "Updates" stays on when an update is tried again.
+- **Older Home Assistant versions (2024.12 to 2025.5):** the action "Pause monitoring" and backing up user data work.
+
+### Security
+
+- **Removing the integration** now deletes all its files, including the one with the secret ping addresses.
+
 ## [2.267.2] - 2026-12-23
 
 Fixes from a complete review of the integration: lost outage notifications, routines that got stuck, and less load on Home Assistant.
@@ -6974,6 +7011,7 @@ First pre-release.
   GitHub Actions for HACS/hassfest validation and tests.
 
 [2.6.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.6.0
+[2.268.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.268.0
 [2.267.2]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.267.2
 [2.267.1]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.267.1
 [2.267.0]: https://github.com/Diegofuego871/ha-device-panel/releases/tag/v2.267.0

@@ -19,7 +19,7 @@ from . import activity
 from .const import DATA_AVAILABILITY, DATA_PROTOCOL, DATA_PUSHLOG, DATA_SIGNAL, DOMAIN
 
 # Dateien, die schon oben gezählt werden (Grösse des JSON, mit Grenze)
-COUNTED = ("availability", "signal", "debug", "push_log")
+COUNTED = ("availability", "signal", "signal_recent", "debug", "push_log")
 # Gruppe je Datei (Schlüssel ohne "device_panel."); alles Unbekannte zählt zu "states"
 GROUPS = {
     "ai": "ai",

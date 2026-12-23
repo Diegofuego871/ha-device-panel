@@ -18,10 +18,12 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
 from homeassistant.loader import async_get_integration
 
 from . import activity, backup, options_api, renames, update_check, updates
 from .availability import RANGES, AvailabilityLog
+from .availability import ALIVE_KEY as ALIVE_STORE_KEY
 from .availability import STORAGE_KEY as AVAILABILITY_STORE_KEY
 from .ai_memory import DATA_KEY as AI_MEMORY_DATA_KEY, STORE_KEY as AI_MEMORY_STORE_KEY
 from . import battery_library
@@ -41,6 +43,7 @@ from .backup_alert import STORE_KEY as BACKUP_ALERT_STORE_KEY
 from .outage import OutageNotifier
 from .quiet import QuietManager
 from .signal_history import RANGES as SIGNAL_RANGES
+from .signal_history import RECENT_KEY as SIGNAL_RECENT_STORE_KEY
 from .signal_history import STORAGE_KEY as SIGNAL_STORE_KEY
 from .net_peak import STORAGE_KEY as NET_PEAKS_STORE_KEY
 from .net_peak import async_setup as async_setup_net_peaks
@@ -168,7 +171,9 @@ from .devices import (
     async_device_detail,
     async_integration_info,
     async_device_overrides,
+    DATA_LIST,
     async_list_devices,
+    async_shared_list,
     async_load_type_overrides,
     async_mark_start,
     async_reset_device_settings,
@@ -447,6 +452,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if (routine_manager := hass.data.pop(DATA_ROUTINES, None)) is not None:
         await routine_manager.async_stop()
     update_check.async_stop_daily(hass)
+    hass.data.pop(DATA_LIST, None)
     if (library := hass.data.pop(battery_library.DATA_KEY, None)) is not None:
         await library.async_stop()
     # Letzte KI-Einschätzungen: bleiben im Speicher, Offenes wird jetzt geschrieben
@@ -474,7 +480,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
         protocol_log = Protocol(hass)
         await protocol_log.async_load()
     await protocol_log.async_remove_all()
-    for key in (AVAILABILITY_STORE_KEY, SILENCE_STORE_KEY, NET_PEAKS_STORE_KEY, DEVICES_STORE_KEY, NOTIFY_STORE_KEY, BATTERY_STORE_KEY, NEW_STORE_KEY, UPDATES_STORE_KEY, CHARGE_STORE_KEY, SIGNAL_STORE_KEY, MAGIC_STORE_KEY, RECIPIENT_GROUPS_STORE_KEY, ROUTINES_STORE_KEY, AI_MEMORY_STORE_KEY, SUMMARY_STORE_KEY, PUSH_STORE_KEY, HEALTHCHECK_STORE_KEY, HEALTHLOG_STORE_KEY, QUIET_STORE_KEY, BACKUP_ALERT_STORE_KEY, update_check.PANEL_STORE_KEY):
+    for key in (AVAILABILITY_STORE_KEY, ALIVE_STORE_KEY, SIGNAL_RECENT_STORE_KEY, SILENCE_STORE_KEY, NET_PEAKS_STORE_KEY, DEVICES_STORE_KEY, NOTIFY_STORE_KEY, BATTERY_STORE_KEY, NEW_STORE_KEY, UPDATES_STORE_KEY, CHARGE_STORE_KEY, SIGNAL_STORE_KEY, MAGIC_STORE_KEY, RECIPIENT_GROUPS_STORE_KEY, ROUTINES_STORE_KEY, AI_MEMORY_STORE_KEY, SUMMARY_STORE_KEY, PUSH_STORE_KEY, HEALTHCHECK_STORE_KEY, HEALTHLOG_STORE_KEY, QUIET_STORE_KEY, BACKUP_ALERT_STORE_KEY, update_check.PANEL_STORE_KEY):
         await Store(hass, STORAGE_VERSION, key).async_remove()
     # Gespeicherte Bibliothek der Batterietypen (seit 2.264.0)
     await Store(hass, battery_library.STORE_VERSION, battery_library.STORE_KEY).async_remove()
@@ -646,14 +652,19 @@ async def _ws_quick_state(
     )
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/list_devices"})
+# shared: Abfrage im Takt; ohne es (nach einer Änderung, ältere Panel-Fassungen) kommt immer der Stand von jetzt
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/list_devices", vol.Optional("shared", default=False): bool})
 @websocket_api.require_admin
 @websocket_api.async_response
 async def _ws_list_devices(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
     """Alle Geräte mit Status, Verbindung, Empfang, Batterie und Softwarestand."""
-    result = await async_list_devices(hass, hass.data.get(DATA_AVAILABILITY))
+    if msg["shared"]:
+        # Eigene Kopie: die Felder unten gehören nicht in das geteilte Ergebnis. Die Uhrzeit muss von jetzt sein, das Panel stellt seine Uhr danach
+        result = {**await async_shared_list(hass), "now": dt_util.utcnow().isoformat()}
+    else:
+        result = await async_list_devices(hass, hass.data.get(DATA_AVAILABILITY))
     # Zahl der offenen, startbaren Updates für den Launcher (App "Updates", seit 2.188.0: auch Apps, HACS und Home Assistant)
     result["updates"] = len(update_available(hass))
     # Integrationen, die nach einem Update einen Neustart brauchen (seit 2.254.0): der Punkt am Launcher und die Pille "Neustart" hängen nicht mehr

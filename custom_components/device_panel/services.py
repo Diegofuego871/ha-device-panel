@@ -19,6 +19,7 @@ from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.util import dt as dt_util
 
 from .const import DATA_SUMMARY, DOMAIN, PAUSE_DATE, PAUSE_ONLINE
+from .devices import DATA_LIST
 from .monitor_pause import async_set_pause
 
 SERVICE_PAUSE = "pause_monitoring"
@@ -64,6 +65,7 @@ async def _async_pause(hass: HomeAssistant, call: ServiceCall) -> None:
         await async_set_pause(hass, device_id, {"mode": PAUSE_ONLINE})
     # Die Karten lesen den Sensor: sofort nachrechnen, statt bis zu 30 Sekunden auf den nächsten Durchlauf zu warten
     if (coordinator := hass.data.get(DATA_SUMMARY)) is not None:
+        hass.data.pop(DATA_LIST, None)  # nicht die geteilte Liste von vor der Pause
         await coordinator.async_refresh()
 
 

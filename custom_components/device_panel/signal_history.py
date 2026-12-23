@@ -20,7 +20,6 @@ Zwei Quellen, je nachdem, woher der Wert in der Liste kommt
 
 from __future__ import annotations
 
-import json
 import logging
 import statistics
 import time
@@ -32,6 +31,7 @@ from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.json import json_bytes
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
@@ -59,6 +59,9 @@ from .storage_util import PeriodicSaver
 _LOGGER = logging.getLogger(__name__)
 
 STORAGE_KEY = f"{DOMAIN}.signal"
+# Zwei Dateien (seit 2.268.0): die letzten 24 Std. ändern sich jede Minute und sind klein, der lange Teil (Stunden, Tage, Weg) ist gross und wächst nur
+# langsam. Vorher ging alle 15 Minuten alles zusammen auf die Platte, bei 200 Geräten rund 0.8 GB am Tag.
+RECENT_KEY = f"{DOMAIN}.signal_recent"
 # Zeiträume wie bei der Batterie (seit 2.119.0); ab 90 Tagen zeigt das Fenster Tageswerte statt Stundenwerte
 RANGES = {"24h": 86400, "7d": 7 * 86400, "30d": 30 * 86400, "90d": 90 * 86400, "180d": 180 * 86400, "365d": 365 * 86400}
 DAY_SECONDS = 86400
@@ -77,11 +80,20 @@ KEEP_HOURS = 31 * 86400
 # Seltener als das Verfügbarkeitsprotokoll: ein verlorener Block nach einem
 # Absturz ist verschmerzbar, die Datei ist grösser.
 SAVE_DELAY = 900
+# Der lange Teil: Was seit dem letzten Schreiben dazukam, steht auch in der Datei der letzten 24 Std. und wird beim Laden ergänzt. Der Abstand muss darum
+# deutlich kürzer sein als diese 24 Std.
+LONG_SAVE_DELAY = 6 * 3600
+# Nach dem Vergessen eines Geräts oder einer tieferen Grenze den langen Teil bald schreiben, sonst brächte ein Absturz das Entfernte zurück
+LONG_SAVE_SOON = 60
 # Weg des Bluetooth-Empfangs (seit 2.40.0, Wunsch des Nutzers): über welchen Empfänger (Adapter oder Proxy) ein Gerät gemeldet wird. Gespeichert
 # werden nur die Wechsel [Zeit, Quelle] (None = Lücke: ausgefallen oder nicht empfangen), so lange wie die eingestellte Aufbewahrung. Rückwirkend lässt
 # sich der Weg nicht herstellen, HA speichert ihn nirgends: er füllt sich ab dem Update.
 VIA_KEEP = DEFAULT_SIGNAL_DAYS * 86400  # Standard der Aufbewahrung
 VIA_CHANGES_MAX = 6
+# Obergrenze des Wegs je Gerät (seit 2.268.0): Ein Gerät zwischen zwei ähnlich starken Empfängern wechselt mehrmals je Stunde, das wären über 100'000
+# Wechsel im Jahr. Darüber wird der ältere Teil gröber, wie beim Empfang selbst: nach VIA_FINE je Stunde, nach KEEP_HOURS je Tag der überwiegende Empfänger.
+VIA_MAX = 1000
+VIA_FINE = 7 * 86400
 # Quellen, die nur das Panel aufzeichnet.
 LOGGED = ("zha", "ble", "thread")
 # Glättung (seit 2.111.0): "schwach" und die Anzeige in Liste und Popup richten sich nach dem Median der letzten Minuten, nicht nach dem
@@ -148,13 +160,62 @@ def _hour(blocks: list[list[float]], start: float) -> list[float]:
     return [round(start), round(statistics.median(b[1] for b in blocks), 1), min(b[2] for b in blocks), max(b[3] for b in blocks)]
 
 
+def _dominant(events: list[list[Any]], start: float, end: float, size: int) -> list[list[Any]]:
+    """Weg im Zeitraum start bis end, je Abschnitt von size Sekunden (UTC) der Empfänger mit der längsten Zeit (None = keiner), nur die Wechsel."""
+    out: list[list[Any]] = []
+    i = 0
+    state: str | None = None
+    while i < len(events) and events[i][0] <= start:
+        state = events[i][1]
+        i += 1
+    at = start
+    while at < end:
+        stop = min(end, at - at % size + size)
+        shares: dict[str | None, float] = {}
+        cursor = at
+        while i < len(events) and events[i][0] < stop:
+            shares[state] = shares.get(state, 0.0) + events[i][0] - cursor
+            cursor, state = events[i][0], events[i][1]
+            i += 1
+        shares[state] = shares.get(state, 0.0) + stop - cursor
+        best = max(shares, key=lambda key: shares[key])
+        if not out or out[-1][1] != best:
+            out.append([round(at), best])
+        at = stop
+    return out
+
+
+def thin_via(events: list[list[Any]], now: float) -> list[list[Any]]:
+    """Über VIA_MAX Wechseln den älteren Teil verdichten; sonst bleibt der Weg, wie er ist."""
+    if len(events) <= VIA_MAX:
+        return events
+    fine = now - VIA_FINE
+    fine -= fine % HOUR_SECONDS
+    coarse = now - KEEP_HOURS
+    coarse -= coarse % DAY_SECONDS
+    first = events[0][0]
+    out: list[list[Any]] = []
+    for start, end, size in ((first, min(coarse, fine), DAY_SECONDS), (max(first, coarse), fine, HOUR_SECONDS)):
+        for event in _dominant(events, start, end, size) if start < end else ():
+            if not out or out[-1][1] != event[1]:
+                out.append(event)
+    # Der jüngere Teil unverändert; was an der Grenze gilt, muss dort stimmen
+    rest = [e for e in events if e[0] > fine]
+    before = next((e[1] for e in reversed(events) if e[0] <= fine), None)
+    if first <= fine and (not out or out[-1][1] != before):
+        out.append([round(fine), before])
+    return out + rest
+
+
 class SignalLog:
     """Eigene Aufzeichnung des Empfangs für Geräte ohne Sensor (ZHA, Bluetooth)."""
 
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
         self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, STORAGE_KEY)
-        self._saver = PeriodicSaver(self._store, self.data, SAVE_DELAY)
+        self._saver = PeriodicSaver(self._store, self._long_data, LONG_SAVE_DELAY)
+        self._recent_store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, RECENT_KEY)
+        self._recent_saver = PeriodicSaver(self._recent_store, self._recent_data, SAVE_DELAY)
         self._kind: dict[str, str] = {}
         self._blocks: dict[str, list[list[float]]] = {}
         self._hours: dict[str, list[list[float]]] = {}
@@ -186,7 +247,15 @@ class SignalLog:
         except Exception as err:  # noqa: BLE001
             _LOGGER.warning("Empfangsverlauf konnte nicht geladen werden: %s", err)
             stored = {}
-        self.load(stored, time.time())
+        try:
+            recent = await self._recent_store.async_load()
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.warning("Empfangsverlauf der letzten 24 Stunden konnte nicht geladen werden: %s", err)
+            recent = None
+        self.load(self._merged(stored, recent), time.time())
+        if "blocks" in stored:
+            # Datei von vor 2.268.0: bald in der neuen Form schreiben, solange sie so steht, zählt nur sie
+            self._schedule(soon=True)
         if self.hass.is_running:
             self._start_ticking()
         else:
@@ -203,6 +272,7 @@ class SignalLog:
             self._unsub_started()
             self._unsub_started = None
         await self._saver.async_save()
+        await self._recent_saver.async_save()
 
     @callback
     def _on_started(self, _event: Event) -> None:
@@ -219,10 +289,10 @@ class SignalLog:
         self.sample()
 
     async def _async_watch(self, _now: Any) -> None:
-        from .devices import async_list_devices  # noqa: PLC0415
+        from .devices import async_shared_list  # noqa: PLC0415
 
         try:
-            data = await async_list_devices(self.hass, self.hass.data.get(DATA_AVAILABILITY))
+            data = await async_shared_list(self.hass)
         except Exception:  # noqa: BLE001
             _LOGGER.debug("Empfang-Ereignisse: Geräteliste nicht lesbar", exc_info=True)
             return
@@ -302,7 +372,42 @@ class SignalLog:
         self._sweep = True
         self.prune(now)
 
+    def _long_data(self) -> dict[str, Any]:
+        return {"kind": self._kind, "hours": self._hours, "days": self._days, "via": self._via, "via_names": self._via_names}
+
+    def _recent_data(self) -> dict[str, Any]:
+        """Die letzten 24 Std.: laufende und abgeschlossene Blöcke, dazu die Stunden und Wechsel dieser Zeit, die im langen Teil noch fehlen können."""
+        since = time.time() - KEEP_BLOCKS
+        return {
+            "kind": self._kind, "blocks": self._blocks, "open": self._open, "open_hours": self._open_hour, "via_names": self._via_names,
+            "hours": {dev: late for dev, rows in self._hours.items() if (late := [b for b in rows[-26:] if b[0] >= since])},
+            "via": {dev: late for dev, rows in self._via.items() if (late := [e for e in rows if e[0] >= since])},
+        }
+
+    @staticmethod
+    def _merged(stored: dict[str, Any], recent: Any) -> dict[str, Any]:
+        """Beide Dateien zusammen. Steht im langen Teil noch alles (vor 2.268.0, auch nach einem Rückschritt auf eine ältere Version), gilt er allein."""
+        if not isinstance(recent, dict) or "blocks" in stored:
+            return stored
+        out = {**stored, **{key: recent.get(key) or {} for key in ("blocks", "open", "open_hours")}}
+        for key in ("kind", "via_names"):
+            out[key] = {**(stored.get(key) or {}), **(recent.get(key) or {})}
+        for key in ("hours", "via"):
+            old, new = stored.get(key) or {}, recent.get(key) or {}
+            # Nach der Zeit zusammengeführt: je nach Zeitpunkt des Absturzes ist die eine oder die andere Datei die neuere
+            out[key] = {
+                dev: [row for _at, row in sorted({e[0]: e for rows in (old.get(dev), new.get(dev)) for e in rows or [] if isinstance(e, list) and e and isinstance(e[0], (int, float))}.items())]
+                for dev in {**old, **new}
+            }
+        return out
+
+    def _schedule(self, soon: bool = False) -> None:
+        # Bald: die letzten 24 Std. zuerst. Aus der alten gemeinsamen Datei verschwinden sie mit dem Schreiben des langen Teils
+        self._recent_saver.schedule(LONG_SAVE_SOON / 2 if soon else None)
+        self._saver.schedule(LONG_SAVE_SOON if soon else None)
+
     def data(self) -> dict[str, Any]:
+        """Alles zusammen (Grösse für die Grenze in MB)."""
         return {
             "kind": self._kind, "blocks": self._blocks, "hours": self._hours, "days": self._days, "open": self._open, "open_hours": self._open_hour,
             "via": self._via, "via_names": self._via_names,
@@ -339,7 +444,7 @@ class SignalLog:
             wrote = True
         self.prune(now)
         if wrote:
-            self._saver.schedule()
+            self._schedule()
 
     def record(self, dev: str, kind: str, value: float, now: float) -> None:
         if not _plausible(kind, value):
@@ -485,7 +590,7 @@ class SignalLog:
             while kept and kept[0][1] is None:
                 kept.pop(0)
             if kept:
-                self._via[dev] = kept
+                self._via[dev] = thin_via(kept, now)
             else:
                 self._via.pop(dev)
         if via_changed:
@@ -500,14 +605,14 @@ class SignalLog:
 
     def size(self) -> int:
         """Grösse der gespeicherten Daten im JSON in Byte."""
-        return len(json.dumps(self.data(), separators=(",", ":")).encode())
+        return len(json_bytes(self.data()))
 
     def _trim(self, max_bytes: int) -> None:
-        """Über der Grenze (MB): die ältesten Stunden und Tage über alle Geräte weglassen, bis es passt."""
+        """Über der Grenze (MB): die ältesten Stunden, Tage und Wechsel des Wegs über alle Geräte weglassen, bis es passt."""
         size = self.size()
         if size <= max_bytes:
             return
-        times = sorted(b[0] for store in (self._hours, self._days) for rows in store.values() for b in rows)
+        times = sorted(b[0] for store in (self._hours, self._days, self._via) for rows in store.values() for b in rows)
         if not times:
             return
         drop = min(len(times) - 1, int(len(times) * (size - max_bytes * 0.9) / size) + 1)
@@ -521,6 +626,18 @@ class SignalLog:
                     store[dev] = kept
                 else:
                     store.pop(dev)
+        for dev, events in list(self._via.items()):
+            # Der letzte Wechsel davor gilt weiter und beginnt an der Grenze
+            before = next((e for e in reversed(events) if e[0] < cutoff), None)
+            kept = [e for e in events if e[0] >= cutoff]
+            if before is not None and before[1] is not None and (not kept or kept[0][0] > cutoff):
+                kept.insert(0, [cutoff, before[1]])
+            while kept and kept[0][1] is None:
+                kept.pop(0)
+            if kept:
+                self._via[dev] = kept
+            else:
+                self._via.pop(dev)
 
     def usage(self) -> dict[str, int]:
         """Belegung für Panel › Speicher: Byte, Geräte und Tage der ältesten Stunde."""
@@ -535,12 +652,13 @@ class SignalLog:
     def apply_limits(self) -> None:
         """Eine tiefere Grenze (Tage oder MB) wirkt sofort (Einstellungen geändert)."""
         self.prune(time.time(), force=True)
-        self._saver.schedule()
+        self._schedule(soon=True)
 
     def forget(self, dev: str) -> None:
         for store in (self._kind, self._blocks, self._hours, self._days, self._open, self._open_hour, self._via, self._recent, self._weak, self._weak_pending):
             store.pop(dev, None)
         self._sweep = True
+        self._schedule(soon=True)
 
     # -- Abfragen --------------------------------------------------------------
 

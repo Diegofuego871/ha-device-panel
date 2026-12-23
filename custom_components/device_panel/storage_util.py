@@ -30,30 +30,33 @@ class PeriodicSaver:
         self._store = store
         self._data_func = data_func
         self._delay = delay
-        self._pending = False
+        # Geplanter Zeitpunkt (Uhr des Event Loops); None = nichts offen
+        self._due: float | None = None
 
     @property
     def store(self) -> Store[Any]:
         return self._store
 
     @callback
-    def schedule(self) -> None:
-        """Änderung melden; plant höchstens einen Schreibvorgang."""
-        if self._pending:
+    def schedule(self, delay: float | None = None) -> None:
+        """Änderung melden; plant höchstens einen Schreibvorgang. delay: kürzere (oder längere) Frist für diese Änderung; der frühere Termin gilt."""
+        wait = self._delay if delay is None else delay
+        due = self._store.hass.loop.time() + wait
+        if self._due is not None and self._due <= due:
             return
-        self._pending = True
-        self._store.async_delay_save(self._collect, self._delay)
+        self._due = due
+        self._store.async_delay_save(self._collect, wait)
 
     @callback
     def _collect(self) -> Any:
         # Wird von Store beim Schreiben aufgerufen (auch beim Beenden von HA):
         # ab hier plant die nächste Änderung wieder neu.
-        self._pending = False
+        self._due = None
         return self._data_func()
 
     async def async_save(self) -> None:
         """Sofort schreiben, etwa beim Entladen."""
-        # async_save verwirft einen geplanten Termin: Flag mit zurücksetzen,
+        # async_save verwirft einen geplanten Termin: mit zurücksetzen,
         # sonst würde nie wieder geplant.
-        self._pending = False
+        self._due = None
         await self._store.async_save(self._data_func())

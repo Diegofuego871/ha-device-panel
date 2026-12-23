@@ -26,7 +26,6 @@ Geräts aus dem Recorder nach (Merker "backfilled").
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 import time
 from bisect import bisect_left, bisect_right
@@ -40,6 +39,7 @@ from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, EVENT_HOMEASSISTANT
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.event import async_call_later, async_track_time_interval
+from homeassistant.helpers.json import json_bytes
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
@@ -52,9 +52,11 @@ _LOGGER = logging.getLogger(__name__)
 
 STORAGE_VERSION = 1
 STORAGE_KEY = f"{DOMAIN}.availability"
+# Lebenszeichen in einer eigenen kleinen Datei (seit 2.268.0): vorher schrieb es alle 5 Minuten das ganze Protokoll neu, auch ohne einen Wechsel
+ALIVE_KEY = f"{DOMAIN}.availability_alive"
 EVAL_INTERVAL = timedelta(seconds=30)
-# Spätestens alle 5 Min. schreiben; das gespeicherte Lebenszeichen zeigt nach
-# einem Absturz, bis wann HA sicher lief.
+# Wechsel und Lebenszeichen spätestens nach 5 Min. schreiben; das Lebenszeichen
+# zeigt nach einem Absturz, bis wann HA sicher lief.
 SAVE_DELAY = 300
 # Sammelausfall: so viele Geräte innert dieser Zeit.
 INCIDENT_MIN = 3
@@ -159,20 +161,17 @@ def summarize(segs: list[list[Any]]) -> dict[str, Any] | None:
 def strip(segs: list[list[Any]], start: float, end: float, buckets: int) -> list[int]:
     """Streifen für die Liste: 0 online, 1 mit Unterbruch, 2 keine Daten."""
     size = (end - start) / buckets
-    out = []
-    for i in range(buckets):
-        a, b = start + i * size, start + (i + 1) * size
-        off = none = 0.0
-        for sa, sb, st in segs:
-            overlap = min(b, sb) - max(a, sa)
-            if overlap <= 0:
-                continue
-            if st == OFFLINE:
-                off += overlap
-            elif st is None:
-                none += overlap
-        out.append(1 if off > 0 else 2 if none > size / 2 else 0)
-    return out
+    off, none = [0.0] * buckets, [0.0] * buckets
+    # Nur die Abschnitte mit Ausfall oder ohne Daten, jeder in den Balken, die er berührt (links und rechts einer mehr, gegen Rundung am Rand)
+    for sa, sb, st in segs:
+        if st == ONLINE:
+            continue
+        into = off if st == OFFLINE else none
+        for i in range(max(0, int((sa - start) / size) - 1), min(buckets, int((sb - start) / size) + 2)):
+            overlap = min(start + (i + 1) * size, sb) - max(start + i * size, sa)
+            if overlap > 0:
+                into[i] += overlap
+    return [1 if off[i] > 0 else 2 if none[i] > size / 2 else 0 for i in range(buckets)]
 
 
 class AvailabilityLog:
@@ -184,6 +183,10 @@ class AvailabilityLog:
         self.hass = hass
         self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, STORAGE_KEY)
         self._saver = PeriodicSaver(self._store, self._data, SAVE_DELAY)
+        self._alive_store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, ALIVE_KEY)
+        self._alive = PeriodicSaver(self._alive_store, self._alive_data, SAVE_DELAY)
+        # Zeitpunkt der ersten Änderung, die noch nicht im Protokoll auf der Platte steht (None = alles geschrieben)
+        self._unsaved: float | None = None
         self._events: dict[str, list[list[Any]]] = {}
         self._started = time.time()
         self._pruned_at = 0.0
@@ -197,7 +200,18 @@ class AvailabilityLog:
         self._backfill_task: asyncio.Task[int] | None = None
         self._closed = False
 
+    def _alive_data(self) -> dict[str, Any]:
+        # Das Lebenszeichen darf nicht weiter reichen als das gespeicherte Protokoll: sonst gälte nach einem Absturz der alte Zustand bis hierher,
+        # obwohl der Wechsel danach verloren ging
+        return {"at": self._unsaved if self._unsaved is not None else time.time()}
+
+    def _changed(self, at: float) -> None:
+        """Eine Änderung am Protokoll vormerken; at = ab wann die Datei nicht mehr stimmt."""
+        self._unsaved = at if self._unsaved is None else min(self._unsaved, at)
+        self._saver.schedule()
+
     def _data(self) -> dict[str, Any]:
+        self._unsaved = None
         data: dict[str, Any] = {"heartbeat": time.time(), "devices": self._events}
         if self._backfilled is not None:
             data["backfilled"] = self._backfilled
@@ -209,6 +223,11 @@ class AvailabilityLog:
         except Exception as err:  # noqa: BLE001
             _LOGGER.warning("Verfügbarkeitsprotokoll konnte nicht geladen werden: %s", err)
             stored = None
+        try:
+            alive = await self._alive_store.async_load()
+        except Exception as err:  # noqa: BLE001 - dann gilt das Lebenszeichen im Protokoll
+            _LOGGER.warning("Lebenszeichen konnte nicht geladen werden: %s", err)
+            alive = None
         now = time.time()
         heartbeat = None
         if isinstance(stored, dict):
@@ -221,6 +240,8 @@ class AvailabilityLog:
                 }
             if isinstance(stored.get("heartbeat"), (int, float)):
                 heartbeat = float(stored["heartbeat"])
+            if isinstance(alive, dict) and isinstance(alive.get("at"), (int, float)):
+                heartbeat = max(heartbeat or 0.0, float(alive["at"]))
             if isinstance(stored.get("backfilled"), (int, float)):
                 self._backfilled = float(stored["backfilled"])
         # Frühere Versionen schrieben bei jedem Neustart für ausgefallene
@@ -237,6 +258,7 @@ class AvailabilityLog:
         for events in self._events.values():
             if events and events[-1][1] is not None:
                 events.append([max(gap, events[-1][0]), None])
+                self._changed(gap)
         self._started = now
         self._unsub_stop = self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, self._async_on_stop)
         if self.hass.is_running:
@@ -323,6 +345,7 @@ class AvailabilityLog:
             if events and events[-1][1] is not None:
                 events.append([max(now, events[-1][0]), None])
         await self._saver.async_save()
+        await self._alive.async_save()
 
     async def async_stop(self) -> None:
         """Beim Entladen: Timer und Listener lösen, Lücke ab jetzt, schreiben."""
@@ -413,7 +436,7 @@ class AvailabilityLog:
             events.append([at, state])
             if state is not None:
                 changes.append((device.id, state, at))
-            self._saver.schedule()
+            self._changed(min(at, now))
         # Nicht mehr überwacht (ausgeschlossen, deaktiviert, gelöscht): ab
         # jetzt "keine Daten", damit eine spätere Rückkehr nicht als
         # durchgehend online erscheint.
@@ -421,7 +444,7 @@ class AvailabilityLog:
             if dev not in seen and events and events[-1][1] is not None:
                 events.append([max(now, events[-1][0]), None])
                 changes.append((dev, "gone", now))
-                self._saver.schedule()
+                self._changed(now)
         for listener in list(self._listeners):
             if changes:
                 listener(changes)
@@ -429,7 +452,7 @@ class AvailabilityLog:
             self._pruned_at = now
             self._prune(now, seen)
         # Lebenszeichen regelmässig schreiben, auch ohne Wechsel.
-        self._saver.schedule()
+        self._alive.schedule()
 
     @callback
     def add_listener(self, listener: Callable[[list[tuple[str, Any, float]]], None]) -> Callable[[], None]:
@@ -455,7 +478,7 @@ class AvailabilityLog:
 
     def size(self) -> int:
         """Grösse der Ereignisse im gespeicherten JSON in Byte."""
-        return len(json.dumps(self._events, separators=(",", ":")).encode())
+        return len(json_bytes(self._events))
 
     def _trim(self, max_bytes: int) -> None:
         """Über der Grenze (MB): die ältesten Ereignisse über alle Geräte weglassen, bis es passt (Grenze in der Zeit, nicht je Gerät)."""
@@ -521,6 +544,24 @@ class AvailabilityLog:
         now = now if now is not None else time.time()
         return summarize(segments(bridged(_tail(self.events(device_id), now - seconds)), now - seconds, now))
 
+    def device_day(self, device_id: str, now: float) -> tuple[dict[str, Any] | None, list[int], bool, list[list[Any]]]:
+        """
+        Die letzten 24 Std. für die Geräteliste in einem Durchgang: (Kurzfassung, Streifen, gerade ausgefallen, Abschnitte). Dasselbe wie
+        device_summary, device_strip und down_now einzeln; die Liste fragt es für jedes Gerät alle paar Sekunden ab.
+        """
+        start = now - 86400
+        events = self.events(device_id)
+        segs = segments(events, start, now)
+        tail = _tail(events, start)
+        # Ohne "keine Daten" gibt es nichts zu überbrücken: die Zahlen kommen aus denselben Abschnitten
+        gaps = any(e[1] is None for e in tail)
+        return (
+            summarize(segments(bridged(tail), start, now) if gaps else segs),
+            strip(segs, start, now, 48),
+            bool(segs) and segs[-1][2] == OFFLINE and self._open(segs[-1][1], now),
+            segs,
+        )
+
     def device_strip(self, device_id: str, now: float | None = None, buckets: int = 48) -> list[int]:
         now = now if now is not None else time.time()
         start = now - 86400
@@ -580,6 +621,7 @@ class AvailabilityLog:
         buckets: int = 48,
         only: set[str] | None = None,
         down_now: set[str] | None = None,
+        segs: dict[str, list[list[Any]]] | None = None,
     ) -> list[int]:
         """
         Zahl der Geräte mit Unterbruch je Abschnitt der letzten 24 Std. Ein
@@ -590,6 +632,7 @@ class AvailabilityLog:
         die jetzt ausgefallen sind, auch wenn das Protokoll nach einem Neustart
         noch eine Lücke hat (Ausfall erst nach der Anlaufphase eingetragen);
         sonst fiele die Kurve ganz rechts auf null, obwohl der Ausfall läuft.
+        segs: schon gerechnete Abschnitte der letzten 24 Std. bis now (device_day).
         """
         now = now if now is not None else time.time()
         start = now - 86400
@@ -603,7 +646,7 @@ class AvailabilityLog:
             # in derselben halben Stunde (oder einer über einen Neustart)
             # sind ein Gerät, wie im Streifen der Liste.
             hit: set[int] = set()
-            for a, b, st in segments(events, start, now):
+            for a, b, st in segs[dev] if segs is not None and dev in segs else segments(events, start, now):
                 if st != OFFLINE:
                     continue
                 first = max(0, int((a - start) // size))

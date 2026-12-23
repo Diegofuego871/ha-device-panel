@@ -75,7 +75,7 @@ export class StatusUi {
       if (typeof dlg.showModal === "function") dlg.showModal();
       else dlg.setAttribute("open", "");
     }
-    this.load();
+    this.load(true);
     if (this.ui.tab !== "services") this.loadSystem();
     this._ticks = 0;
     window.clearInterval(this._timer);
@@ -152,6 +152,8 @@ export class StatusUi {
           if (sc) sc.scrollTop = 0;
           // Systemwerte erst jetzt holen (im Reiter "Dienste" braucht man sie nicht)
           if (this.ui.tab !== "services") this.loadSystem();
+          // Der Stand der Einstellungen kann seit dem Öffnen ein anderer sein
+          if (this.ui.tab === "settings") this.load();
         }
         return;
       }
@@ -254,12 +256,14 @@ export class StatusUi {
 
   // --- Laden und Speichern -----------------------------------------------------
 
-  async load() {
+  // options: auch die Einstellungen holen. Nur ihr Reiter braucht sie, und der Server stellt dafür den ganzen Katalog zusammen (Geräte, Integrationen,
+  // Updates, Ziele): beim Öffnen, beim Wechsel auf den Reiter und im Takt nur, solange er offen ist
+  async load(options = this.ui.tab === "settings" || !this.cfg) {
     const call = (msg) => this.host._hass.callWS(msg);
     try {
-      const [snap, opts] = await Promise.all([call({ type: "device_panel/status_get" }), call({ type: "device_panel/get_options" })]);
+      const [snap, opts] = await Promise.all([call({ type: "device_panel/status_get" }), options ? call({ type: "device_panel/get_options" }) : null]);
       this.data = snap;
-      this.cfg = { values: opts.values, targets: opts.notify_targets || [], limits: opts.limits || {} };
+      if (opts) this.cfg = { values: opts.values, targets: opts.notify_targets || [], limits: opts.limits || {} };
       this.error = null;
       this.host._statusSum = { problems: snap.problems, down: snap.down };
       this.host._apps?.paintDots();
@@ -516,7 +520,7 @@ export class StatusUi {
     this.saving = false;
     // Eine neue Quelle ändert die Karten: beides neu holen
     this.sysCache.clear();
-    await Promise.all([this.load(), this.loadSystem()]);
+    await Promise.all([this.load(true), this.loadSystem()]);
     this.render(true);
   }
 

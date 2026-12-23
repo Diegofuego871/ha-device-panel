@@ -45,3 +45,16 @@ def test_card_file_exists_and_holds_nothing_secret() -> None:
     # Einzige Abfrage: die eigenen Daten des Benutzers (Einstellung "Animationen"), kein Befehl des Panels
     assert re.findall(r"callWS\(\{ type: \"([^\"]+)\"", source) == ["frontend/get_user_data"]
     assert "ß" not in source
+
+
+def test_card_names_match_the_panel_and_the_rest_is_loaded_later() -> None:
+    """Home Assistant lädt card.js auf jeder Seite: Namen stehen darin selbst, Texte und Stile kommen erst mit einer Karte."""
+    source = (PANEL / "card.js").read_text(encoding="utf-8")
+    strings = (PANEL / "strings.js").read_text(encoding="utf-8")
+    meta = source[source.index("const META = {"):source.index("\n};", source.index("const META = {"))]
+    pairs = re.findall(r'^    (card\w+): ("(?:[^"\\]|\\.)*"),$', meta, re.MULTILINE)
+    assert len(pairs) == 14 and len({key for key, _text in pairs}) == 7
+    for key, text in pairs:
+        assert f"    {key}: {text}," in strings, key
+    # Kein Import und kein "await" auf oberster Ebene
+    assert not re.search(r"^(?:import |(?:const|let) .*await |await )", source, re.MULTILINE)

@@ -41,6 +41,18 @@ export function setInner(el, html) {
   return true;
 }
 
+// Eine Tabellenzeile auf neues HTML bringen, ohne den Rest der Tabelle anzufassen
+export function morphRow(tr, html) {
+  const box = document.createElement("template");
+  box.innerHTML = `<table><tbody>${html}</tbody></table>`;
+  const next = box.content.querySelector("tr");
+  try {
+    morphElement(tr, next);
+  } catch (err) {
+    tr.replaceWith(next);
+  }
+}
+
 function morphHtml(el, html) {
   tpl = tpl || document.createElement("template");
   tpl.innerHTML = html;

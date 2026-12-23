@@ -10,7 +10,7 @@ from homeassistant.helpers import entity_registry as er
 
 from custom_components.device_panel import activity
 from custom_components.device_panel.const import DATA_SUMMARY, DOMAIN
-from custom_components.device_panel.devices import async_list_devices
+from custom_components.device_panel.devices import DATA_LIST, async_list_devices
 from custom_components.device_panel.summary import MAX_NAMES, UPDATE_SECONDS, async_summary
 
 from .test_battery import _battery
@@ -27,6 +27,7 @@ def _state(hass: HomeAssistant, unique_suffix: str) -> str | None:
 
 
 async def _refresh(hass: HomeAssistant) -> None:
+    hass.data.pop(DATA_LIST, None)  # sonst gälte noch die geteilte Liste von eben (höchstens 5 Sekunden alt)
     await hass.data[DATA_SUMMARY].async_refresh()
     await hass.async_block_till_done()
 
