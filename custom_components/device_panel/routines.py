@@ -693,15 +693,6 @@ def next_runs(routine: dict[str, Any], now: float, tz: Any, count: int = 3) -> l
 # -- Prüfen --------------------------------------------------------------------------------------
 
 
-def _int_in(low: int, high: int, what: str):
-    def check(value: Any) -> int:
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or value != int(value) or not low <= int(value) <= high:
-            raise vol.Invalid(f"{what}: ganze Zahl von {low} bis {high} erwartet")
-        return int(value)
-
-    return check
-
-
 def _name(value: Any) -> str:
     text = " ".join(str(value or "").split())
     if len(text) > NAME_MAX:
@@ -731,21 +722,21 @@ ROUTINE_SCHEMA = vol.Schema(
         vol.Optional("back_mode", default="opposite"): vol.In(BACK_MODES),
         # Weitere Ziele (seit 2.181.0): je Gerät, Entität, Aktion, Optionen und "Danach"; Zeit, Zurückschalten, Meldung gelten für alle
         vol.Optional("more", default=list): vol.All(list, vol.Length(max=MAX_TARGETS - 1), [TARGET_SCHEMA]),
-        vol.Optional("back_s", default=None): vol.Any(None, _int_in(BACK_MIN, BACK_MAX, "Zurückschalten"), msg=f"Zurückschalten: ganze Zahl von {BACK_MIN} bis {BACK_MAX} erwartet"),
+        vol.Optional("back_s", default=None): vol.Any(None, _int_range(BACK_MIN, BACK_MAX, "Zurückschalten"), msg=f"Zurückschalten: ganze Zahl von {BACK_MIN} bis {BACK_MAX} erwartet"),
         # Zurückschalten (seit 2.54.0): none, duration (back_s), time (back_time) oder trigger (back_conditions); None = aus back_s abgeleitet
         vol.Optional("back_kind", default=None): vol.Any(None, vol.In(BACK_KINDS)),
         vol.Optional("back_time", default=None): vol.Any(None, vol.All(str, vol.Match(_TIME_RE)), msg="Uhrzeit ungültig"),
         vol.Optional("back_conditions", default=None): vol.Any(None, dict),
         vol.Optional("back_hold_s", default=0): vol.All(vol.Coerce(int), vol.Range(min=0, max=HOLD_MAX)),
-        vol.Optional("back_max_s", default=None): vol.Any(None, _int_in(BACK_MIN, BACK_MAX, "Spätestens nach"), msg=f"Spätestens nach: ganze Zahl von {BACK_MIN} bis {BACK_MAX} erwartet"),
+        vol.Optional("back_max_s", default=None): vol.Any(None, _int_range(BACK_MIN, BACK_MAX, "Spätestens nach"), msg=f"Spätestens nach: ganze Zahl von {BACK_MIN} bis {BACK_MAX} erwartet"),
         # Auslöser (seit 2.54.0)
         vol.Optional("conditions", default=None): vol.Any(None, dict),
         vol.Optional("hold_s", default=0): vol.All(vol.Coerce(int), vol.Range(min=0, max=HOLD_MAX)),
         vol.Optional("window", default=None): vol.Any(None, dict),
-        vol.Optional("pause_s", default=PAUSE_DEFAULT): _int_in(PAUSE_MIN, PAUSE_MAX, "Pause"),
+        vol.Optional("pause_s", default=PAUSE_DEFAULT): _int_range(PAUSE_MIN, PAUSE_MAX, "Pause"),
         vol.Optional("once_trigger", default=False): bool,
         vol.Required("kind"): vol.In(KINDS),
-        vol.Optional("delay_s", default=None): vol.Any(None, _int_in(DELAY_MIN, DELAY_MAX, "Dauer"), msg=f"Dauer: ganze Zahl von {DELAY_MIN} bis {DELAY_MAX} erwartet"),
+        vol.Optional("delay_s", default=None): vol.Any(None, _int_range(DELAY_MIN, DELAY_MAX, "Dauer"), msg=f"Dauer: ganze Zahl von {DELAY_MIN} bis {DELAY_MAX} erwartet"),
         vol.Optional("date", default=None): vol.Any(None, "", vol.All(str, vol.Match(_DATE_RE)), msg="Datum ungültig"),
         vol.Optional("time", default=None): vol.Any(None, vol.All(str, vol.Match(_TIME_RE)), msg="Uhrzeit ungültig"),
         vol.Optional("repeat", default=None): vol.Any(None, vol.In(REPEATS)),
@@ -1737,7 +1728,7 @@ class RoutineManager:
             _trace_step(trace, "result", what="retry", count=rt["retry"], next=rt["due"])
             self._log(routine, "retry", src, ok=False, act=routine["action"], err=reason, late=late, trace=trace)
             for i, _ in fails[:1]:
-                activity.record(hass, "warning", "routine", "routine_retry", name, device, entity=self._failed_names(routine, fails), minutes=RETRY_S // 60, count=rt["retry"], max=MAX_RETRY)
+                activity.record(hass, "warning", "routine", "routine_retry", name, device, entity=self._names(routine, [i for i, _ in fails]), minutes=RETRY_S // 60, count=rt["retry"], max=MAX_RETRY)
             return
         # Endgültig: war schon ein Ziel geschaltet, ist es nur "teilweise" geschaltet
         partial = rt["ran"] > 0
@@ -1752,11 +1743,6 @@ class RoutineManager:
         _trace_step(trace, "result", what=what)
         self._log(routine, what, src, ok=False, act=routine["action"], err=reason, late=late, trace=trace)
         self._finish(routine, rt, now, planned)
-
-    def _failed_names(self, routine: dict[str, Any], fails: list[tuple[int, str | None]]) -> str:
-        """Namen der Ziele, die nicht geschaltet werden konnten (für das Protokoll und die Meldung)."""
-        names = [self._entity_name(target_view(routine, i)) for i, _ in fails]
-        return ", ".join(names[:3]) + (f" +{len(names) - 3}" if len(names) > 3 else "")
 
     async def _async_switch(
         self, routine: dict[str, Any], rt: dict[str, Any], now: float, trace: list[dict[str, Any]], *, only: set[str] | None = None
@@ -1895,7 +1881,7 @@ class RoutineManager:
             rt["revert_due"] = now + RETRY_S
             _trace_step(trace, "result", what="retry", count=max(trs[i]["rretry"] for i, _ in retry), next=rt["revert_due"])
             self._log(routine, "retry", "revert", ok=False, act=trs[retry[0][0]]["revert_action"], err=retry[0][1], trace=trace)
-            activity.record(hass, "warning", "routine", "routine_retry", name, device, entity=self._failed_names(routine, retry), minutes=RETRY_S // 60, count=max(trs[i]["rretry"] for i, _ in retry), max=MAX_RETRY)
+            activity.record(hass, "warning", "routine", "routine_retry", name, device, entity=self._names(routine, [i for i, _ in retry]), minutes=RETRY_S // 60, count=max(trs[i]["rretry"] for i, _ in retry), max=MAX_RETRY)
             return
         if gave_up:
             for i, _ in gave_up:
@@ -2405,8 +2391,6 @@ def routine_payload(hass: HomeAssistant, manager: RoutineManager, routine: dict[
         # Auslöser (seit 2.54.0): wartet auf das Zurückschalten durch einen Auslöser; Sätze der Bedingungen und die Entitäten dazu
         "waiting_end": manager._pending(rt) and routine["back_kind"] == "trigger",
         "last_trigger": rt["last_trigger"],
-        "condition_text": magic.condition_text(hass, {"conditions": routine["conditions"]}) if routine["conditions"] else "",
-        "back_condition_text": magic.condition_text(hass, {"conditions": routine["back_conditions"]}) if routine["back_conditions"] else "",
         "condition_entities": {
             eid: magic.entity_descriptor(hass, eid) for eid in dict.fromkeys(tree_entities(routine["conditions"]) + tree_entities(routine["back_conditions"]))
         },

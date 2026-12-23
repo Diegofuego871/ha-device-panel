@@ -113,6 +113,15 @@ def _main(entries: list[er.RegistryEntry], prefix: str) -> er.RegistryEntry:
     return ([e for e in entries if str(e.unique_id) == prefix] or sorted(entries, key=lambda e: str(e.unique_id)))[0]
 
 
+def _state(hass: HomeAssistant, entity_id: str) -> State | None:
+    """
+    Zustand eines Sensors; None auch dann, wenn ihn die Integration noch nicht geladen hat. Seit Home Assistant 2026.11 steht beim Einschalten sofort
+    "unavailable" da (Merkmal "restored"), früher gab es bis zum Neuladen der Integration keinen Zustand.
+    """
+    state = hass.states.get(entity_id)
+    return None if state is not None and state.state == "unavailable" and state.attributes.get("restored") else state
+
+
 def auto_entity(hass: HomeAssistant, kind: str) -> tuple[str, str] | None:
     """
     Sensor, den das Panel für die Art von selbst wählt: (entity_id, "host" | "core" | "supervisor"), sonst None. Ausgeschaltete zählen
@@ -122,7 +131,7 @@ def auto_entity(hass: HomeAssistant, kind: str) -> tuple[str, str] | None:
     waiting: tuple[str, str] | None = None
     for platform, prefix, exclude, scope in AUTO_SOURCES[kind]:
         found = [e for e in _entries(hass, platform, prefix, exclude) if not e.disabled_by]
-        live = [e for e in found if hass.states.get(e.entity_id) is not None]
+        live = [e for e in found if _state(hass, e.entity_id) is not None]
         if live:
             return _main(live, prefix).entity_id, scope
         if found and waiting is None:
@@ -237,14 +246,14 @@ def _total_of(hass: HomeAssistant, entity_id: str, used: tuple[float, str]) -> f
         free_entry = (disk_group(hass, entity_id) or {}).get("disk_free")
         if free_entry is None or free_entry.disabled_by:
             return None
-        free = _size(hass.states.get(free_entry.entity_id))
+        free = _size(_state(hass, free_entry.entity_id))
         return None if free is None else used[0] + free[0] * _BYTES[free[1]] / _BYTES[used[1]]
     if entry.platform == "hassio" and str(entry.unique_id) == _SUPERVISOR_USED:
         total_id = registry.async_get_entity_id("sensor", "hassio", _SUPERVISOR_TOTAL)
         total_entry = registry.async_get(total_id) if total_id else None
         if total_entry is None or total_entry.disabled_by:
             return None
-        total = _size(hass.states.get(total_entry.entity_id))
+        total = _size(_state(hass, total_entry.entity_id))
         return None if total is None or total[0] <= 0 else total[0] * _BYTES[total[1]] / _BYTES[used[1]]
     return None
 
@@ -263,7 +272,7 @@ def disk_size(hass: HomeAssistant, entity_id: str) -> dict[str, Any] | None:
         entry = group[key]
         if entry is None or entry.disabled_by:
             return None
-        sizes[key] = _size(hass.states.get(entry.entity_id))
+        sizes[key] = _size(_state(hass, entry.entity_id))
     used, free = sizes["disk_use"], sizes["disk_free"]
     if used is None or free is None:
         return None
@@ -371,7 +380,7 @@ async def _points(
     zeigen; None beim Verlauf, dort sind die Punkte selbst alle Werte).
     """
     start = now - days * 86400
-    state = hass.states.get(entity_id)
+    state = _state(hass, entity_id)
     summary: dict[str, Any] = {"avg": None, "max": None, "peaks": None}
     if "recorder" not in hass.config.components:
         points, _steady = held([], state, parse, start, now)
@@ -433,7 +442,7 @@ def current_percent(hass: HomeAssistant, kind: str) -> float | None:
     nicht lesbar, oder nur Gigabyte ohne Gesamtgrösse): dann gibt es keine Meldung.
     """
     entity_id = str(effective(hass).get(OPTION_OF[kind]) or "") or (auto_entity(hass, kind) or ("", ""))[0]
-    state = hass.states.get(entity_id) if entity_id else None
+    state = _state(hass, entity_id) if entity_id else None
     if state is None:
         return None
     if str(state.attributes.get("unit_of_measurement") or "") == "%":
@@ -451,7 +460,7 @@ async def _longer_history(
     use_entry = group.get("disk_use")
     if use_entry is None or use_entry.disabled_by:
         return points, source, summary
-    used = _size(hass.states.get(use_entry.entity_id))
+    used = _size(_state(hass, use_entry.entity_id))
     total = _total_of(hass, use_entry.entity_id, used) if used is not None else None
     if used is None or not total:
         return points, source, summary
@@ -480,7 +489,7 @@ def _traffic(hass: HomeAssistant, pair: dict[str, er.RegistryEntry]) -> float:
     """Bisheriger Verkehr der Schnittstelle in Byte (Summe beider Zähler), 0 ohne lesbaren Zähler."""
     total = 0.0
     for entry in pair.values():
-        size = _size(hass.states.get(entry.entity_id))
+        size = _size(_state(hass, entry.entity_id))
         total += size[0] * _BYTES[size[1]] if size else 0.0
     return total
 
@@ -499,7 +508,7 @@ def net_choice(hass: HomeAssistant, found: dict[str, dict[str, er.RegistryEntry]
         enabled = [e for e in pair.values() if not e.disabled_by]
         if not enabled:
             continue
-        (live if any(hass.states.get(e.entity_id) is not None for e in enabled) else waiting).append(iface)
+        (live if any(_state(hass, e.entity_id) is not None for e in enabled) else waiting).append(iface)
     for group in (live, waiting):
         wanted = [i for i in group if not _skipped(i)] or group
         if wanted:
@@ -597,7 +606,7 @@ def rate_points(intervals: list[tuple[float, float, float]], start: float, end: 
 
 async def _net_intervals(hass: HomeAssistant, entity_id: str, days: int, now: float) -> tuple[list[tuple[float, float, float]], str]:
     """Abstände (von, bis, Bit) eines Zählers im Zeitraum und die Quelle ("statistics" | "history" | "none"); ab 30 Tagen die Langzeitstatistik."""
-    state = hass.states.get(entity_id)
+    state = _state(hass, entity_id)
     unit = str(state.attributes.get("unit_of_measurement") or "") if state is not None else ""
     bits = _BYTES.get(unit, 1024**2) * 8
     if "recorder" not in hass.config.components:
@@ -627,7 +636,7 @@ async def _net_current(hass: HomeAssistant, entity_id: str, now: float) -> float
         return None
     from homeassistant.components.recorder import get_instance  # noqa: PLC0415
 
-    state = hass.states.get(entity_id)
+    state = _state(hass, entity_id)
     unit = str(state.attributes.get("unit_of_measurement") or "") if state is not None else ""
     bits = _BYTES.get(unit, 1024**2) * 8
     try:
@@ -702,7 +711,7 @@ async def async_net(hass: HomeAssistant, own: str, days: int, now: float) -> dic
         out["missing"] = True
         return out
     out["entity_id"] = (pair.get("in") or pair["out"]).entity_id
-    live = {d: e for d, e in pair.items() if not e.disabled_by and hass.states.get(e.entity_id) is not None}
+    live = {d: e for d, e in pair.items() if not e.disabled_by and _state(hass, e.entity_id) is not None}
     if not live:
         out["off"] = all(e.disabled_by for e in pair.values())
         out["pending"] = not out["off"]
@@ -740,7 +749,7 @@ async def async_metric(hass: HomeAssistant, kind: str, own: str, days: int, now:
     if not entity_id:
         auto = auto_entity(hass, kind)
         entity_id, scope = auto if auto else ("", "none")
-    state = hass.states.get(entity_id) if entity_id else None
+    state = _state(hass, entity_id) if entity_id else None
     out: dict[str, Any] = {
         "id": kind,
         "entity_id": entity_id or None,
@@ -866,7 +875,7 @@ def live_value(hass: HomeAssistant, kind: str, entity_id: str) -> tuple[float | 
     Aktueller Wert einer Karte und bei der Festplatte die Grösse, genau wie async_metric sie bestimmt, nur ohne Verlauf: Prozent (Sensor in
     Prozent oder belegt geteilt durch gesamt), sonst der Wert des Sensors selbst. (None, None) ohne Zustand.
     """
-    state = hass.states.get(entity_id) if entity_id else None
+    state = _state(hass, entity_id) if entity_id else None
     if state is None:
         return None, None
     size = None
@@ -900,7 +909,7 @@ async def async_now(hass: HomeAssistant, now: float | None = None) -> dict[str, 
     found = net_interfaces(hass)
     iface, _scope = net_choice(hass, found, str(opts.get(CONF_STATUS_NET_IFACE) or ""))
     pair = found.get(iface or "", {})
-    live = {d: e for d, e in pair.items() if not e.disabled_by and hass.states.get(e.entity_id) is not None}
+    live = {d: e for d, e in pair.items() if not e.disabled_by and _state(hass, e.entity_id) is not None}
     rates = await asyncio.gather(*(_net_current(hass, e.entity_id, now) for e in live.values()))
     current: dict[str, float | None] = {"in": None, "out": None}
     for direction, rate in zip(live, rates, strict=True):

@@ -15,12 +15,15 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.device_panel import signal_history
 from custom_components.device_panel.const import DATA_AVAILABILITY, DATA_SIGNAL, DOMAIN
-from custom_components.device_panel.signal_history import BLOCK_SECONDS, VIA_CHANGES_MAX, VIA_KEEP, SignalLog
+from custom_components.device_panel.const import DEFAULT_SIGNAL_DAYS
+from custom_components.device_panel.signal_history import BLOCK_SECONDS, VIA_CHANGES_MAX, SignalLog
 
 BUERO = ("AA:BB:CC:00:03:F3", "Storen Büro")
 GARAGE = ("AA:BB:CC:00:00:01", "Proxy Garage")
 KUECHE = ("AA:BB:CC:00:00:02", "Küche")
 NOW = 1_800_000_000.0
+
+VIA_KEEP = DEFAULT_SIGNAL_DAYS * 86400  # Standard der Aufbewahrung
 
 
 def test_only_changes_are_stored_and_gaps_only_after_a_path(hass: HomeAssistant) -> None:

@@ -16,6 +16,9 @@
 
 const STEPS = 5;
 const PRESET_FOR = [0, 60, 300, 600, 1800, 3600];
+// Vorgaben einer neuen Meldung: "für mindestens" und Wartezeit zum Zurücksetzen
+const DEF_FOR = 600;
+const DEF_RESET_FOR = 60;
 const PRESET_REPEAT = [0, 1800, 3600, 86400];
 // Kritische Mitteilung: Lautstärke 1 bis 10 (iOS: 0.1 bis 1.0, der Server rechnet um)
 const VOLUME_MAX = 10;
@@ -391,7 +394,8 @@ export class MagicPush {
       const word = e.options?.find((o) => o.value === String(rule.value))?.label ?? String(rule.value ?? "");
       return this.t("mgSentenceIs", word);
     }
-    const num = this.fmtNum(rule.value) + unit;
+    // Fehlt die Entität, ist unbekannt, ob es eine Zahl ist: einen Zustand ("on") als Text zeigen
+    const num = parseNumber(rule.value) == null ? String(rule.value ?? "") : this.fmtNum(rule.value) + unit;
     if (rule.kind === "above") return this.t("mgSentenceAbove", num);
     if (rule.kind === "below") return this.t("mgSentenceBelow", num);
     return this.t("mgSentenceIs", num);
@@ -435,7 +439,6 @@ export class MagicPush {
     return parts.join(" · ");
   }
 
-  // Vorschlag für den Namen aus Entität und Bedingung.
   // Entität einer Bedingung: aus der Regel (Übersicht), sonst aus dem Popup des Geräts
   entityByIdOf(rule, id) {
     return rule?.leaf_entities?.[id] || (id === rule?.entity_id ? rule.entity : null) || this.entity(id);
@@ -679,6 +682,7 @@ export class MagicPush {
     this.requestLeafHistory();
   }
 
+  // Vorschlag für den Namen aus Entität und Bedingung.
   suggestName(draft) {
     if (draft.kind === "time") return this.timeText(this.leavesOf(draft)[0]).slice(0, this.limit("name", 60));
     const e = this.entity(draft.entity_id);
@@ -1070,10 +1074,10 @@ export class MagicPush {
       entity_id: "",
       kind: "below",
       value: "",
-      for_s: 600,
+      for_s: DEF_FOR,
       forOwn: { text: "", unit: 60 },
       // Zurücksetzen erst nach Dauer (seit 2.17.0): neue Meldungen starten mit 1 Min. gegen Flattern um die Schwelle
-      reset_for_s: 60,
+      reset_for_s: DEF_RESET_FOR,
       resetForOwn: { text: "", unit: 60 },
       // Eigener Rücksetzwert (seit 2.8.0); ohne: zurückgesetzt, sobald die Bedingung nicht mehr gilt
       resetOwn: false,
@@ -1409,6 +1413,8 @@ export class MagicPush {
     const d = this.wiz.draft;
     const n = parseNumber(d.forOwn.text);
     if (n != null && n >= 0) d.for_s = Math.round(n * d.forOwn.unit);
+    // Feld geleert: wieder die Vorgabe, deren Knopf dann leuchtet (sonst gälte der getippte Wert unsichtbar weiter)
+    else if (d.forOwn.text.trim() === "") d.for_s = DEF_FOR;
     this.syncNav();
     this.paintZones(["chart", "forhint"]);
     this.requestHistory();
@@ -1429,6 +1435,7 @@ export class MagicPush {
     const d = this.wiz.draft;
     const n = parseNumber(d.resetForOwn.text);
     if (n != null && n >= 0) d.reset_for_s = Math.round(n * d.resetForOwn.unit);
+    else if (d.resetForOwn.text.trim() === "") d.reset_for_s = DEF_RESET_FOR;
     this.syncNav();
     this.paintZones(["chart", "rforhint"]);
     this.requestHistory();
@@ -1487,20 +1494,23 @@ export class MagicPush {
   forError() {
     const d = this.wiz.draft;
     const own = parseNumber(d.forOwn.text);
-    if (d.forOwn.text && own == null) return true;
+    if (d.forOwn.text && (own == null || own < 0)) return true;
     return d.for_s > this.limit("for", 604800);
   }
 
   resetForError() {
     const d = this.wiz.draft;
     if (d.kind === "change") return false;
-    if (d.resetForOwn.text && parseNumber(d.resetForOwn.text) == null) return true;
+    const own = parseNumber(d.resetForOwn.text);
+    if (d.resetForOwn.text && (own == null || own < 0)) return true;
     return d.reset_for_s > this.limit("for", 604800);
   }
 
   repeatError() {
     const d = this.wiz.draft;
-    if (d.repeatOwn.text && parseNumber(d.repeatOwn.text) == null) return true;
+    // 0 heisst nicht "nie": dafür gibt es den Knopf, getippt wäre es ein Versehen
+    const own = parseNumber(d.repeatOwn.text);
+    if (d.repeatOwn.text && (own == null || own <= 0)) return true;
     return d.repeat_s > this.limit("repeat", 2592000);
   }
 
@@ -1570,6 +1580,8 @@ export class MagicPush {
     const w = this.wiz;
     if (!w || w.step !== 2) return;
     window.clearTimeout(this._histTimer);
+    // Eine noch unterwegs befindliche Antwort gehört zur vorigen Bedingung
+    this._seq = (this._seq || 0) + 1;
     const leaves = this.leavesOf();
     if (!leaves.length || !leaves.every((l) => this.leafValid(l)) || this.forError() || this.resetForError()) {
       w.hist = null;
@@ -1586,6 +1598,7 @@ export class MagicPush {
     const w = this.wiz;
     if (!w || w.step !== 1) return;
     window.clearTimeout(this._leafTimer);
+    this._lseq = (this._lseq || 0) + 1;
     const lf = this.curLeaf();
     if (!lf || lf.kind === "time" || !this.leafValid(lf)) {
       w.leafHist = null;
@@ -1896,12 +1909,12 @@ export class MagicPush {
       ${inner}${full ? "" : `<button type="button" class="linkbtn mg-addin" data-mg="add-in" data-uid="${esc(g.uid)}">${esc(t("mgAddInGroup"))}</button>`}</div>`;
   }
 
-  // Eine Bedingung: Kopf (Name, Satz, jetziger Wert) und, wenn offen, der Editor
   // Pfeil zum Auf- und Zuklappen, überall gleich (Bedingungen, Empfänger, freie Entität, Geräte-Karten): nach unten, offen nach oben
   chevHtml(open) {
     return `<span class="mg-lchev${open ? " up" : ""}" aria-hidden="true"><span class="cbtn">${this.h.mdi("chevronDown", 16)}</span></span>`;
   }
 
+  // Eine Bedingung: Kopf (Name, Satz, jetziger Wert) und, wenn offen, der Editor
   leafHtml(lf) {
     const esc = (v) => this.esc(v);
     const t = (k, ...a) => this.t(k, ...a);
@@ -2064,7 +2077,6 @@ export class MagicPush {
     return `<div class="mg-card mg-tls">${rows}${together}<div class="mg-scale"><span>${esc(t("mgChart24"))}</span><span>${esc(t("mgChartNow"))}</span></div></div>`;
   }
 
-  // Zurücksetzen (seit 2.8.0): automatisch, sobald die Bedingung nicht mehr gilt, oder erst am eigenen Wert
   // Zurücksetzen (seit 2.8.0, seit 2.15.0 je Bedingung): automatisch, sobald die Bedingung nicht mehr gilt, oder erst am eigenen Wert
   resetHtml(lf) {
     const esc = (v) => this.esc(v);

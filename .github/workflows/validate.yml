@@ -10,6 +10,8 @@ on:
 permissions:
   contents: read
 
+# Der SHA pinnt nur die Hülle der beiden Aktionen: sie starten Container ohne feste Fassung (hacs/action:main, hassfest latest). Bewusst so: der
+# tägliche Lauf soll neue Prüfregeln melden. Der Schaden wäre begrenzt, das Token darf nur lesen und Geheimnisse gibt es hier keine.
 jobs:
   hacs:
     name: HACS

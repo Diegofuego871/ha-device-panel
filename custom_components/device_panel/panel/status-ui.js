@@ -9,6 +9,9 @@
  * "Speichern"; beim Schliessen mit Änderungen fragt die App nach. Die Systemwerte werden nur geholt, solange "System" oder "Einstellungen" offen ist.
  */
 
+// Zeitformat und Zeitzone aus dem Benutzerprofil von Home Assistant
+const { Date } = await import(`./clock.js${new URL(import.meta.url).search}`);
+
 // Takt des Fensters (seit 2.250.0, seit 2.252.0 alle 3 statt 5 Sekunden): bei jedem Takt die aktuellen Werte aller Karten (Reiter "System", in jedem
 // Zeitraum), alle 30 Sekunden die Kurven mit 24 Std., alle 5 Minuten die mit längerem Zeitraum; die Teile im Reiter "Dienste" alle 9 Sekunden.
 // System Monitor liest selbst alle 15 Sekunden.
@@ -273,7 +276,6 @@ export class StatusUi {
     this.render();
   }
 
-  // CPU, Arbeitsspeicher, Festplatte (status_system); jede Kurve hat ihren Zeitraum
   // Zeitraum einer Karte gewählt (seit 2.208.0): der Reiter wechselt sofort; ist die Kurve frisch zwischengespeichert, steht sie gleich da, sonst lädt
   // nur diese Karte (die alte Kurve bleibt gedimmt unter der Ladeanzeige)
   pickRange(kind, key) {
@@ -1020,6 +1022,7 @@ export class StatusUi {
     return `<div class="pl-ldwrap empty" data-st-first>${this.host._loaderHtml("var(--dp-primary)", true)}</div>`;
   }
 
+  // CPU, Arbeitsspeicher, Festplatte (status_system); jede Kurve hat ihren Zeitraum
   systemHtml() {
     const { escape } = this.h;
     const t = (k, ...a) => this.t(k, ...a);

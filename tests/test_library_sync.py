@@ -67,6 +67,22 @@ def test_brake_on_shrink() -> None:
         sync.build(_raw(_upstream(1500)), previous)
 
 
+def test_brake_on_many_changed_types(monkeypatch: pytest.MonkeyPatch) -> None:
+    previous = sync.build(_raw(_upstream(1000)), None)
+    data = _upstream(1000)
+    for device in data["devices"][:100]:
+        device["battery_type"] = "AAA"
+    assert len(sync.build(_raw(data), previous)["devices"]) == 1000
+    data["devices"][100]["battery_quantity"] = 2
+    with pytest.raises(sync.Rejected, match="geänderte Batterietypen"):
+        sync.build(_raw(data), previous)
+    # Neue Einträge zählen nicht, und nach Durchsicht lässt sich die Änderung übernehmen
+    grown = _upstream(1500)
+    assert len(sync.build(_raw(grown), previous)["devices"]) == 1500
+    monkeypatch.setenv("ALLOW_CHANGES", "1")
+    assert len(sync.build(_raw(data), previous)["devices"]) == 1000
+
+
 def test_main_writes_only_on_change(tmp_path) -> None:
     source, target = tmp_path / "up.json", tmp_path / "data" / "lib.json"
     source.write_bytes(_raw(_upstream(600)))

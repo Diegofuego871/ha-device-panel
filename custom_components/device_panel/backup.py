@@ -86,7 +86,6 @@ FORMAT_VERSION = 1
 SECTIONS = ("monitor", "display", "devices", "ai", "routines", "magic", "users")
 # Standard beim Sichern: Routinen und Magic Push verweisen auf Entitäten und Geräte, die fehlen können (Wunsch des Nutzers: aus);
 # "users" (seit 2.197.0) enthält persönliche Einstellungen aller Benutzer und ist deshalb nur auf Wunsch dabei
-DEFAULT_SECTIONS = ("monitor", "display", "devices", "ai")
 
 # Persönliche Daten pro Benutzer in Home Assistant (frontend.user_data_<id>). Nicht dabei: "core" (Startseite, Seitenleiste:
 # gehört Home Assistant) und "device_panel_start" (Zustand der Startseiten-Umschaltung, nicht der Wunsch des Nutzers)

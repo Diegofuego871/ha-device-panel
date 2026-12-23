@@ -37,6 +37,10 @@ function pickLang(hass) {
 }
 
 let STRINGS = null;
+// Kommen mit den Texten (assets): Uhr nach dem Benutzerprofil und Messpunkt, dieselben Module wie im Panel
+let Date = globalThis.Date;
+let clock = null;
+let pulseDot = null;
 let sheets = null; // Stile als geteilte Blätter: alle Karten der Seite nutzen dieselben, statt 330 KB je Karte
 let css = "";
 let loading = null;
@@ -44,7 +48,10 @@ let tries = 0;
 function assets() {
   // Nach einem Fehler mit anderer Adresse: manche Browser merken sich den fehlgeschlagenen Import
   const q = tries ? `${V || "?"}&r=${tries}` : V;
-  loading ||= Promise.all([import(`./strings.js${q}`), import(`./styles.js${q}`)]).then(([strings, styles]) => {
+  loading ||= Promise.all([import(`./strings.js${q}`), import(`./styles.js${q}`), import(`./clock.js${q}`), import(`./pulse.js${q}`)]).then(([strings, styles, time, pulse]) => {
+    clock = time;
+    Date = time.Date;
+    pulseDot = pulse.pulseDot;
     css = `${styles.PANEL_CSS}${CARD_CSS}`;
     try {
       const sheet = new CSSStyleSheet();
@@ -60,7 +67,7 @@ function assets() {
 const RETRY_MS = 15000;
 
 const PANEL_PATH = "/device-panel";
-const DOCS = "https://github.com/Diegofuego871/ha-device-panel#dashboard-cards";
+const DOCS = "https://github.com/Diegofuego871/ha-device-panel/blob/main/docs/MANUAL.md#dashboard-cards";
 const PULSE_W = 480;
 const PULSE_H = 84;
 
@@ -123,8 +130,16 @@ function ringSvg(pct, size, width) {
       stroke-dasharray="${((c * pct) / 100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${size / 2} ${size / 2})"/></svg>`;
 }
 
-// Entität suchen: über die Registrierung (Plattform und Schlüssel, nicht über den Namen, den der Nutzer ändern kann), sonst über das Attribut "pulse"
+// Treffer merken: Home Assistant setzt hass bei jeder Zustandsänderung im ganzen System, die Suche geht über alle Entitäten
+let found = { entities: null, count: 0, id: null };
 function findEntity(hass) {
+  if (found.entities === hass.entities && (found.id ? hass.states[found.id] : found.count === Object.keys(hass.states).length)) return found.id;
+  found = { entities: hass.entities, count: Object.keys(hass.states).length, id: searchEntity(hass) };
+  return found.id;
+}
+
+// Entität suchen: über die Registrierung (Plattform und Schlüssel, nicht über den Namen, den der Nutzer ändern kann), sonst über das Attribut "pulse"
+function searchEntity(hass) {
   for (const [id, entry] of Object.entries(hass.entities || {})) {
     if (entry.platform === "device_panel" && entry.translation_key === "availability" && hass.states[id]) return id;
   }
@@ -213,7 +228,7 @@ class DevicePanelBaseCard extends HTMLElement {
     const id = this._config.entity || findEntity(hass);
     const st = id ? hass.states[id] : null;
     // Nur neu zeichnen, wenn sich etwas ändert: HA ruft das bei jeder Zustandsänderung im ganzen System auf
-    const sig = `${id}|${st ? `${st.last_updated}|${st.state}` : "-"}|${pickLang(hass)}|${hass.user?.is_admin ? 1 : 0}`;
+    const sig = `${id}|${st ? `${st.last_updated}|${st.state}` : "-"}|${pickLang(hass)}|${hass.user?.is_admin ? 1 : 0}|${hass.locale?.time_format}|${hass.locale?.time_zone}`;
     if (sig === this._sig) return;
     this._sig = sig;
     this._draw();
@@ -355,19 +370,10 @@ class DevicePanelBaseCard extends HTMLElement {
     const areas = runs.filter((r) => r.off).map((r) => `<path class="area" d="${path(r)} L${x(r.to)},${PULSE_H} L${x(r.from)},${PULSE_H} Z"/>`).join("");
     const lines = runs.map((r) => `<path class="line ${r.off ? "off" : "ok"}" d="${path(r)}" vector-effect="non-scaling-stroke"/>`).join("");
     const end = Math.floor(Date.now() / 300000) * 300000; // auf 5 Minuten: so ändert sich die Kachel (und die Animation läuft ungestört) nicht jede Minute
-    const fmt = new Intl.DateTimeFormat(pickLang(this._hass), { hour: "2-digit", minute: "2-digit" });
+    const fmt = new Intl.DateTimeFormat(pickLang(this._hass), clock.clockOpts({ hour: "2-digit", minute: "2-digit" }));
     const ticks = [0, 1, 2, 3].map((k) => `<span style="left:${k * 25}%">${escape(fmt.format(new Date(end - 86400000 + k * 21600000)))}</span>`).join("");
-    // Messpunkt wie im Panel (die "Sternschnuppe" des Pulses): alle 10 Sekunden fährt ein Punkt in der Farbe der Linie in 3,4 Sekunden von links nach rechts;
-    // reine CSS-Animation, die Punkte der Kurve stehen als Keyframes in Prozent (die Kurve ist gestreckt)
-    let dot = "";
-    if (n > 1) {
-      const RUN = 3.4;
-      const CYCLE = 10;
-      const frames = p.map((v, i) => `${((((i + 0.5) / n) * RUN) / CYCLE * 100).toFixed(2)}%{left:${(((i + 0.5) / n) * 100).toFixed(2)}%;top:${((Number(y(v)) / PULSE_H) * 100).toFixed(2)}%;color:var(${v > 0 ? "--dp-error" : "--dp-success"})}`);
-      const name = `pd${[...frames.join("")].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7).toString(36)}`;
-      const last = (((n - 0.5) / n) * RUN) / CYCLE * 100;
-      dot = `<style>@keyframes ${name}{0%{opacity:0;${frames[0].slice(frames[0].indexOf("{") + 1, -1)}}0.4%{opacity:1}${frames.join("")}${(last + 0.8).toFixed(2)}%{opacity:1}${(last + 1.6).toFixed(2)}%,100%{opacity:0;left:${(((n - 0.5) / n) * 100).toFixed(2)}%;top:${((Number(y(p[n - 1])) / PULSE_H) * 100).toFixed(2)}%}}</style><i class="pdot" style="animation-name:${name}" aria-hidden="true"></i>`;
-    }
+    // Messpunkt wie im Panel (pulse.js)
+    const dot = pulseDot(p, (v) => (Number(y(v)) / PULSE_H) * 100);
     return `<div class="pchart${max ? "" : " quiet"}"><svg viewBox="0 0 ${PULSE_W} ${PULSE_H}" preserveAspectRatio="none" aria-hidden="true">
         <line class="base" x1="0" x2="${PULSE_W}" y1="${PULSE_H - 0.5}" y2="${PULSE_H - 0.5}" vector-effect="non-scaling-stroke"/>${areas}${lines}</svg>${dot}</div>
       <div class="pticks">${ticks}<span class="now-label">${escape(this._t("now"))}</span></div>`;
@@ -395,8 +401,8 @@ class DevicePanelBaseCard extends HTMLElement {
   _preset(key) {
     const d = new Date();
     d.setHours(0, 0, 0, 0);
-    if (key === "month") d.setMonth(d.getMonth() + 1);
-    else if (key === "quarter") d.setMonth(d.getMonth() + 3);
+    if (key === "month") clock.addMonths(d, 1);
+    else if (key === "quarter") clock.addMonths(d, 3);
     else {
       d.setMonth(3, 1);
       if (d.getTime() <= Date.now()) d.setFullYear(d.getFullYear() + 1);
@@ -413,7 +419,7 @@ class DevicePanelBaseCard extends HTMLElement {
 
   _fmtDay(sec) {
     try {
-      return new Intl.DateTimeFormat(pickLang(this._hass), { day: "numeric", month: "short", year: "numeric" }).format(new Date(sec * 1000));
+      return new Intl.DateTimeFormat(pickLang(this._hass), clock.clockOpts({ day: "numeric", month: "short", year: "numeric" })).format(new Date(sec * 1000));
     } catch {
       return this._day(sec);
     }

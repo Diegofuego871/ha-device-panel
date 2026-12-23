@@ -19,6 +19,16 @@ Der zweite Teil des vollständigen Reviews: verlorene Meldungen, Routinen, die d
 - **Weniger Schreiben auf die Platte:** Der Verfügbarkeits-Verlauf wird nur bei einer Änderung geschrieben (eine kleine Datei hält das Lebenszeichen), der Empfangsverlauf ist in eine kleine und eine grosse Datei geteilt, und eine Regel in Magic Push schreibt nicht mehr jedes Mal, wenn ein Wert ohne Meldung unter die Schwelle fällt.
 - **Weg des Empfangs ("Verbunden über"):** Ein Gerät, das den Empfänger sehr oft wechselt (mehr als 1000 Wechsel), wird mit dem Alter gröber gespeichert: 7 Tage jeder Wechsel, danach der überwiegende Empfänger je Stunde, nach 31 Tagen je Tag. Die Grenze in MB erfasst jetzt auch den Weg; ein solches Gerät verdrängt nicht mehr die Verläufe aller anderen.
 - **Weniger Arbeit im Browser:** Die Tabelle erneuert nur geänderte Zeilen, das Fenster "Status" lädt die Einstellungen nur für ihren Reiter, und die Dashboard-Karten laden Texte und Stile (rund 800 KB) nur auf Seiten mit einer Karte.
+- **Ansicht, Zeiten:** Uhrzeiten und Tage folgen dem Zeitformat (12 oder 24 Stunden) und der Zeitzone aus deinem Profil in Home Assistant.
+- **Englisches Panel:** Fehlermeldungen des Servers, zum Beispiel beim Speichern einer Routine oder einer Meldung in Magic Push, erscheinen jetzt auf Englisch.
+- **Push-Aktionen von Magic Push** gelten 7 Tage und nur, solange die Meldung eingeschaltet ist. Ein altes Handy kann mit einer Meldung von vor Monaten keine Routine mehr starten.
+- **Vorschau der Wiederherstellung** nennt alles, was ein Eintrag tut: alle Geräte einer Routine, die Push-Aktionen, die Mitglieder der Empfängergruppen und den Rechner, den ein HealthCheck anruft.
+- **Alte Sicherungen:** Eine Sicherung von vor 2.266.0 ergänzt den Batterietyp im Inhalt der Batterie-Meldung, wie es das Update tat.
+- **Neustart aus der Versionszeile** nutzt dieselbe Rückfrage wie der Launcher, die bei einem laufenden Update warnt.
+- **Eigene Einstellungen:** Der Zähler im Geräte-Fenster und der Chip "Eigene Einstellung" zählen jetzt auch Laden, Batterietyp und ausgeschlossene Lebenszeichen.
+- **Panel-Dateien** kommen komprimiert: rund 650 KB statt 2,4 MB beim ersten Öffnen nach einem Update.
+- **Sensor "Fehler (24 Stunden)":** Das Attribut `last` nennt nur noch das Gebiet, weil es alle Benutzer lesen können. Titel und Text stehen im Panel.
+- **Noch weniger Last:** weniger Zustände im Recorder für den Sensor der Verfügbarkeit, weniger Schreibvorgänge bei Laden, HealthCheck und Protokollen, schnelleres Wiederherstellen und ein schnellerer Einrichtungsassistent bei vielen Geräten, dazu weniger Arbeit im Browser mit offenen Einstellungen oder langem Verlauf.
 
 ### Behoben
 
@@ -39,10 +49,24 @@ Der zweite Teil des vollständigen Reviews: verlorene Meldungen, Routinen, die d
 - **Listen in den Einstellungen:** Die Suche nach Wörtern wie "Matter" filtert wieder. Die Vorschauen der Meldungen haben wieder das vorgesehene Aussehen. Die Suche in der Batterie-Bibliothek zeigt nach dem Einschalten nicht mehr eine Minute lang "ausgeschaltet".
 - **Rückgängig nach dem Wiederherstellen** behält Regeln und Routinen, deren Entität gerade fehlt. "Danach Home Assistant neu starten" in der App "Updates" bleibt an, wenn ein Update erneut versucht wird.
 - **Ältere Versionen von Home Assistant (2024.12 bis 2025.5):** Die Aktion "Überwachung pausieren" und das Sichern der Benutzerdaten funktionieren.
+- **Weitere verlorene Meldungen:** Neue Geräte, die kurz vor einem Neustart gefunden wurden, werden danach gemeldet. Eine tägliche Meldung in Magic Push entfällt nicht mehr, wenn ihr Zeitgeber einen Moment zu früh feuert. Ruhezeit und Backup-Meldung stimmen in der Nacht der Zeitumstellung. Ist kein Mitglied einer Empfängergruppe erreichbar, steht das im Protokoll statt "gesendet".
+- **Weitere Routinen und Updates:** Ein Auslöser "mindestens so lange" übersteht ein kurzes "unavailable" am Ende. Wird ein Gerät gelöscht, bleibt das Zurückschalten der übrigen richtig. Eine Pause aus dem Optionsdialog von Home Assistant endet nicht mehr sofort. Die Warteschlange der Updates läuft weiter, wenn ein Update anderswo eingespielt wurde, und startet nach einem Neuladen nichts mehr.
+- **Laden:** Eine Ladung, die während eines Neustarts endete, wird abgeschlossen, und eine Live-Aktivität endet auf dem bisherigen Handy, wenn du das Ziel wechselst.
+- **Falsche oder fehlende Anzeigen im Panel:** Die Liste bleibt sichtbar, während Home Assistant neu startet, eine verworfene Änderung verschwindet sofort, ein aktiver Verbindungs-Filter behält seinen Chip, "Standard wäre" nennt den richtigen Wert, das Fenster "Empfang" folgt deiner eigenen Schwelle, der Kopf nennt die Filter "Label" und "Batterietyp", und die KI-Einschätzung zeigt das Datum, wenn sie nicht von heute ist.
+- **Magic Push und Routinen:** Eine gelöschte Zeit geht auf die Vorgabe zurück, eine negative Zeit oder "0" ist ein Fehler, "Bestimmtes Datum" ohne Datum lässt sich nicht mehr speichern, eine fehlende Entität zeigt nicht mehr "ist NaN", und die Schalter in den Listen zeigen nach einem Fehler den wirklichen Stand.
+- **Fenster mit Formularen:** Neue Handys und inzwischen eingeschaltete Meldungen erscheinen im offenen Formular, Fehler nach dem Schliessen kommen als Hinweis, und Fehler in der App "Updates" und im Protokoll bleiben bis zur nächsten Aktion stehen.
+- **Einrichtungsassistent:** Ein ungültiger Wert lässt sich nicht mehr überspringen, es wird also nichts halb gespeichert.
+- **Sicherung:** Eine abgelaufene Pause wird nicht wiederhergestellt, und "Rückgängig" entfernt auch persönliche Einstellungen von Benutzern, die vorher keine hatten.
+- **Protokoll:** Tage der Zeitumstellung sind richtig begrenzt. **Pause "1 Monat"** am Monatsende endet am letzten Tag des nächsten Monats.
+- **Gescheitertes Einrichten:** Kann die Integration nicht starten, wird alles schon Laufende gestoppt, und der nächste Versuch beginnt sauber.
 
 ### Sicherheit
 
 - **Entfernen der Integration** löscht jetzt alle ihre Dateien, auch die mit den geheimen Ping-Adressen.
+- **Fehlertexte anderer Dienste** werden ohne Adressen gespeichert, weil darin Zugangstoken stehen können.
+- **Symbole der Meldungen** haben Namen, die sich nicht erraten lassen. Vorher konnte jeder, der dein Home Assistant erreicht, ohne Anmeldung herausfinden, welche Integrationen du nutzt.
+- **Favicons im Launcher** werden ohne die Zugangsdaten aus der Adresse und ohne gemeinsame Cookies geholt.
+- **Empfängergruppen aus einer Sicherung** können sich nicht mehr gegenseitig enthalten.
 
 ## [2.267.2] - 2026-12-23
 
@@ -3736,7 +3760,7 @@ Fenster "Empfang": Empfängernamen ohne Adressen, Hinweis auf einen weit entfern
 
 ### Geändert
 
-- Empfängernamen erscheinen ohne Bluetooth-Adressen: Home Assistant nennt einen Proxy oft "Name (E4:B3:23:17:F5:3A)", was die Zeilen in der Legende, in der Liste der Wechsel und bei "Verbunden über" lang machte. Heissen zwei Empfänger gleich, bleibt bei ihnen die Adresse, damit man sie noch unterscheiden kann. Die gespeicherten Namen bleiben unverändert.
+- Empfängernamen erscheinen ohne Bluetooth-Adressen: Home Assistant nennt einen Proxy oft "Name (AA:BB:CC:00:01:F1)", was die Zeilen in der Legende, in der Liste der Wechsel und bei "Verbunden über" lang machte. Heissen zwei Empfänger gleich, bleibt bei ihnen die Adresse, damit man sie noch unterscheiden kann. Die gespeicherten Namen bleiben unverändert.
 
 ## [2.49.0] - 2026-10-15
 
@@ -3856,7 +3880,7 @@ KI-Einschätzung: Der Grund eines Fehlers ist sichtbar, und die KI bekommt mehr 
 
 ### Behoben
 
-- KI-Einschätzung: Bluetooth-Adressen erreichen die KI nicht mehr. Home Assistant nennt einen Bluetooth-Proxy oft "Name (B0:A7:32:46:E3:C2)", und dieser Name ging als "verbunden über" in die Fakten, obwohl keine Adressen gesendet werden sollen. Die Adresse wird vorher entfernt.
+- KI-Einschätzung: Bluetooth-Adressen erreichen die KI nicht mehr. Home Assistant nennt einen Bluetooth-Proxy oft "Name (AA:BB:CC:00:02:F2)", und dieser Name ging als "verbunden über" in die Fakten, obwohl keine Adressen gesendet werden sollen. Die Adresse wird vorher entfernt.
 
 ## [2.41.2] - 2026-10-14
 

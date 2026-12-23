@@ -474,13 +474,13 @@ export class AppLauncher {
     this.paintSettingsActions();
   }
 
-  // Knöpfe der Aktionen im Kopf der Einstellungen (seit 2.116.0, links vom Schliessen-Knopf, mit Strich getrennt): nur Aktionen mit dem Haken
-  // "In den Einstellungen anzeigen". Ohne solche bleibt der Kopf wie bisher.
   // Die Aktion, die schon im Kopf der Einstellungen steht (ausser der eben bearbeiteten): es ist nur eine möglich
   settingsOwner(exceptId = null) {
     return this.data.custom.find((c) => c.svc?.settings && c.id !== exceptId) || null;
   }
 
+  // Knöpfe der Aktionen im Kopf der Einstellungen (seit 2.116.0, links vom Schliessen-Knopf, mit Strich getrennt): nur Aktionen mit dem Haken
+  // "In den Einstellungen anzeigen". Ohne solche bleibt der Kopf wie bisher.
   settingsActionsHtml() {
     const { escape } = this.h;
     if (!this._admin()) return "";
@@ -684,7 +684,6 @@ export class AppLauncher {
     return this.narrow() ? PHONE_PINS : MAX_FAV;
   }
 
-  // Grund des Punktes für Beschriftung und Hilfetext
   // Integrationen (ausser Device Panel), deren Dateien neuer sind als der laufende Code: sie brauchen einen Neustart (Server: restart_pending.py)
   restartOthers() {
     return (this.host._restartNeeded || []).filter((x) => x.domain !== "device_panel");

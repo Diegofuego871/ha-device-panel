@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import gzip
 import re
 import time
 from datetime import datetime, timedelta
@@ -18,10 +19,10 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed, async_mock_service
 
-from custom_components.device_panel import activity, backup, battery_library, charge, devicelog, devices, favicon, push_icon, quiet, recipient_groups, storage_util, summary
+from custom_components.device_panel import activity, ai_assessment, backup, battery_library, charge, devicelog, devices, favicon, labels, panel_files, push_icon, quiet, recipient_groups, storage_util, summary, system_stats
 from custom_components.device_panel.const import (
-    CONF_BATTERY_FIELDS, CONF_ROUTINES_PAUSE, CONF_ROUTINES_PAUSE_UNTIL, DATA_AVAILABILITY, DATA_CHARGE, DATA_HEALTHCHECK, DATA_MAGIC, DATA_NEW, DATA_PROTOCOL, DATA_RECIPIENT_GROUPS,
-    DATA_ROUTINES, DATA_SUMMARY, DOMAIN,
+    CONF_BATTERY_FIELDS, CONF_ROUTINES_PAUSE, CONF_ROUTINES_PAUSE_UNTIL, DATA_AVAILABILITY, DATA_BATTERY, DATA_CHARGE, DATA_HEALTHCHECK, DATA_MAGIC, DATA_NEW, DATA_PROTOCOL, DATA_RECIPIENT_GROUPS,
+    DATA_ROUTINES, DATA_SUMMARY, DOMAIN, PANEL_STATIC_URL_PATH,
 )
 from custom_components.device_panel.labels import safe_error
 from custom_components.device_panel.update_queue import get_queue
@@ -29,7 +30,7 @@ from custom_components.device_panel.update_queue import get_queue
 from .test_magic import _rule, _sensor
 from .test_magic_actions import _fire_rule, _tap
 from .test_outage_notify import _device, _entity, _options, setup  # noqa: F401, F811  (Fixture "setup")
-from .test_routines import _raw, _switch, _tick, _zurich  # noqa: F401, F811
+from .test_routines import _raw, _switch, _zurich  # noqa: F401, F811
 from .test_update_queue import _plain, _update
 
 
@@ -404,3 +405,68 @@ async def test_old_battery_library_is_renewed_in_the_background(hass: HomeAssist
         library.fetched = time.time()
         await library.async_ensure_loaded()
         assert refresh.await_count == 1
+
+
+async def test_many_devices_in_one_command(hass: HomeAssistant, setup, hass_ws_client) -> None:  # noqa: F811
+    """Einrichtungsassistent: ein Befehl für alle Geräte, zuerst geprüft, einmal geschrieben und einmal nachgeführt."""
+    lamps = [_device(hass, f"Lampe {i}") for i in range(3)]
+    client = await hass_ws_client(hass)
+    watch = hass.data[DATA_BATTERY]
+    items = [{"device_id": d.id, "notify": False, "battery": "off"} for d in lamps] + [{"device_id": "weg", "notify": False}]
+    with patch.object(devices, "_async_save_devices", AsyncMock()) as single, patch.object(watch, "async_check", AsyncMock()) as check:
+        await client.send_json_auto_id({"type": f"{DOMAIN}/set_devices_settings", "items": items})
+        answer = await client.receive_json()
+    assert answer["success"] and answer["result"] == {"saved": 3}
+    assert single.await_count == 0 and check.await_count == 1
+    assert devices.device_settings(hass)["notify_off"] >= {d.id for d in lamps}
+    # Ein ungültiger Wert: gar nichts gespeichert
+    bad = [{"device_id": lamps[0].id, "notify": True}, {"device_id": lamps[1].id, "offline": 60, "notify_delay": 5}]
+    await client.send_json_auto_id({"type": f"{DOMAIN}/set_devices_settings", "items": bad})
+    assert not (await client.receive_json())["success"]
+    assert lamps[0].id in devices.device_settings(hass)["notify_off"]
+
+
+def test_panel_files_are_served_compressed(tmp_path) -> None:
+    source, cache = tmp_path / "panel", tmp_path / "cache"
+    source.mkdir()
+    (source / "a.js").write_text("console.log(1);" * 200)
+    (source / "bild.png").write_bytes(b"png")
+    first = panel_files.prepare(source, cache)
+    assert first.parent == cache and (first / "a.js").read_bytes() == (source / "a.js").read_bytes()
+    assert gzip.decompress((first / "a.js.gz").read_bytes()) == (source / "a.js").read_bytes() and not (first / "bild.png.gz").exists()
+    assert panel_files.prepare(source, cache) == first
+    # Neue Fassung: eigener Ordner, der alte ist weg (eine alte .gz neben einer neuen Datei kann es nicht geben)
+    (source / "a.js").write_text("neu")
+    second = panel_files.prepare(source, cache)
+    assert second != first and not first.exists() and gzip.decompress((second / "a.js.gz").read_bytes()) == b"neu"
+    # Kein Schreibrecht: die Originale
+    with patch.object(panel_files.tempfile, "mkdtemp", side_effect=OSError("voll")):
+        (source / "a.js").write_text("neuer")
+        assert panel_files.prepare(source, cache) == source
+    panel_files.restore(source, tmp_path / "weg")
+    assert (tmp_path / "weg" / "a.js").read_text() == "neuer"
+
+
+async def test_panel_is_delivered_with_gzip(hass: HomeAssistant, setup, hass_client_no_auth) -> None:  # noqa: F811
+    client = await hass_client_no_auth()
+    packed = await client.get(f"{PANEL_STATIC_URL_PATH}/strings.js", headers={"Accept-Encoding": "gzip"})
+    assert packed.status == 200 and packed.headers["Content-Encoding"] == "gzip" and "javascript" in packed.headers["Content-Type"]
+    assert "STRINGS" in await packed.text()
+    plain = await client.get(f"{PANEL_STATIC_URL_PATH}/strings.js", headers={"Accept-Encoding": "identity"})
+    assert "Content-Encoding" not in plain.headers and "STRINGS" in await plain.text()
+
+
+def test_long_texts_do_not_block() -> None:
+    begin = time.monotonic()
+    assert ai_assessment.split_answer("# Titel" + " " * 64_000 + "x\nText")[0] == ""
+    assert ai_assessment.split_answer("## **Titel** \nText") == ("Titel", "Text")
+    assert labels.strip_address(" " * 16_000 + "x")
+    assert labels.strip_address("Küche (AA:BB:CC:00:01:F1)") == "Küche"
+    assert time.monotonic() - begin < 1
+
+
+async def test_sensor_just_enabled_counts_as_loading(hass: HomeAssistant) -> None:
+    """Seit HA 2026.11 schreibt Home Assistant beim Einschalten sofort "unavailable" (restored); das ist noch kein Zustand der Integration."""
+    hass.states.async_set("sensor.neu", "unavailable", {"restored": True})
+    hass.states.async_set("sensor.weg", "unavailable")
+    assert system_stats._state(hass, "sensor.neu") is None and system_stats._state(hass, "sensor.weg") is not None

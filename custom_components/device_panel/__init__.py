@@ -22,7 +22,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 from homeassistant.loader import async_get_integration
 
-from . import activity, backup, options_api, push_icon, renames, update_check, updates
+from . import activity, backup, options_api, panel_files, push_icon, renames, update_check, updates
 from .availability import RANGES, AvailabilityLog
 from .availability import ALIVE_KEY as ALIVE_STORE_KEY
 from .availability import STORAGE_KEY as AVAILABILITY_STORE_KEY
@@ -166,6 +166,7 @@ from .monitor_pause import MonitorPauseWatch, async_set_pause
 from .restart_pending import async_pending as async_restart_needed
 from .update_queue import DATA_UPDATE_QUEUE, available as update_available, get_queue as get_update_queue
 from .devices import (
+    _async_save_devices,
     DATA_DEVICES_STORE,
     DEVICES_STORE_KEY,
     async_catalog,
@@ -195,6 +196,8 @@ from .devices import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+DATA_PANEL_FILES = f"{DOMAIN}_panel_files"
 
 
 def _migrate_options(hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -500,6 +503,8 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     await protocol_log.async_remove_all()
     for key in (push_icon.STORE_KEY, AVAILABILITY_STORE_KEY, ALIVE_STORE_KEY, SIGNAL_RECENT_STORE_KEY, SILENCE_STORE_KEY, NET_PEAKS_STORE_KEY, DEVICES_STORE_KEY, NOTIFY_STORE_KEY, BATTERY_STORE_KEY, NEW_STORE_KEY, UPDATES_STORE_KEY, CHARGE_STORE_KEY, SIGNAL_STORE_KEY, MAGIC_STORE_KEY, RECIPIENT_GROUPS_STORE_KEY, ROUTINES_STORE_KEY, AI_MEMORY_STORE_KEY, SUMMARY_STORE_KEY, PUSH_STORE_KEY, HEALTHCHECK_STORE_KEY, HEALTHLOG_STORE_KEY, QUIET_STORE_KEY, BACKUP_ALERT_STORE_KEY, update_check.PANEL_STORE_KEY):
         await Store(hass, STORAGE_VERSION, key).async_remove()
+    # Komprimierte Panel-Dateien (seit 2.268.0)
+    await hass.async_add_executor_job(lambda: shutil.rmtree(hass.config.path(".cache", DOMAIN), ignore_errors=True))
     # Gespeicherte Bibliothek der Batterietypen (seit 2.264.0)
     await Store(hass, battery_library.STORE_VERSION, battery_library.STORE_KEY).async_remove()
     # Heruntergeladene Icons der Meldungen; der statische Pfad bleibt bis zum
@@ -618,13 +623,18 @@ async def _async_register_panel(hass: HomeAssistant) -> None:
     if not await hass.async_add_executor_job((panel_dir / PANEL_HTML_FILE).is_file):
         _LOGGER.warning("%s fehlt, Panel wird nicht registriert", PANEL_HTML_FILE)
         return
-    try:
-        await hass.http.async_register_static_paths(
-            [StaticPathConfig(PANEL_STATIC_URL_PATH, str(panel_dir), True)]
-        )
-    except RuntimeError:
-        # Pfad nach einem Reload schon registriert.
-        pass
+    # Der Pfad gilt, bis Home Assistant neu startet: nach einem Reload nicht nochmals vorbereiten (das räumte den benutzten Ordner weg)
+    cache = Path(hass.config.path(".cache", DOMAIN, "panel"))
+    if (served := hass.data.get(DATA_PANEL_FILES)) is not None:
+        # Entfernt und ohne Neustart wieder eingerichtet: der angemeldete Ordner wurde gelöscht
+        await hass.async_add_executor_job(panel_files.restore, panel_dir, served)
+    else:
+        served = await hass.async_add_executor_job(panel_files.prepare, panel_dir, cache)
+        try:
+            await hass.http.async_register_static_paths([StaticPathConfig(PANEL_STATIC_URL_PATH, str(served), True)])
+        except RuntimeError:
+            pass
+        hass.data[DATA_PANEL_FILES] = served
     _register_cards(hass)
     if handles_safe_area():
         await panel_custom.async_register_panel(
@@ -1379,54 +1389,75 @@ def _signal_setting(value: Any) -> Any:
     return value
 
 
-@websocket_api.websocket_command(
-    {
-        vol.Required("type"): f"{DOMAIN}/set_device_settings",
-        vol.Required("device_id"): str,
-        # None = globaler Wert, "off" = Warnung aus, Zahl = eigene Schwelle.
-        vol.Optional("battery"): vol.Any(None, BATTERY_OFF, vol.All(int, vol.Range(*INT_RANGES[CONF_BATTERY_LOW]))),
-        # False = Ausfall- und Online-Meldungen für dieses Gerät aus.
-        vol.Optional("notify"): bool,
-        # Empfang-Warnung: None = Standard, "off" = aus, Zahl = schwach unter
-        # (dBm negativ, LQI positiv).
-        vol.Optional("signal"): vol.Any(None, _signal_setting),
-        # "Ausgefallen nach": None = Integration bzw. global, "off" = nicht
-        # überwachen, Zahl = Minuten.
-        vol.Optional("offline"): vol.Any(None, _offline_setting),
-        # "Erst melden nach" (seit 2.91.0): None = Integration bzw. global, Zahl = Minuten.
-        vol.Optional("notify_delay"): vol.Any(None, _notify_delay_setting),
-        # "Instabil ab" (seit 2.182.0): None = Label, Integration bzw. global, Zahl = Unterbrüche in 24 Std.
-        vol.Optional("flaky"): vol.Any(None, _flaky_setting),
-        # "Ausfall bei Stille" des Geräts (seit 2.252.0): None = Label, Integration bzw. global
-        vol.Optional("silent"): vol.Any(None, _silent_setting),
-        # "Verbindungssensor zählt" des Geräts (seit 2.184.0): None = Label, Integration bzw. global, sonst ein oder aus.
-        vol.Optional("liveness_conn"): vol.Any(None, bool),
-        # Lademeldung (seit 1.30.0): None = Integration, True/False = am Gerät.
-        vol.Optional("charge"): vol.Any(None, bool),
-        # Eigenes "Voll ab" und eigener Anstieg der Lademeldung (seit 1.35.0): None = global.
-        vol.Optional("charge_full"): vol.Any(None, vol.All(int, vol.Range(*INT_RANGES[CONF_CHARGE_FULL]))),
-        vol.Optional("charge_rise"): vol.Any(None, vol.All(int, vol.Range(*INT_RANGES[CONF_CHARGE_RISE]))),
-        # "Ladung beendet nach" und Push bei beendeter Ladung (seit 1.41.0): None = Integration bzw. global.
-        vol.Optional("charge_stall"): vol.Any(None, vol.All(int, vol.Range(*INT_RANGES[CONF_CHARGE_STALL]))),
-        vol.Optional("charge_stop"): vol.Any(None, bool),
-        # Live-Aktivität beim Laden (seit 2.19.0): None = Integration bzw. global.
-        vol.Optional("charge_live"): vol.Any(None, bool),
-        # Akku-Kapazität in Wh (seit 2.203.0): None = nicht angegeben; nur am Gerät.
-        vol.Optional("charge_wh"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=CHARGE_WH_MIN, max=CHARGE_WH_MAX))),
-        # Ladungen aufzeichnen (seit 2.207.0): None = automatisch (ladefähige Geräte), True = ein, False = aus; nur am Gerät.
-        vol.Optional("charge_rec"): vol.Any(None, bool),
-        # Eigener Batterietyp (seit 2.263.0): None oder leer = keiner (dann gilt Battery Notes); nur am Gerät.
-        vol.Optional("battery_type"): vol.Any(None, vol.All(str, vol.Length(max=BATTERY_TYPE_MAX), vol.Match(r"^[^\x00-\x1f\x7f]*$"))),
-        # Pause der Überwachung (seit 2.214.0): None = keine, "date" mit Zeit (Sekunden, in der Zukunft) oder "online" (bis das Gerät wieder erreichbar ist); nur am Gerät.
-        vol.Optional("monitor_pause"): vol.Any(
-            None,
-            vol.All({vol.Required("mode"): "date", vol.Required("until"): vol.All(vol.Coerce(float), vol.Range(min=1, max=4_102_444_800))}, _pause_future),
-            {vol.Required("mode"): "online"},
-        ),
-        # Entitäten, die am Gerät nicht als Lebenszeichen zählen (seit 2.165.0): None oder leer = alle zählen.
-        vol.Optional("liveness_exclude"): vol.Any(None, vol.All([str], vol.Length(max=500))),
-    }
-)
+# Angaben von set_device_settings (ein Gerät) und set_devices_settings (viele auf einmal)
+_DEVICE_SETTING_FIELDS = {
+    # None = globaler Wert, "off" = Warnung aus, Zahl = eigene Schwelle.
+    vol.Optional("battery"): vol.Any(None, BATTERY_OFF, vol.All(int, vol.Range(*INT_RANGES[CONF_BATTERY_LOW]))),
+    # False = Ausfall- und Online-Meldungen für dieses Gerät aus.
+    vol.Optional("notify"): bool,
+    # Empfang-Warnung: None = Standard, "off" = aus, Zahl = schwach unter
+    # (dBm negativ, LQI positiv).
+    vol.Optional("signal"): vol.Any(None, _signal_setting),
+    # "Ausgefallen nach": None = Integration bzw. global, "off" = nicht
+    # überwachen, Zahl = Minuten.
+    vol.Optional("offline"): vol.Any(None, _offline_setting),
+    # "Erst melden nach" (seit 2.91.0): None = Integration bzw. global, Zahl = Minuten.
+    vol.Optional("notify_delay"): vol.Any(None, _notify_delay_setting),
+    # "Instabil ab" (seit 2.182.0): None = Label, Integration bzw. global, Zahl = Unterbrüche in 24 Std.
+    vol.Optional("flaky"): vol.Any(None, _flaky_setting),
+    # "Ausfall bei Stille" des Geräts (seit 2.252.0): None = Label, Integration bzw. global
+    vol.Optional("silent"): vol.Any(None, _silent_setting),
+    # "Verbindungssensor zählt" des Geräts (seit 2.184.0): None = Label, Integration bzw. global, sonst ein oder aus.
+    vol.Optional("liveness_conn"): vol.Any(None, bool),
+    # Lademeldung (seit 1.30.0): None = Integration, True/False = am Gerät.
+    vol.Optional("charge"): vol.Any(None, bool),
+    # Eigenes "Voll ab" und eigener Anstieg der Lademeldung (seit 1.35.0): None = global.
+    vol.Optional("charge_full"): vol.Any(None, vol.All(int, vol.Range(*INT_RANGES[CONF_CHARGE_FULL]))),
+    vol.Optional("charge_rise"): vol.Any(None, vol.All(int, vol.Range(*INT_RANGES[CONF_CHARGE_RISE]))),
+    # "Ladung beendet nach" und Push bei beendeter Ladung (seit 1.41.0): None = Integration bzw. global.
+    vol.Optional("charge_stall"): vol.Any(None, vol.All(int, vol.Range(*INT_RANGES[CONF_CHARGE_STALL]))),
+    vol.Optional("charge_stop"): vol.Any(None, bool),
+    # Live-Aktivität beim Laden (seit 2.19.0): None = Integration bzw. global.
+    vol.Optional("charge_live"): vol.Any(None, bool),
+    # Akku-Kapazität in Wh (seit 2.203.0): None = nicht angegeben; nur am Gerät.
+    vol.Optional("charge_wh"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=CHARGE_WH_MIN, max=CHARGE_WH_MAX))),
+    # Ladungen aufzeichnen (seit 2.207.0): None = automatisch (ladefähige Geräte), True = ein, False = aus; nur am Gerät.
+    vol.Optional("charge_rec"): vol.Any(None, bool),
+    # Eigener Batterietyp (seit 2.263.0): None oder leer = keiner (dann gilt Battery Notes); nur am Gerät.
+    vol.Optional("battery_type"): vol.Any(None, vol.All(str, vol.Length(max=BATTERY_TYPE_MAX), vol.Match(r"^[^\x00-\x1f\x7f]*$"))),
+    # Pause der Überwachung (seit 2.214.0): None = keine, "date" mit Zeit (Sekunden, in der Zukunft) oder "online" (bis das Gerät wieder erreichbar ist); nur am Gerät.
+    vol.Optional("monitor_pause"): vol.Any(
+        None,
+        vol.All({vol.Required("mode"): "date", vol.Required("until"): vol.All(vol.Coerce(float), vol.Range(min=1, max=4_102_444_800))}, _pause_future),
+        {vol.Required("mode"): "online"},
+    ),
+    # Entitäten, die am Gerät nicht als Lebenszeichen zählen (seit 2.165.0): None oder leer = alle zählen.
+    vol.Optional("liveness_exclude"): vol.Any(None, vol.All([str], vol.Length(max=500))),
+}
+_DEVICE_SETTING_KEYS = tuple(str(key.schema) for key in _DEVICE_SETTING_FIELDS)
+
+
+async def _save_device_settings(hass: HomeAssistant, device_id: str, changes: dict[str, Any], save: bool = True) -> None:
+    """Geprüfte Einstellungen eines Geräts speichern, mit Eintrag im Protokoll."""
+    # Pause der Überwachung (seit 2.214.0): mit Eintrag im Protokoll
+    if "monitor_pause" in changes:
+        await async_set_pause(hass, device_id, changes.pop("monitor_pause"))
+    if changes:
+        await async_set_device_settings(hass, device_id, save=save, **changes)
+    device = dr.async_get(hass).async_get(device_id)
+    activity.record(hass, "debug", "system", "device_settings_saved", (device.name_by_user or device.name or "") if device else "", device_id, keys=", ".join(sorted(changes)))
+
+
+async def _after_device_settings(hass: HomeAssistant, keys: set[str]) -> None:
+    """Batterie-Warnung und Lademeldung sofort nachführen (Push, anhaltende Benachrichtigung): beide gehen über alle Geräte."""
+    if "battery" in keys and (watch := hass.data.get(DATA_BATTERY)) is not None:
+        await watch.async_check()
+    if keys & {"charge", "charge_live"} and (charge := hass.data.get(DATA_CHARGE)) is not None:
+        await charge.async_rebuild()
+        charge.live_check()
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/set_device_settings", vol.Required("device_id"): str, **_DEVICE_SETTING_FIELDS})
 @websocket_api.require_admin
 @websocket_api.async_response
 async def _ws_set_device_settings(
@@ -1436,25 +1467,40 @@ async def _ws_set_device_settings(
     if dr.async_get(hass).async_get(msg["device_id"]) is None:
         connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "device not found")
         return
-    changes = {k: msg[k] for k in ("battery", "notify", "signal", "offline", "notify_delay", "flaky", "silent", "liveness_conn", "charge", "charge_full", "charge_rise", "charge_stall", "charge_stop", "charge_live", "charge_wh", "charge_rec", "monitor_pause", "liveness_exclude", "battery_type") if k in msg}
+    changes = {k: msg[k] for k in _DEVICE_SETTING_KEYS if k in msg}
     # "Erst melden nach" des Geräts nie kürzer als sein "Ausgefallen nach" (seit 2.91.0, wie global und pro Integration): Fehler, nichts gespeichert
     if error := await async_notify_delay_error(hass, msg["device_id"], changes):
         connection.send_error(msg["id"], websocket_api.ERR_INVALID_FORMAT, error)
         return
-    # Pause der Überwachung (seit 2.214.0): mit Eintrag im Protokoll
-    if "monitor_pause" in changes:
-        await async_set_pause(hass, msg["device_id"], changes.pop("monitor_pause"))
-    if changes:
-        await async_set_device_settings(hass, msg["device_id"], **changes)
-    device = dr.async_get(hass).async_get(msg["device_id"])
-    activity.record(hass, "debug", "system", "device_settings_saved", (device.name_by_user or device.name or "") if device else "", msg["device_id"], keys=", ".join(sorted(changes)))
-    # Batterie-Warnung sofort nachführen (Push, anhaltende Benachrichtigung).
-    if "battery" in changes and (watch := hass.data.get(DATA_BATTERY)) is not None:
-        await watch.async_check()
-    if ("charge" in changes or "charge_live" in changes) and (charge := hass.data.get(DATA_CHARGE)) is not None:
-        await charge.async_rebuild()
-        charge.live_check()
+    await _save_device_settings(hass, msg["device_id"], changes)
+    await _after_device_settings(hass, set(changes))
     connection.send_result(msg["id"], changes)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/set_devices_settings",
+        vol.Required("items"): vol.All([vol.Schema({vol.Required("device_id"): str, **_DEVICE_SETTING_FIELDS})], vol.Length(max=500)),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def _ws_set_devices_settings(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Einstellungen vieler Geräte auf einmal (Einrichtungsassistent, seit 2.268.0): zuerst alles prüfen, dann einmal schreiben und einmal nachführen."""
+    registry = dr.async_get(hass)
+    # Ein inzwischen entferntes Gerät hält die übrigen nicht auf
+    items = [(i["device_id"], {k: i[k] for k in _DEVICE_SETTING_KEYS if k in i}) for i in msg["items"] if registry.async_get(i["device_id"]) is not None]
+    for device_id, changes in items:
+        if error := await async_notify_delay_error(hass, device_id, changes):
+            connection.send_error(msg["id"], websocket_api.ERR_INVALID_FORMAT, error)
+            return
+    keys: set[str] = set()
+    for device_id, changes in items:
+        keys |= set(changes)
+        await _save_device_settings(hass, device_id, changes, save=False)
+    await _async_save_devices(hass)
+    await _after_device_settings(hass, keys)
+    connection.send_result(msg["id"], {"saved": len(items)})
 
 
 @websocket_api.websocket_command(
@@ -1635,14 +1681,6 @@ async def _ws_reset_device_settings(
     connection.send_result(msg["id"], done)
 
 
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/get_log"})
-@websocket_api.require_admin
-@callback
-def _ws_get_log(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """Protokoll für das Fenster "Protokoll": Einträge, Debug-Schalter, Beginn (seit 2.47.0 auch gespeichert)."""
-    connection.send_result(msg["id"], activity.snapshot(hass))
-
-
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/set_log", vol.Required("debug"): bool})
 @websocket_api.require_admin
 @callback
@@ -1732,12 +1770,12 @@ def _async_register_websocket_commands(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, _ws_set_device_type)
     websocket_api.async_register_command(hass, _ws_set_device_connection)
     websocket_api.async_register_command(hass, _ws_set_device_settings)
+    websocket_api.async_register_command(hass, _ws_set_devices_settings)
     websocket_api.async_register_command(hass, _ws_reset_device_settings)
     websocket_api.async_register_command(hass, _ws_hide_device)
     websocket_api.async_register_command(hass, _ws_rename_device)
     websocket_api.async_register_command(hass, _ws_signal_history)
     websocket_api.async_register_command(hass, _ws_signal_listeners)
-    websocket_api.async_register_command(hass, _ws_get_log)
     websocket_api.async_register_command(hass, _ws_set_log)
     websocket_api.async_register_command(hass, _ws_clear_log)
     websocket_api.async_register_command(hass, _ws_log_launcher_action)

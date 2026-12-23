@@ -95,7 +95,6 @@ export class ChargesUi {
     this.render();
   }
 
-  // Kurve der gewählten Ladung: x in Minuten, links 0 bis 100 % (Stand), rechts Watt (nur mit Leistung)
   // Innenbreite der Karte: Breite des Fensterinhalts ohne dessen Innenabstand und ohne Rand und Innenabstand der Karte (.cg-card: 1 + 8 px je Seite)
   plotWidth(body) {
     const cs = getComputedStyle(body);

@@ -1,7 +1,7 @@
 # Konzept: HA Device Panel
 
-Stand: Entwurf für den Projektstart. Offene Punkte sind markiert und werden
-vor der Umsetzung mit dem Nutzer entschieden.
+Grundlagen und Entscheide aus dem Aufbau des Projekts, mit späteren Nachträgen. Den heutigen Stand jeder Funktion beschreibt `docs/MANUAL.de.md`;
+widersprechen sich beide, gilt das Handbuch und der Code.
 
 ## Ziel
 
@@ -577,7 +577,7 @@ Eigene Meldungen pro Gerät ohne Automation, im vierten Reiter des Geräte-Popup
 
 ## Push-Meldungen (Grundlage seit 0.7.0)
 
-Wie in unifi_dynamic (`docs/reference/notification.py`). Bereits umgesetzt:
+Wie in unifi_dynamic. Bereits umgesetzt:
 
 - Versand in `push.py` (seit 0.7.0, zuerst für die Batterie-Warnung): Ziel
   `notify_service` (notify-Dienst, Gruppe oder notify-Entität, "none" =
@@ -667,7 +667,7 @@ Wie in unifi_dynamic (`docs/reference/notification.py`). Bereits umgesetzt:
   zurückzusetzen in "Geräte im Panel" › "Pro Gerät" (bis 2.0.6 im Abschnitt "Verbindungsart"). Push für schwachen Empfang
   gibt es nicht.
 - Ausfall-Meldungen nach Bild 5 (seit 0.20.0):
-  - "Erst melden nach" (`notify_delay`, seit 0.34.0 1–60 Min. und nie
+  - "Erst melden nach" (`notify_delay`, 1 bis 1440 Min. und nie
     kürzer als das globale "Ausgefallen nach"; Wunsch des Nutzers: vorher
     gilt ein Gerät nicht als ausgefallen, ein kürzerer Wert wirkte nicht).
     Gespeicherte kürzere Werte und 0 ("sobald ausgefallen") gelten als
@@ -741,12 +741,9 @@ Für den Versand zu übernehmen:
 - Schritt 7 umgesetzt: 0.9.0 (Ausfall sofort, "Wieder online melden",
   Sammelausfall, aus pro Gerät) und 0.20.0 (Bild 5, siehe oben).
 
-## Mögliche Erweiterungen (später)
+## Mögliche Erweiterungen
 
-- Binary-Sensor "Geräte ausgefallen" und Sensor "Anzahl ausgefallen" für
-  Automationen.
-- Hinweis auf verfügbare Firmware-Updates (update-Entitäten).
-- Export (CSV) des Inventars.
+Eigene Entitäten (Sensoren, "Problem", Schalter; seit 2.122.0) und Meldungen zu Updates (seit 1.29.0) sind umgesetzt. Offen: Export (CSV) des Inventars.
 
 ## Offene Entscheide für den Start
 

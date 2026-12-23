@@ -2,7 +2,7 @@ name: Battery library
 
 # Öffentliche Bibliothek der Batterietypen (seit 2.265.0): täglicher Abgleich der eigenen, geprüften Kopie in data/battery_library.json
 # mit der Gerätebibliothek von Battery Notes (MIT, siehe data/LICENSE-battery-library). Die Integration lädt nur diese Kopie.
-# Was nicht durch die Prüfung kommt (kaputt, zu gross, stark geschrumpft), wird nicht übernommen: der Lauf schlägt fehl und die
+# Was nicht durch die Prüfung kommt (kaputt, zu gross, stark geschrumpft, sehr viele geänderte Typen), wird nicht übernommen: der Lauf schlägt fehl und die
 # bisherige Datei bleibt. Die Prüfung steht in .github/scripts/battery_library_sync.py.
 # Eigene Einträge (data/battery_library_own.json, seit 2.267.0) werden dabei zusammengeführt; ändert sich diese Datei auf main,
 # läuft der Abgleich sofort, damit die Ergänzung nicht bis zur Nacht wartet.
@@ -15,6 +15,11 @@ on:
       - data/battery_library_own.json
       - .github/scripts/battery_library_sync.py
   workflow_dispatch:
+    inputs:
+      allow_changes:
+        description: "Viele geänderte Batterietypen übernehmen (nach Durchsicht der Quelle)"
+        type: boolean
+        default: false
 
 # Schreibrecht nur für diesen Lauf, damit er die Datei auf main ablegen kann. Ein Push mit dem Standard-Token
 # löst keine weiteren Läufe (Tests, Prüfungen) aus.
@@ -41,6 +46,8 @@ jobs:
             https://raw.githubusercontent.com/andrew-codechimp/HA-Battery-Notes/main/library/library.json
 
       - name: Check and copy
+        env:
+          ALLOW_CHANGES: ${{ inputs.allow_changes && '1' || '0' }}
         run: python3 .github/scripts/battery_library_sync.py /tmp/upstream.json data/battery_library.json data/battery_library_own.json
 
       - name: Commit if changed

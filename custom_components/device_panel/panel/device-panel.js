@@ -13,7 +13,7 @@
  */
 
 const MODULE_VERSION = new URL(import.meta.url).search;
-const [{ escape, MDI, mdiPath, mdi }, { initSeg }, { STRINGS, pickLang }, { PANEL_CSS }, { MagicPush }, { RoutineUi, DOMAIN_EMOJI }, { AppLauncher }, { StatusUi }, { ProtocolUi }, { WizardUi }, { UpdApp }, { ChargesUi }, { LearnUi }, { HealthCheckUi }, { HealthLogUi }, { RecipientGroupsUi }, { targetRows, optionsHtml }, { lastHtml, morphInto, morphRow, isMorphing, setInner }] = await Promise.all([
+const [{ escape, MDI, mdiPath, mdi }, { initSeg }, { STRINGS, pickLang }, { PANEL_CSS }, { MagicPush }, { RoutineUi, DOMAIN_EMOJI }, { AppLauncher }, { StatusUi }, { ProtocolUi }, { WizardUi }, { UpdApp }, { ChargesUi }, { LearnUi }, { HealthCheckUi }, { HealthLogUi }, { RecipientGroupsUi }, { targetRows, optionsHtml }, { lastHtml, morphInto, morphRow, isMorphing, setInner }, { Date, setClock, clockKey, clockOpts, addMonths }, { pulseDot }, { serverText }] = await Promise.all([
   import(`./icons.js${MODULE_VERSION}`),
   import(`./seg.js${MODULE_VERSION}`),
   import(`./strings.js${MODULE_VERSION}`),
@@ -32,17 +32,24 @@ const [{ escape, MDI, mdiPath, mdi }, { initSeg }, { STRINGS, pickLang }, { PANE
   import(`./recipients.js${MODULE_VERSION}`),
   import(`./targets.js${MODULE_VERSION}`),
   import(`./morph.js${MODULE_VERSION}`),
+  import(`./clock.js${MODULE_VERSION}`),
+  import(`./pulse.js${MODULE_VERSION}`),
+  import(`./server-text.js${MODULE_VERSION}`),
+  // Braucht routines.js; hier schon angefordert, sonst käme die Datei erst nach dieser
+  import(`./routine-trigger.js${MODULE_VERSION}`),
 ]);
 
 const POLL_INTERVAL_MS = 10000;
-// Live-Zeile im Fenster "Empfang": alle paar Sekunden neu, damit das Alter der Meldungen stimmt
 // So lange gilt ein geholter Verlauf beim Zurückwechseln des Zeitraums im Statistik-Fenster (Millisekunden)
 const HIST_CACHE_MS = 60000;
+// Live-Zeile im Fenster "Empfang": alle paar Sekunden neu, damit das Alter der Meldungen stimmt
 const LIVE_MS = 5000;
 // Dauer-Anzeigen laufen weiter, ohne dafür neu abzufragen.
 const TICK_MS = 30000;
 // Schneller Takt für Launcher und laufende Updates (seit 2.258.0)
 const QUICK_MS = 3000;
+// So viele Versuche (rund fünf Minuten) gilt "Befehl unbekannt" als "Home Assistant startet noch"
+const START_RETRIES = 30;
 // Logos der Integrationen (Brand-Dienst): Token alle 10 Min. erneuern, beim Aufwachen schon nach 5 Min.; ein gescheitertes Bild
 // wird nach 5 Min. neu versucht (2.35.0)
 const BRAND_TOKEN_MS = 10 * 60 * 1000;
@@ -125,9 +132,9 @@ const SIG_LQI_RANGE = [1, 200];
 const MATTER_REFRESH_MS = 3600000;
 // Erster neuer Versuch nach einem Fehler; danach doppelt so lange, höchstens MATTER_REFRESH_MS
 const MATTER_RETRY_MS = 5 * 60 * 1000;
-// Popup: Entitäten und Kurzstatistik höchstens 30 s alt, Verlauf 60 s.
 // Frist, bis ein Update, dessen Entität wieder auf "verfügbar" steht, als fehlgeschlagen gilt (siehe _renderUpdate; gleich update_queue.SETTLE_SECONDS)
 const UPD_SETTLE_MS = 5 * 60 * 1000;
+// Popup: Entitäten und Kurzstatistik höchstens 30 s alt, Verlauf 60 s.
 const DETAIL_MAX_AGE_MS = 30000;
 const HISTORY_MAX_AGE_MS = 60000;
 // Batterie-Verlauf (seit 0.22.0, docs/mockups/battery-history-v1, A): dazu 3 Monate.
@@ -141,8 +148,6 @@ const REPO = "diegofuego871/ha-device-panel";
 // Link auf dieses Repository auf GitHub, am Host verankert (wie update_check.is_repo_url im Backend)
 const REPO_URL_RE = /^https:\/\/github\.com\/diegofuego871\/ha-device-panel(?:[/?#]|$)/i;
 
-// innerHTML nur bei echter Änderung ersetzen; Vergleich mit dem zuletzt
-// gesetzten String, nie mit el.innerHTML (siehe LEARNINGS).
 // Formatierer je Sprache und Optionen zwischenspeichern (seit 2.204.1): Number/Date.toLocale…String mit Optionen baut bei jedem Aufruf einen neuen
 // Intl-Formatierer; die Liste rief das je Zeichnen einige hundert Mal auf. Das Ergebnis ist dasselbe (gleiche Sprache, gleiche Optionen).
 const FMT_CACHE = new Map();
@@ -163,14 +168,16 @@ function fmtDate(locale, key, opts, sec) {
   return Number.isNaN(date.getTime()) ? String(date) : cachedFmt("d", locale, key, opts).format(date);
 }
 function cachedFmt(kind, locale, key, opts) {
-  const id = `${kind}|${locale || ""}|${key}`;
+  const id = `${kind}|${locale || ""}|${key}|${clockKey()}`;
   let f = FMT_CACHE.get(id);
   if (!f) {
-    f = kind === "n" ? new Intl.NumberFormat(locale, opts) : new Intl.DateTimeFormat(locale, opts);
+    f = kind === "n" ? new Intl.NumberFormat(locale, opts) : new Intl.DateTimeFormat(locale, clockOpts(opts));
     FMT_CACHE.set(id, f);
   }
   return f;
 }
+// innerHTML nur bei echter Änderung ersetzen; Vergleich mit dem zuletzt
+// gesetzten String, nie mit el.innerHTML (siehe LEARNINGS).
 function setHtml(el, html) {
   if (!el || lastHtml.get(el) === html) return false;
   // Läuft darin gerade (aktive Phase, nicht noch wartend auf den Takt) ein Messpunkt oder eine Sternschnuppe und kommt wieder einer, ersetzt der Neuaufbau (zum Beispiel durch die Abfrage alle 10 s)
@@ -182,9 +189,12 @@ function setHtml(el, html) {
     return true;
   }
   morphInto(el, html);
-  syncBeats(el.getRootNode?.(), running ? el : null);
+  if (beatBatch) beatBatch.push(running ? el : null);
+  else syncBeats(el.getRootNode?.(), running ? el : null);
   return true;
 }
+// Während _render: den Takt der Animationen einmal am Schluss abgleichen statt nach jedem Bereich (jede Abfrage erzwingt eine Stilberechnung)
+let beatBatch = null;
 
 // Die Geräteliste als Tabelle (seit 2.268.0): parts = { frame, rows } aus _tableHtml, frame = alles ausser den Zeilen. Blieb der Rahmen gleich, werden nur die
 // Zeilen angefasst, deren HTML sich geändert hat; sonst müsste der Browser bei jeder Abfrage die ganze Tabelle lesen und vergleichen (bei 500 Geräten über 1 MB).
@@ -226,9 +236,10 @@ function alignBeat(a) {
 // Ersetzt ein Neuaufbau eine laufende Animation (carry = der neu gesetzte Bereich), läuft die neue in der Phase des Takts weiter (Startzeit 0 der Zeitleiste),
 // sonst wartet sie auf den nächsten vollen Takt
 function syncBeats(root, carry = null) {
+  const carried = Array.isArray(carry) ? carry : carry ? [carry] : [];
   for (const a of root?.getAnimations?.() || []) {
     if (a.playState !== "running" || !BEAT_RE.test(a.animationName || "")) continue;
-    if (carry && carry.contains(a.effect.target) && typeof a.startTime !== "number") {
+    if (carried.some((el) => el.contains(a.effect.target)) && typeof a.startTime !== "number") {
       a.effect.updateTiming({ delay: 0 });
       a.startTime = 0;
     } else if (typeof a.startTime === "number") alignBeat(a);
@@ -259,16 +270,23 @@ function refocus(el) {
 // kommen als Zahl (ERR_CONNECTION_LOST = 3), als Ereignis oder als Objekt
 // ohne Text; früher stand dann "[object Object]" im Panel (Fehlerbericht des
 // Nutzers, 2026-10-03, nach dem Aufwachen des Handys).
-const WS_ERRORS = { 1: "Verbindung nicht möglich", 2: "Anmeldung ungültig", 3: "Verbindung verloren", 4: "Host fehlt" };
+// Die Texte stehen in strings.js; die Funktion geht an alle Module und kennt die Sprache nur über errWord (setzt der Konstruktor des Panels).
+let errWord = (key, ...args) => {
+  const value = STRINGS.en[key];
+  return typeof value === "function" ? value(...args) : value;
+};
+// Texte des Servers sind deutsch; im englischen Panel übersetzt sie server-text.js
+let fromServer = serverText;
+const wsError = (code) => errWord({ 1: "errConnect", 2: "errAuth", 3: "errLost", 4: "errHost" }[code] || "errCode", code);
 function errText(err) {
   if (err == null) return "";
-  if (typeof err === "string") return err;
-  if (typeof err === "number") return WS_ERRORS[err] || `Fehler ${err}`;
-  if (typeof err.message === "string" && err.message) return err.message;
-  if (typeof err.code === "number") return WS_ERRORS[err.code] || `Fehler ${err.code}`;
+  if (typeof err === "string") return fromServer(err);
+  if (typeof err === "number") return wsError(err);
+  if (typeof err.message === "string" && err.message) return fromServer(err.message);
+  if (typeof err.code === "number") return wsError(err.code);
   if (typeof err.code === "string") return err.code;
   if (typeof err.type === "string") return err.type;
-  return "unbekannter Fehler";
+  return errWord("errUnknown");
 }
 // Ist die Verbindung zu HA weg (Handy im Ruhezustand, WLAN-Wechsel)? Dann hilft
 // ein erneuter Versuch, kein Fehlerbild.
@@ -297,7 +315,48 @@ function inlineMd(text) {
     .join("");
 }
 
+// Fertiges HTML der zuletzt gezeigten Notes: das Fenster zeichnet bei jeder Zustandsänderung, der Text bleibt derselbe
+const mdDone = new Map();
+// Mehr Teile als Bildpunkte: Abschnitte, die zusammen schmaler sind als einer, werden einer (rot, sobald darin ein Ausfall liegt; ein Ausfall ist ohnehin
+// mindestens 3 Punkte breit). Viertes Feld: Zahl der Ausfälle darin. Bis BAR_PARTS Abschnitte bleibt alles, wie es ist.
+const BAR_PARTS = 1500;
+function mergeSegs(segs, min) {
+  if (segs.length <= BAR_PARTS) return segs;
+  const out = [];
+  let run = null;
+  const flush = () => {
+    if (!run) return;
+    if (run.n === 1) out.push(run.first);
+    else out.push([run.from, run.to, run.off ? 0 : run.on ? 1 : null, run.off]);
+    run = null;
+  };
+  for (const s of segs) {
+    if (s[1] - s[0] >= min) {
+      flush();
+      out.push(s);
+      continue;
+    }
+    if (!run) run = { from: s[0], to: s[1], n: 0, on: 0, off: 0, first: s };
+    run.to = s[1];
+    run.n += 1;
+    if (s[2] === 0) run.off += 1;
+    else if (s[2] === 1) run.on += 1;
+    if (run.to - run.from >= min) flush();
+  }
+  flush();
+  return out;
+}
+
 function releaseMarkdownHtml(markdown) {
+  let html = mdDone.get(markdown);
+  if (html === undefined) {
+    html = buildMarkdownHtml(markdown);
+    if (mdDone.size >= 60) mdDone.clear();
+    mdDone.set(markdown, html);
+  }
+  return html;
+}
+function buildMarkdownHtml(markdown) {
   let html = "";
   let list = null;
   let para = [];
@@ -418,12 +477,10 @@ const THREAD_ROLE_VIEW = {
 const CONN_MANUAL = Object.keys(CONN).filter((k) => k !== "unknown");
 
 const LOGO = `<svg width="30" height="30" viewBox="22 22 212 212" aria-hidden="true"><defs><linearGradient id="dpg" x1="28" y1="20" x2="228" y2="236" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#7ADFFD"/><stop offset=".5" stop-color="#22A9F9"/><stop offset="1" stop-color="#1C7DF9"/></linearGradient></defs><path d="M60 44 H112 A84 84 0 0 1 112 212 H60 Z" fill="none" stroke="url(#dpg)" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/><path d="M86 128 H104 L118 94 L136 164 L150 128 H168" fill="none" stroke="url(#dpg)" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-// Kleines Logo für die Vorschau einer Push-Meldung.
-// Easter Egg (seit 2.89.0): Zahl der Klicks aufs Logo und Dauer des Herzschlags
-// Arten "eigene Einstellung pro Gerät" (wie die Schlüssel von get_options.overrides): an einer Stelle, damit keine vergessen wird
-// (tests/panel/suites/consistency-e2e.mjs und tests/test_consistency.py prüfen das gegen das Backend)
 // Wählbare Werte für "Instabil ab" pro Integration/Label (Unterbrüche in 24 Std.)
 const FLAKY_PRESETS = [2, 3, 4, 5, 7, 10, 15, 20];
+// Arten "eigene Einstellung pro Gerät" (wie die Schlüssel von get_options.overrides): an einer Stelle, damit keine vergessen wird
+// (tests/panel/suites/consistency-e2e.mjs und tests/test_consistency.py prüfen das gegen das Backend)
 const RESET_KINDS = ["battery", "notify", "connection", "signal", "offline", "notify_delay", "flaky", "liveness_conn", "silent", "charge"];
 // "Ausfall bei Stille" (seit 2.252.0, Issue #9): gespeichert in Minuten (0 = aus); die Einheit ist nur Anzeige. 1 Monat = 30 Tage, wie im Backend.
 const SILENT_UNITS = [["min", 1], ["hour", 60], ["day", 1440], ["month", 43200]];
@@ -437,12 +494,14 @@ const silentSplit = (minutes, unit = null) => {
   return [m / f, u];
 };
 const newResets = () => Object.fromEntries(RESET_KINDS.map((k) => [k, new Set()]));
+// Easter Egg (seit 2.89.0): Zahl der Klicks aufs Logo und Dauer des Herzschlags
 const EE_TAPS = 5;
 const EE_MS = 7400;
+// Kleines Logo für die Vorschau einer Push-Meldung.
 const LOGO_SMALL = LOGO.replace('width="30" height="30"', 'width="14" height="14"').replaceAll("dpg", "dpgs");
-// Inhalt einer Ausfall-Meldung in fester Reihenfolge (wie const.NOTIFY_FIELDS).
 // Zeiten der Auswahl "Ausgefallen nach" pro Integration (Minuten, 1 bis 1440).
 const OFFLINE_PRESETS = [1, 2, 5, 10, 15, 30, 60, 120, 360, 720, 1440];
+// Inhalt einer Ausfall-Meldung in fester Reihenfolge (wie const.NOTIFY_FIELDS).
 const NOTIFY_FIELDS = ["area", "integration", "connection", "since", "signal", "battery", "model"];
 // Inhalt der Batterie-Meldung (options_api.BATTERY_FIELDS, feste Reihenfolge).
 const BATTERY_FIELDS = ["battery", "area", "integration", "model", "battery_type"];
@@ -473,8 +532,6 @@ const MON_TAB_KEYS = {
 // Register "Labels" (seit 2.155.1): die Zuordnungen pro Integration tragen auch die Labels ("label:<ID>"), dazu die Liste der eingerichteten
 MON_TAB_KEYS.labels = ["labels", ...MON_TAB_KEYS.integ];
 
-// Reiter der Abschnitte "Geräte im Panel" und "Darstellung" (seit 1.0.0,
-// docs/mockups/content-v1, A) mit den Optionen, die sie ändern.
 // Prompt der KI-Einschätzung (Profi-Modus, seit 1.2.0): wie
 // ai_prompt.prompt_problem im Backend; das Backend prüft beim Speichern nochmals.
 const PROMPT_MAX = 12000;
@@ -605,6 +662,8 @@ const INTEG_OWN_LISTS = ["notify_exclude_integrations", "persistent_exclude_inte
 const LABEL_PREFIX = "label:";
 const isLabelKey = (key) => typeof key === "string" && key.startsWith(LABEL_PREFIX);
 
+// Reiter der Abschnitte "Geräte im Panel" und "Darstellung" (seit 1.0.0,
+// docs/mockups/content-v1, A) mit den Optionen, die sie ändern.
 const SUB_TAB_KEYS = {
   integrations: ["exclude_integrations", "type_integrations", "connection_integrations"],
   types: ["exclude_types"],
@@ -773,9 +832,12 @@ const devOwnCount = (d) =>
     d.charge_wh_setting != null,
     d.charge_rec_setting != null,
     d.monitor_pause_setting != null,
+    Boolean(d.battery_type_setting),
+    Boolean(d.liveness_exclude_setting?.length),
     d.notify_off || (d.notify_mute_until && Date.parse(d.notify_mute_until) > Date.now()),
   ].filter(Boolean).length;
-const hasOverride = (d) => d.offline_setting != null || d.monitor_pause_setting != null || d.notify_delay_setting != null || d.flaky_setting != null || d.liveness_conn_setting != null || d.silent_setting != null || d.battery_setting != null || Boolean(d.notify_off) || Boolean(d.connection_manual) || d.signal_setting != null;
+const OWN_KEYS = ["offline", "monitor_pause", "notify_delay", "flaky", "liveness_conn", "silent", "battery", "signal", "charge", "charge_full", "charge_rise", "charge_stall", "charge_stop", "charge_live", "charge_wh", "charge_rec"];
+const hasOverride = (d) => OWN_KEYS.some((k) => d[`${k}_setting`] != null) || Boolean(d.notify_off) || Boolean(d.connection_manual) || Boolean(d.battery_type_setting) || Boolean(d.liveness_exclude_setting?.length);
 
 const defaultView = () => ({
   sort: "default",
@@ -927,6 +989,8 @@ class DevicePanel extends HTMLElement {
     // Angefangene Rückfrage je Gerät: übersteht einen Neuaufbau des Pop-ups (seit 2.48.0)
     this._aiDraft = new Map();
     // Magic Push (seit 2.6.0): eigener Reiter im Geräte-Popup, verwaltet seinen Stand selbst (magic-push.js)
+    errWord = (key, ...args) => this._t(key, ...args);
+    fromServer = (text) => (this._lang() === "de" ? text : serverText(text));
     this._magic = new MagicPush(this, { escape, mdi, errText, logo: LOGO_SMALL, typeIcon });
     // Routine (seit 2.21.0): eigener Reiter im Geräte-Popup und Fenster "Alle Routinen" (routines.js)
     this._routines = new RoutineUi(this, { escape, mdi, errText, logo: LOGO_SMALL, typeIcon });
@@ -1409,6 +1473,11 @@ class DevicePanel extends HTMLElement {
   set hass(hass) {
     const first = !this._hass;
     this._hass = hass;
+    // Zeitformat oder Zeitzone im Benutzerprofil geändert: alle Zeiten neu schreiben
+    if (setClock(hass) && !first) {
+      this._skipRender = false;
+      this._render();
+    }
     // Hell oder dunkel für die Stile: im hellen Design sind die Fenster deckend (sonst wirken sie über dem
     // abgedunkelten Hintergrund grau)
     this.toggleAttribute("light", !(hass?.themes?.darkMode ?? window.matchMedia?.("(prefers-color-scheme: dark)").matches));
@@ -1589,6 +1658,8 @@ class DevicePanel extends HTMLElement {
     try {
       this._notesSub = Promise.resolve(
         conn.subscribeMessage((msg) => {
+          // "current" ist die vollständige Liste (auch nach dem Wiederverbinden): was nicht mehr darin steht, gibt es nicht mehr
+          if (msg?.type === "current") for (const id of Object.keys(notes)) delete notes[id];
           if (msg?.type === "removed") for (const id of Object.keys(msg.notifications || {})) delete notes[id];
           else Object.assign(notes, msg?.notifications || {});
           paint();
@@ -1688,8 +1759,6 @@ class DevicePanel extends HTMLElement {
     }
   }
 
-  // Deep-Link aus einer Meldung: /device-panel?device=<id> öffnet das Popup.
-  // Der Parameter wird danach entfernt, damit Neuladen es nicht erneut öffnet.
   // Reiter als Segmentschalter (seit 2.0.5, docs/mockups/segmented-v1): Die gewählte "Kapsel" ist ein eigenes Element
   // (.seg-pill), das beim Wechsel zum neuen Reiter gleitet. Die Reiterleisten werden bei jedem Aufbau neu gezeichnet;
   // darum merkt sich das Panel je Leiste die letzte Lage der Kapsel und fährt von dort los (FLIP). Ohne Bewegung
@@ -1718,6 +1787,8 @@ class DevicePanel extends HTMLElement {
     if (!ev.repeat && dlg.dispatchEvent(new Event("cancel", { cancelable: true }))) dlg.close();
   }
 
+  // Deep-Link aus einer Meldung: /device-panel?device=<id> öffnet das Popup.
+  // Der Parameter wird danach entfernt, damit Neuladen es nicht erneut öffnet.
   _deepLink() {
     const top = this._topWindow();
     if (!top || this._loading || this._error) return;
@@ -1955,8 +2026,6 @@ class DevicePanel extends HTMLElement {
     // blauen Ring (zum Beispiel an der Kachel "Ausfall-Puls"). "close" steigt nicht auf, darum in der Einfangphase.
     root.addEventListener("close", () => this._blurOnTouch(), true);
     this._initSeg(root);
-    // Zeilen und Karten sind keine Buttons (Tabellensemantik); Tastatur
-    // deshalb selbst behandeln.
     // Handy: Kacheln ganz weggescrollt (unter der Zeile oben) -> Zeile zeigen.
     // Die Zeile selbst ist 44 px hoch, darum der Rand oben.
     if (typeof IntersectionObserver === "function") {
@@ -1975,6 +2044,8 @@ class DevicePanel extends HTMLElement {
       this._stickyObserver.observe(content.querySelector(".chips"));
       this._stickyObserver.observe(content.querySelector(".viewline"));
     }
+    // Zeilen und Karten sind keine Buttons (Tabellensemantik); Tastatur
+    // deshalb selbst behandeln.
     content.addEventListener("keydown", (ev) => {
       if ((ev.key === "Enter" || ev.key === " ") && ev.target.matches?.("[data-open]:not(button)")) {
         ev.preventDefault();
@@ -2255,7 +2326,11 @@ class DevicePanel extends HTMLElement {
   // Ihr Ergebnis wird verworfen und sofort neu abgefragt.
   async _fetch(changed = false) {
     if (!this._hass) return;
-    if (changed) this._changes = (this._changes || 0) + 1;
+    if (changed) {
+      this._changes = (this._changes || 0) + 1;
+      // Immer neu zeichnen: ein verworfener Entwurf steht noch in der Liste, auch wenn die Daten gleich geblieben sind
+      this._dataSig = null;
+    }
     if (this._fetching) return;
     this._fetching = true;
     const seen = this._changes || 0;
@@ -2346,7 +2421,9 @@ class DevicePanel extends HTMLElement {
     } catch (err) {
       this._skipRender = false;
       if (!stale()) {
-        if (isConnectionError(err)) {
+        // Während Home Assistant startet, gibt es den Befehl noch nicht; nach einigen Minuten ist es ein echter Fehler (Integration entfernt)
+        const starting = err?.code === "unknown_command" && Boolean(this._fetchedAt) && (this._retries || 0) < START_RETRIES;
+        if (isConnectionError(err) || starting) {
           // Verbindung weg: Daten behalten, Hinweis zeigen, bald neu versuchen.
           this._offline = true;
           this._error = null;
@@ -2491,7 +2568,6 @@ class DevicePanel extends HTMLElement {
       : `<span title="${escape(this._t("offlineSinceAt", at))}">${escape(text)}</span>`;
   }
 
-  // Prozent mit einer Stelle, 100 ohne.
   // Dezimaltrenner der Sprache (Komma oder Punkt) für das Feld der Akku-Kapazität
   _decimalSep() {
     try {
@@ -2501,6 +2577,7 @@ class DevicePanel extends HTMLElement {
     }
   }
 
+  // Prozent mit einer Stelle, 100 ohne.
   _fmtPct(v) {
     const digits = v >= 100 ? 0 : 1;
     return cachedFmt("n", this._locale(), `pct${digits}`, { minimumFractionDigits: digits, maximumFractionDigits: 1 }).format(Number(v));
@@ -2988,14 +3065,13 @@ class DevicePanel extends HTMLElement {
   }
 
   // Stand der Ansicht beim Öffnen, zum Vergleichen und Zurückstellen
-  _viewSnap() {
-    const v = this._view;
+  _viewSnap(v = this._view) {
     return { sort: v.sort, dir: v.dir, flat: v.flat, marks: v.marks, cols: v.cols.map((x) => [...x]), fields: v.fields.map((x) => [...x]) };
   }
 
   _viewChanged() {
     const base = this._settings?.viewBase;
-    return Boolean(base) && JSON.stringify(this._viewSnap()) !== JSON.stringify(base.snap);
+    return Boolean(base) && JSON.stringify(this._viewSnap(this._views[base.kind])) !== JSON.stringify(base.snap);
   }
 
   // Schliessen ohne Speichern: die Liste kehrt zum gespeicherten Stand zurück
@@ -3512,6 +3588,18 @@ class DevicePanel extends HTMLElement {
 
   // soft: Aufruf aus dem Abfragen (nicht aus einer Aktion des Benutzers); das Popup wartet dann auf das Ende einer Berührung.
   _render(soft = false) {
+    if (beatBatch) return this._renderNow(soft);
+    beatBatch = [];
+    try {
+      this._renderNow(soft);
+    } finally {
+      const done = beatBatch;
+      beatBatch = null;
+      if (done.length) syncBeats(this.shadowRoot, done.filter(Boolean));
+    }
+  }
+
+  _renderNow(soft) {
     const root = this.shadowRoot;
     if (!root.querySelector(".content")) return;
     const all = this._devices;
@@ -3526,9 +3614,7 @@ class DevicePanel extends HTMLElement {
     setHtml(root.querySelector(".hero"), this._loading ? "" : this._heroHtml(monitored, offline, noStatus, scope.filter((d) => d.monitor_pause_setting && !d.disabled).length));
     setHtml(root.querySelector(".hstrip"), this._loading ? "" : this._stripHtml(monitored, offline));
     setHtml(root.querySelector(".chips"), this._loading ? "" : this._chipsHtml(all));
-    this._guardPin();
     setHtml(root.querySelector(".viewline"), this._loading || !this._narrowQuery.matches ? "" : this._viewLineHtml());
-    this._syncSticky();
     const rows = all.filter((d) => this._matches(d));
     this._tableParts = null;
     const listHtml = this._listHtml(rows);
@@ -3547,6 +3633,9 @@ class DevicePanel extends HTMLElement {
           ? `<span class="offline-note">${escape(this._t("reconnecting"))}</span>`
           : `<span>${escape(this._t("footer", rows.length, all.length))}${time ? ` · ${escape(this._t("updatedAt", time))}` : ""}</span>${rows.length ? `<span class="tap">${escape(this._t("openDetails"))}</span>` : ""}`
     );
+    // Messen erst nach allem Schreiben: dazwischen erzwang jedes Messen ein eigenes Layout
+    this._guardPin();
+    this._syncSticky();
     // Das Popup nicht mitten in einer Berührung oder Wischbewegung neu aufbauen (siehe _dlgBusy).
     this._renderDevice(soft);
   }
@@ -3603,8 +3692,6 @@ class DevicePanel extends HTMLElement {
     return ring + off + this._pulseHtml(all);
   }
 
-  // Zeile unter den Kacheln (seit 2.156.0): "N Geräte ohne Online-Status", nur wenn es solche gibt. Ein Tipp setzt den Chip "Ohne Online-Status"
-  // (data-hint), ist der Chip ausgeblendet, bleibt es ein reiner Hinweis.
   _syncSticky() {
     const content = this.shadowRoot.querySelector(".content");
     if (!content) return;
@@ -3635,7 +3722,14 @@ class DevicePanel extends HTMLElement {
   _scopeText() {
     const area = this._areaSel();
     const integ = this._integSel();
-    return [area && this._areaLabel(area, this._areaGroups()), integ && this._integLabel(integ, this._integGroups())].filter(Boolean).join(" · ");
+    const label = this._labelSel();
+    const bt = this._btSel();
+    return [
+      area && this._areaLabel(area, this._areaGroups()),
+      integ && this._integLabel(integ, this._integGroups()),
+      label && this._labelFilterLabel(label, this._labelGroups()),
+      bt && this._btLabel(bt, this._btGroups()),
+    ].filter(Boolean).join(" · ");
   }
 
   // Gehört das Gerät zum Abschnitt i des Pulses? Der letzte Abschnitt ist der
@@ -3670,13 +3764,6 @@ class DevicePanel extends HTMLElement {
       .filter(Boolean);
   }
 
-  // Puls als Kurve mit Ticks; in der Kachel mit Tooltips, im Fenster (tap)
-  // mit antippbaren Abschnitten (sel = gewählter Abschnitt).
-  // Farbe abschnittweise (seit 0.34.1, Wunsch des Nutzers): rot, solange die
-  // Kurve über 0 liegt (auch An- und Abstieg), grün nur, wo sie auf 0 liegt.
-  // 0.34.0 färbte die ganze Kurve grün, sobald gerade niemand fehlte; dann
-  // waren auch die Höcker grün. Eigene Pfade statt Verlauf (linearGradient):
-  // url(#id) im Shadow DOM ist auf älteren WebViews unzuverlässig.
   // --- Easter Egg: Herzschlag im Puls-Diagramm (seit 2.89.0) ----------------------------------------------
   // Fünf Klicks aufs Logo, jeder höchstens 1,5 s nach dem vorigen; dann zeichnet sich einige Sekunden lang ein Herzschlag in die Kachel "Puls".
   // Der Zustand ist nur eine Endzeit: das Diagramm wird laufend neu aufgebaut (Abfrage, Minutentakt), das Overlay kommt dann mit der richtigen
@@ -3736,6 +3823,13 @@ class DevicePanel extends HTMLElement {
     return `<svg class="ee-ecg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true" style="--ee-delay:${delay}"><path d="${d}" vector-effect="non-scaling-stroke"/></svg>`;
   }
 
+  // Puls als Kurve mit Ticks; in der Kachel mit Tooltips, im Fenster (tap)
+  // mit antippbaren Abschnitten (sel = gewählter Abschnitt).
+  // Farbe abschnittweise (seit 0.34.1, Wunsch des Nutzers): rot, solange die
+  // Kurve über 0 liegt (auch An- und Abstieg), grün nur, wo sie auf 0 liegt.
+  // 0.34.0 färbte die ganze Kurve grün, sobald gerade niemand fehlte; dann
+  // waren auch die Höcker grün. Eigene Pfade statt Verlauf (linearGradient):
+  // url(#id) im Shadow DOM ist auf älteren WebViews unzuverlässig.
   _pulseChartHtml(p, incidents, tap = false, sel = null) {
     const n = p.length;
     const max = Math.max(...p);
@@ -3786,12 +3880,7 @@ class DevicePanel extends HTMLElement {
     // Farbe wie die Linie; reine CSS-Animation mit den Punkten der Kurve in Prozent (die Kurve ist gestreckt), ohne Bewegung bei reduzierter Bewegung
     let dot = "";
     if (n > 1 && !beat) {
-      const RUN = 3.4;
-      const CYCLE = 10;
-      const frames = p.map((v, i) => `${((((i + 0.5) / n) * RUN) / CYCLE * 100).toFixed(2)}%{left:${(((i + 0.5) / n) * 100).toFixed(2)}%;top:${((Number(y(v)) / H) * 100).toFixed(2)}%;color:var(${v > 0 ? "--dp-error" : "--dp-success"})}`);
-      const name = `pd${[...frames.join("")].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7).toString(36)}`;
-      const end = (((n - 0.5) / n) * RUN) / CYCLE * 100;
-      dot = `<style>@keyframes ${name}{0%{opacity:0;${frames[0].slice(frames[0].indexOf("{") + 1, -1)}}0.4%{opacity:1}${frames.join("")}${(end + 0.8).toFixed(2)}%{opacity:1}${(end + 1.6).toFixed(2)}%,100%{opacity:0;left:${(((n - 0.5) / n) * 100).toFixed(2)}%;top:${((Number(y(p[n - 1])) / H) * 100).toFixed(2)}%}}</style><i class="pdot" style="animation-name:${name}" aria-hidden="true"></i>`;
+      dot = pulseDot(p, (v) => (Number(y(v)) / H) * 100);
     }
     return `<div class="pchart${max ? "" : " quiet"}${beat ? " ee" : ""}"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="${tap ? "false" : "true"}">
         <line class="base" x1="0" x2="${W}" y1="${H - 0.5}" y2="${H - 0.5}" vector-effect="non-scaling-stroke"/>
@@ -4061,7 +4150,7 @@ class DevicePanel extends HTMLElement {
     const none = this._conn === "all" && !this._problems && !this._offlineOnly && !this._hint && !this._scoped();
     parts.set("all", chip("all", this._t("all"), all.filter((d) => this._searchPass(d)).length, "", none));
     for (const key of Object.keys(CONN)) {
-      parts.set(key, present.has(key) && !this._hideConn.has(key) ? chip(key, this._t(CONN[key].key), counts.get(key) || 0, CONN[key].icon(15)) : "");
+      parts.set(key, (present.has(key) || this._conn === key) && !this._hideConn.has(key) ? chip(key, this._t(CONN[key].key), counts.get(key) || 0, CONN[key].icon(15)) : "");
     }
     // "Ausgefallen" und "Warnungen" (seit 1.16.0): wie die Hinweise nur, wenn sie
     // bei irgendeinem Gerät zutreffen (oder aktiv sind); die Zahl zählt mit allen
@@ -4828,8 +4917,8 @@ class DevicePanel extends HTMLElement {
   _devicePausePreset(key) {
     const d = new Date();
     d.setHours(0, 0, 0, 0);
-    if (key === "month") d.setMonth(d.getMonth() + 1);
-    else if (key === "quarter") d.setMonth(d.getMonth() + 3);
+    if (key === "month") addMonths(d, 1);
+    else if (key === "quarter") addMonths(d, 3);
     else {
       d.setMonth(3, 1);
       if (d.getTime() <= Date.now()) d.setFullYear(d.getFullYear() + 1);
@@ -5072,6 +5161,7 @@ class DevicePanel extends HTMLElement {
     this._chargeRangeError = null;
     this._chargeFullRangeError = null;
     this._chargeStallRangeError = null;
+    this._chargeWhError = null;
     this._typeError = null;
     this._detailId = null;
     this._detail = null;
@@ -5904,7 +5994,7 @@ class DevicePanel extends HTMLElement {
       .filter(([v]) => counts[v] > 0 || this._entLive === v)
       .map(([v, k]) => `<button type="button" class="chip${this._entLive === v ? " on" : ""}" data-dlg="ent-live" data-val="${v}" aria-pressed="${this._entLive === v}"><span>${escape(this._t(k))}</span><span class="n">${counts[v]}</span></button>`)
       .join("");
-    const bar = chips && (counts.off + counts.rest > 0 || this._entLive) ? `<div class="chips ent-chips" role="group" aria-label="${escape(this._t("entFilterLabel"))}">${chips}</div>` : "";
+    const bar = chips && (counts.off + counts.rest > 0 || (this._entLive || "all") !== "all") ? `<div class="chips ent-chips" role="group" aria-label="${escape(this._t("entFilterLabel"))}">${chips}</div>` : "";
     return { count: list.length, html: list.length ? `${this._devSearchHtml("ent", list.length)}${bar}<div data-dev-zone="ent">${this._entListHtml(d)}</div>` : "" };
   }
 
@@ -5937,6 +6027,7 @@ class DevicePanel extends HTMLElement {
   // ausgeschlossen ist (von Hand markiert oder bei "Verbindungssensor zählt: aus"); sonst die übrigen in der gewohnten Reihenfolge: ohne Kategorie und
   // nicht versteckt, dann alle ohne Kategorie, dann alle. Schliesst die Markierung von Hand alle diese übrigen aus, ginge es nicht zu speichern (ignored).
   // exclude: andere Markierungen als die im Entwurf (zum Beispiel beim Prüfen vor dem Speichern).
+  // Wo die Wahl "Verbindungssensor zählt" für dieses Gerät eingestellt ist (Gerät, Label, Integration oder allgemein)
   _lconnState(d, exclude = null) {
     const all = this._detail?.data?.entities || [];
     const conn = all.filter((e) => e.connectivity);
@@ -5977,7 +6068,6 @@ class DevicePanel extends HTMLElement {
     };
   }
 
-  // Wo die Wahl "Verbindungssensor zählt" für dieses Gerät eingestellt ist (Gerät, Label, Integration oder allgemein)
   // --- "Ausfall bei Stille" (seit 2.252.0, Issue #9): dieselbe Unterzeile (Zahl und Einheit) auf allen Ebenen ---------------
   // scope: "global", "integ:<Integration oder label:ID>" oder "dev" (das offene Geräte-Popup). this._silentUi[scope] hält die gewählte
   // Einheit und einen ungültigen, noch getippten Wert; der Entwurf behält dann den letzten gültigen.
@@ -5993,7 +6083,6 @@ class DevicePanel extends HTMLElement {
     return Number.isInteger(minutes) && minutes > 0 ? this._silentText(minutes) : this._t("lconnOff");
   }
 
-  // "vor 5 Std." bzw. "vor über 5 Std.", wenn die Merkliste den Zeitpunkt nur schätzt (erste Beobachtung nach der Einrichtung)
   // Inhalt der Kachel "Zuletzt gemeldet" (steht auch im HTML des Fensters, siehe _deviceSectionHtml): zwischen zwei Aufbauten wird nur sie nachgeführt
   _paintSeen(dlg, d) {
     const tile = d ? dlg.querySelector(".seen-tile") : null;
@@ -6016,6 +6105,7 @@ class DevicePanel extends HTMLElement {
       : `<span class="t3">${escape(this._t("seenNone"))}</span>`;
   }
 
+  // "vor 5 Std." bzw. "vor über 5 Std.", wenn die Merkliste den Zeitpunkt nur schätzt (erste Beobachtung nach der Einrichtung)
   _seenText(d) {
     const sec = (Date.now() + this._offset - Date.parse(d.last_seen)) / 1000;
     if (sec < 60) return this._t("seenNow");
@@ -6538,7 +6628,7 @@ class DevicePanel extends HTMLElement {
     if (st?.state === "loading") {
       body = `<div class="ai-card" aria-busy="true"><div class="ai-wait">${mdi("sparkle", 16)}${escape(t("aiWorking"))}</div></div>`;
     } else if (st?.state === "done") {
-      const at = this._fmtTime(Date.parse(st.at) / 1000, false);
+      const at = this._fmtTime(Date.parse(st.at) / 1000, new Date(st.at).toDateString() !== new Date().toDateString());
       source = st.source || "";
       body = `<div class="ai-card"><div class="ai-title">${mdi("sparkle", 16)}${escape(st.title || t("aiTitleDefault"))}</div>
         <div class="ai-text">${escape(st.text)}</div>
@@ -6916,7 +7006,16 @@ class DevicePanel extends HTMLElement {
     const key = this._histKey(range);
     if (!h || h.key !== key || (!h.data && h.loading)) return this._histLoadingHtml(range, "var(--dp-success)", () => this._historyHtml(range));
     if (!h.data) return `<div class="dlg-error">${escape(this._t("error"))} ${escape(h.error || "")}</div>`;
-    const { start, end, segments: segs = [], summary } = h.data;
+    // Gleiche Daten, gleiche Sprache: das Fenster zeichnet bei jeder Abfrage neu, bei vielen Ausfällen dauert der Aufbau aber lange
+    const memo = [h.data, range, this._lang(), this._locale(), clockKey(), Boolean(this._narrowQuery?.matches)];
+    if (this._histDone?.memo.every((v, i) => v === memo[i])) return this._histDone.html;
+    const html = this._historyChartHtml(h.data, range);
+    this._histDone = { memo, html };
+    return html;
+  }
+
+  _historyChartHtml(data, range) {
+    const { start, end, segments: segs = [], summary } = data;
     const span = end - start;
     const sum = (st) => segs.filter((s) => s[2] === st).reduce((a, s) => a + s[1] - s[0], 0);
     const on = sum(1);
@@ -6925,7 +7024,7 @@ class DevicePanel extends HTMLElement {
     // Unterbrüche wie die Zahlen im Backend: ein Ausfall über Lücken ohne
     // Daten (Neustart) ist einer, nicht ein Eintrag pro Neustart. Die Balken
     // zeigen weiter, was HA beobachtet hat.
-    const outages = Array.isArray(h.data.outages) ? h.data.outages.map(([a, b]) => [a, b, 0]) : segs.filter((s) => s[2] === 0);
+    const outages = Array.isArray(data.outages) ? data.outages.map(([a, b]) => [a, b, 0]) : segs.filter((s) => s[2] === 0);
     const off = outages.reduce((a, s) => a + s[1] - s[0], 0);
     let pct = summary ? summary.pct : (on / (on + off)) * 100;
     // Nie 100 % zeigen, wenn es einen Unterbruch gab (Rundung).
@@ -6954,15 +7053,14 @@ class DevicePanel extends HTMLElement {
       while (next < outages.length && outages[next][1] + 1 < s[1]) next += 1;
       return next < outages.length && outages[next][0] <= s[0] + 1 ? outages[next] : null;
     };
-    const segHtml = segs
-      .filter((s) => s[1] > viewStart)
+    const segHtml = mergeSegs(segs.filter((s) => s[1] > viewStart), viewSpan / BAR_PARTS)
       .map((s) => {
         const from = Math.max(s[0], viewStart);
         const left = ((from - viewStart) / viewSpan) * 100;
         const width = ((s[1] - from) / viewSpan) * 100;
         // Tooltip: der ganze Unterbruch, auch wenn eine Lücke ihn teilt.
-        const o = s[2] === 0 ? outageOf(s) || s : null;
-        const tip = o ? ` data-tip="${escape(`${this._fmtTime(o[0], withDate)}–${endLabel(o)}`)}" data-dur="${escape(this._fmtSeconds(o[1] - o[0]))}"` : "";
+        const o = s[2] === 0 ? (s[3] ? s : outageOf(s) || s) : null;
+        const tip = o ? ` data-tip="${escape(`${this._fmtTime(o[0], withDate)}–${endLabel(o)}`)}" data-dur="${escape(s[3] ? this._t("availOutages", s[3]) : this._fmtSeconds(o[1] - o[0]))}"` : "";
         return `<span class="seg ${cls[s[2]] || "none"}" style="left:${left.toFixed(3)}%;width:${width.toFixed(3)}%"${tip}></span>`;
       })
       .join("");
@@ -6988,7 +7086,7 @@ class DevicePanel extends HTMLElement {
     return `<div class="avail">${top}
         <div class="avail-barwrap"><div class="avail-bar">${segHtml}<span class="avail-now"></span></div><div class="avail-tip" hidden></div></div>
         <div class="avail-ticks">${ticks}<span class="now-label">${escape(this._t("now"))}</span></div>
-        ${legend}${list}</div>${this._daysHtml(h.data.days || [])}`;
+        ${legend}${list}</div>${this._daysHtml(data.days || [])}`;
   }
 
   // Batterie-Verlauf wie ein Kurs (Variante A): Linie mit Fläche, Achse
@@ -7118,7 +7216,7 @@ class DevicePanel extends HTMLElement {
     }
     // Schwelle: eigene des Geräts (passende Art), sonst der Standard; "aus" ohne Linie.
     const own = sigOwn(d);
-    const limit = own === "off" ? null : Number.isInteger(own) && own < 0 === dbm ? own : dbm ? WEAK_DBM : WEAK_LQI;
+    const limit = own === "off" ? null : Number.isInteger(own) && own < 0 === dbm ? own : sigStd(kind);
     const showLimit = limit != null && limit < top && limit > bottom;
     const mid = Math.round((top + bottom) / 2);
     const grid = [top, mid, bottom].map((v) => `<line class="bh-grid" x1="0" x2="1000" y1="${y(v)}" y2="${y(v)}" vector-effect="non-scaling-stroke"/>`).join("");
@@ -7144,7 +7242,9 @@ class DevicePanel extends HTMLElement {
         ? t("sigSrcLog", this._fmtTime(first ?? points[0][0], true)) + why
         : (source === "statistics" ? t("sigSrcStats") : range === "30d" ? t("sigSrcHistoryLong") : t("sigSrcHistory")) + held;
     // Kennzahlen als Kacheln (seit 2.112.0): Jetzt (mit Stufe, Median der letzten 5 Minuten, Warnschwelle), Median, schlechtester, bester Wert
-    const level = sigLevel({ kind, value: cur });
+    // Stufe nach derselben Schwelle wie überall (devSigLevel): "aus" ist nie schwach
+    const raw = sigLevel({ kind, value: cur });
+    const level = !raw || own == null ? raw : limit != null && cur < limit ? 1 : Math.max(raw, 2);
     const weakNow = showLimit && level === 1;
     const tile = (label, value, cls = "") => `<div class="sg-tile ${cls}"><small>${escape(label)}</small><b>${value}</b></div>`;
     const stats = `<div class="sg-stats">
@@ -7337,7 +7437,6 @@ class DevicePanel extends HTMLElement {
   // set_options) plus die gemeinsamen Panel-Einstellungen (Vorabversionen).
   // Gespeichert wird erst mit "Speichern"; der Entwurf lebt nur im Dialog.
 
-  // tab: Abschnitt, bei dem die Einstellungen öffnen (seit 2.75.0 ruft niemand mehr mit einem Reiter auf)
   // Startseite (seit 2.39.0, gilt seit 2.39.1 erst mit "Speichern"): Ist dieses Panel die Startseite des Benutzers? Das Frontend von HA liest default_panel aus den Benutzerdaten
   // "core" (userData.default_panel) vor der Systemeinstellung. Die Auswahl im Profil kennt nur eingebaute Seiten und Dashboards, nicht
   // das Panel einer Integration; deshalb setzt das Panel den Wert selbst. Wie alles andere gilt die Wahl erst mit "Speichern"
@@ -7377,6 +7476,7 @@ class DevicePanel extends HTMLElement {
     return { prerelease: Boolean(this._prerelease), auto_update: Boolean(this._autoUpdate), start_panel: Boolean(this._startOn), accent: this._accent || "", anim: this._anim !== false, lang: this._langPref || "" };
   }
 
+  // tab: Abschnitt, bei dem die Einstellungen öffnen (seit 2.75.0 ruft niemand mehr mit einem Reiter auf)
   async _openSettings(tab = "overview") {
     const dialog = this.shadowRoot.querySelector("dialog.settings");
     if (!dialog || !this._hass) return;
@@ -7736,7 +7836,9 @@ class DevicePanel extends HTMLElement {
         note +
         entries
           .map((e) => {
-            const date = e.date && !Number.isNaN(Date.parse(e.date)) ? this._fmtDateY(Date.parse(e.date) / 1000) : "";
+            // Mittag statt Mitternacht UTC: sonst stünde westlich von Greenwich der Vortag
+            const day = Date.parse(`${e.date}T12:00:00`);
+            const date = e.date && !Number.isNaN(day) ? this._fmtDateY(day / 1000) : "";
             return `<section class="rn-entry"><h3 class="rn-ver"><span>${escape(e.version)}</span>${date ? `<small>${escape(date)}</small>` : ""}</h3><div class="rn">${releaseMarkdownHtml(e.notes)}</div></section>`;
           })
           .join("");
@@ -7798,6 +7900,8 @@ class DevicePanel extends HTMLElement {
     const mine = this._updRun?.[entity];
     if (running || (mine && gone)) Object.assign(this._upd, { step: "run", started: true, seen: true, installed: mine?.from ?? a.installed_version ?? null });
     this._renderUpdate();
+    // Schon gestartet: auch das wieder geöffnete Fenster soll den Fehler der Integration erfahren
+    if (this._upd.started) this._pollUpdate(this._upd);
     if (!dlg.open) {
       if (typeof dlg.showModal === "function") dlg.showModal();
       else dlg.setAttribute("open", "");
@@ -8186,9 +8290,10 @@ class DevicePanel extends HTMLElement {
     if (sk.reason === "unknown") return [t("bkSkUnknown", sk.what), t("bkSkUnknownHint")];
     if (sk.reason === "device_unknown") return [t("bkSkDevices", sk.count || 1), t("bkSkDevicesHint")];
     if (sk.reason === "user_unknown") return [t("bkSkUser", sk.name || sk.id), t("bkSkUserHint")];
+    if (sk.reason === "expired") return [t("bkSkExpired", sk.device || sk.what), t("bkSkExpiredHint")];
     if (sk.reason === "invalid") return [t("bkSkInvalid", sk.device ? `${sk.device}: ${sk.what}` : sk.what), t("bkSkInvalidHint")];
     void sectionRep;
-    return [String(sk.what), String(sk.reason)];
+    return [String(sk.what), errText(String(sk.reason))];
   }
 
   // Hinweise und übersprungene Einträge der Vorschau oder des Ergebnisses als Zeilen; Geräte, die es hier nicht gibt, stehen
@@ -8859,8 +8964,6 @@ class DevicePanel extends HTMLElement {
       <div class="opt-short">${escape(t("sigShort"))}</div>${rows || `<div class="opt-short mon-empty">${escape(t("sigNone"))}</div>`}`;
   }
 
-  // Verbindungsarten für die Filter-Chips: alle mit Geräten (wie die Chips,
-  // häufigste zuerst), dazu ausgeblendete ohne Geräte.
   // Zahl der Geräte je Verbindungsart (alle Geräte, ohne Filter).
   _connCounts() {
     const counts = new Map();
@@ -9626,6 +9729,9 @@ class DevicePanel extends HTMLElement {
       this._routines.replaceRoutine(r.routine);
     } catch (err) {
       all.err = this._t("rtToggleError", errText(err));
+      // Der Schalter steht schon um; derselbe Fehler wie zuvor ergäbe dieselbe Seite und bliebe ungezeichnet
+      const dlg = this.shadowRoot.querySelector("dialog.rtall-dlg");
+      if (dlg) this._rtAllStale(dlg);
     }
     if (this._rtAll === all) this._renderRtAll();
   }
@@ -9823,6 +9929,8 @@ class DevicePanel extends HTMLElement {
         if (i >= 0) all.rules[i] = { ...all.rules[i], ...r.rule };
       } catch (err) {
         all.err = t("mgListError", errText(err));
+        const dlg = this.shadowRoot.querySelector("dialog.mgall-dlg");
+        if (dlg) this._mgAllStale(dlg);
       }
     }
     if (this._mgAll === all) this._renderMagicAll();
@@ -10248,8 +10356,6 @@ class DevicePanel extends HTMLElement {
       ${this._integDiffBox(d, "new")}`;
   }
 
-  // Reiter "Updates" (seit 1.29.0, docs/mockups/charging-v1): Update-Erinnerung per Push, ersetzt
-  // Automationen mit Zähler und Hilfsentität. Das Panel hört auf die update-Entitäten von HA.
   _normalizeUpdateItems(draft) {
     const items = this._settings.data?.catalog?.updates || [];
     const kind = new Map(items.map((u) => [u.id, u.kind]));
@@ -10332,6 +10438,8 @@ class DevicePanel extends HTMLElement {
     return html;
   }
 
+  // Reiter "Updates" (seit 1.29.0, docs/mockups/charging-v1): Update-Erinnerung per Push, ersetzt
+  // Automationen mit Zähler und Hilfsentität. Das Panel hört auf die update-Entitäten von HA.
   _monUpdatesHtml(d, changes, errors, ui) {
     const t = (k, ...a) => this._t(k, ...a);
     const target = this._hasTarget(d, "updates");
@@ -10670,7 +10778,7 @@ class DevicePanel extends HTMLElement {
       const liveOwn = (d.charge_live_integrations || {})[dom];
       const liveOn = liveOwn ?? Boolean(val("charge_live"));
       const liveSel = `<span class="opt-select"><select data-clive-integ="${escape(dom)}" ${unmon ? "disabled" : ""} aria-label="${escape(`${t("optChargeLive")}: ${item.name}`)}"><option value="default"${liveOwn == null ? " selected" : ""}>${escape(t("integChargeLiveDefault", Boolean(val("charge_live"))))}</option><option value="on"${liveOwn === true ? " selected" : ""}>${escape(t("devChargeOn"))}</option><option value="off"${liveOwn === false ? " selected" : ""}>${escape(t("devChargeOff"))}</option></select>${mdi("chevronDown", 18)}</span>`;
-      const liveRow = opt((liveOwn ?? null) !== ((saved.charge_live_integrations || {})[dom] ?? null), t("optChargeLive"), liveSel, origin(liveOwn != null, liveOwn != null ? t(liveOwn ? "devChargeOn" : "devChargeOff") : ""));
+      const liveRow = opt((liveOwn ?? null) !== ((saved.charge_live_integrations || {})[dom] ?? null), t("optChargeLive"), liveSel, origin(liveOwn != null, liveOwn != null ? t(val("charge_live") ? "devChargeOn" : "devChargeOff") : ""));
       const gFull = val("charge_full");
       const gRise = val("charge_rise");
       const fullMap = d.charge_full_integrations || {};
@@ -10922,7 +11030,6 @@ class DevicePanel extends HTMLElement {
         ${warn ? `<div class="opt-warn">${mdi("alert", 14)}<span>${escape(warn)}</span></div>` : ""}
         ${info && st.info.has(key) ? `<div class="opt-info">${escape(info)}</div>` : ""}</div>`;
     };
-    // Startseite: Benutzereinstellung (Benutzerdaten von HA); der Entwurf steht in st.extra, gespeichert wird mit "Speichern"
     // Akzentfarbe (seit 2.146.0): "Home Assistant" folgt dem Theme, dazu neun Farben; nur für diesen Benutzer. Wie alles in den Einstellungen ein Entwurf
     // (st.extra.accent): erst "Speichern" setzt die Farbe (seit 2.147.0)
     const accentRow = () => {
@@ -10949,6 +11056,7 @@ class DevicePanel extends HTMLElement {
       const control = `<label class="switch"><input type="checkbox" data-anim-set ${on ? "checked" : ""}${st.extra ? "" : " disabled"} aria-label="${escape(t("optAnim"))}"><span></span></label>`;
       return row("anim", t("optAnim"), control, t("optAnimShort"), null).replace('class="opt', changed ? 'class="opt changed' : 'class="opt');
     };
+    // Startseite: Benutzereinstellung (Benutzerdaten von HA); der Entwurf steht in st.extra, gespeichert wird mit "Speichern"
     const startRow = () => {
       const on = Boolean(st.extra ? st.extra.start_panel : this._startOn);
       const changed = Boolean(st.extra) && st.extra.start_panel !== st.extraBase.start_panel;
@@ -10961,7 +11069,6 @@ class DevicePanel extends HTMLElement {
       return row(key, label, sw(key, label, locked), short, null).replace('class="opt', `class="opt sub${locked ? " locked" : ""}`);
     };
     const sw = (key, label, locked = false) => `<label class="switch"><input type="checkbox" data-opt="${key}" ${d[key] ? "checked" : ""}${locked ? " disabled" : ""} aria-label="${escape(label)}"><span></span></label>`;
-    // Automatisch installieren (seit 2.22.0): Panel-Einstellung der Instanz (wie "Vorabversionen"), nur mit der täglichen Prüfung
     // Vorabversionen (seit 2.153.0 im Reiter "Updates", vorher unter dem Versionskasten): Entwurf in st.extra.prerelease, gilt für die ganze Instanz
     const prereleaseRow = () => {
       const on = st.extra ? Boolean(st.extra.prerelease) : Boolean(this._prerelease);
@@ -10969,6 +11076,7 @@ class DevicePanel extends HTMLElement {
       const control = `<button type="button" class="sw-btn beta${on ? " on" : ""}" role="switch" aria-checked="${on}" data-ver="prerelease" aria-label="${escape(t("verPreToggle"))}" ${st.extra ? "" : "disabled"}><span></span></button>`;
       return row("prerelease", t("verPreToggle"), control, t("verPreToggleShort"), null).replace('class="opt', changed ? 'class="opt changed' : 'class="opt');
     };
+    // Automatisch installieren (seit 2.22.0): Panel-Einstellung der Instanz (wie "Vorabversionen"), nur mit der täglichen Prüfung
     const autoUpdateRow = () => {
       const daily = Boolean(d.update_check);
       const on = daily && Boolean(st.extra ? st.extra.auto_update : this._autoUpdate);
@@ -11239,13 +11347,14 @@ class DevicePanel extends HTMLElement {
         ttl("ttlStoOther") + `<div class="opt-short bk-note">${escape(t("stoOtherNote"))}</div>` + otherRows +
         `<div class="opt-short sto-batt">${escape(t("stoFileNote"))}</div>`;
     };
+    // Als Funktionen: gebaut wird nur der offene Abschnitt, nicht bei jedem Klick alle sechs
     const fields = {
-      monitor: this._monitorHtml(d, changes, errors, ui),
+      monitor: () => this._monitorHtml(d, changes, errors, ui),
       // Seit 1.0.0 (docs/mockups/content-v1, A): was bestimmt, welche Geräte
       // das Panel zeigt und überwacht, in einem Abschnitt. Die Integrationen
       // haben nur "Anzeigen"; Überwachen und Melden pro Integration steht in
       // "Überwachung und Meldungen" › "Integrationen".
-      devices:
+      devices: () =>
         ttl("ttlShow") +
         row("show_service_devices", t("optShowService"), sw("show_service_devices", t("optShowService")), t("optShowServiceShort"), t("optShowServiceInfo")) +
         row("show_disabled_devices", t("optShowDisabled"), sw("show_disabled_devices", t("optShowDisabled")), t("optShowDisabledShort"), null) +
@@ -11264,9 +11373,8 @@ class DevicePanel extends HTMLElement {
               : `<div class="opt-short ex-intro">${escape(t("hiddenIntro"))}</div><div class="opt-short hidden-empty">${escape(t("hiddenEmpty"))}</div>`
             : `<div class="nf-note integ-goto">${mdi("info", 16)}<div><p>${escape(t("integGoto"))} <button type="button" class="lnk" data-set="goto" data-key="integ">${escape(t("integGotoLink"))}</button></p></div></div>` +
               exTable("exclude_integrations", integrations, `${t("integIntroShow")} ${t("typeIntegIntro")}`, false, null, null, [typeExtra, connExtra])),
-      // Wie Geräte erscheinen, nicht ob (seit 1.0.0).
       // Allgemein (Startseite) und Updates des Panels (seit 2.87.0): die Startseite gilt nur für den Benutzer, alles andere für die Instanz; die Versionszeile steht oben ausserhalb
-      updates:
+      updates: () =>
         // Knopf zur Integrationsseite in Home Assistant, ganz oben im Abschnitt "Panel" (seit 2.177.0), gleiche Gestalt wie auf der Gerätekarte
         `<div class="dlg-quick pn-ha"><button type="button" class="qbtn" data-set="open-ha">${mdi("open", 17)}<span class="q-t">${escape(t("openIntegPage"))}</span></button></div>` +
         subTabs("panel", [["pstart", "subPanelStart"], ["pupdates", "subPanelUpdates"], ["pstorage", "subPanelStorage"]], panelTab) +
@@ -11280,7 +11388,7 @@ class DevicePanel extends HTMLElement {
             prereleaseRow() +
             updateNotifyRows()),
       // Filter-Chips (seit 2.87.0 im Dialog "Ansicht", Reiter "Filter-Chips"):
-      chips:
+      chips: () =>
         // Alle Chips in einer Liste (seit 1.14.0, docs/mockups/chip-order-v3, D2):
         // Reihenfolge, Ausblenden und Vorschau der Leiste, gilt für alle. Seit 2.0.7 ohne Unterreiter
         // (Verbindungsart und Empfang sind nach "Geräte im Panel" und "Überwachung und Meldungen" gezogen).
@@ -11298,7 +11406,7 @@ class DevicePanel extends HTMLElement {
                   `</div>`;
               })()
             ),
-      ai:
+      ai: () =>
         ttl("ttlAiShow") +
         // Ohne KI-Aufgabe (in Home Assistant unter "KI-Vorschläge" gewählt oder hier) lässt sich die Funktion nicht einschalten (seit 2.38.0);
         // schon Eingeschaltetes bleibt, mit Hinweis. Der Link führt zu /config/ai.
@@ -11316,7 +11424,7 @@ class DevicePanel extends HTMLElement {
           : "") +
         ttl("ttlAiPrompt") +
         this._aiPromptHtml(d, changes.has("ai_prompt")),
-      routines:
+      routines: () =>
         row("routines_pause", t("optRoutinesPause"), sw("routines_pause", t("optRoutinesPause")), t("optRoutinesPauseShort"), null) +
         pauseUntilRow() +
         row("routines_catch_up", t("optRoutinesCatchUp"), num("routines_catch_up", t("minuteUnit"), t("optRoutinesCatchUp")), t("optRoutinesCatchUpShort"), null) +
@@ -11326,7 +11434,7 @@ class DevicePanel extends HTMLElement {
         row("show_tab_routines", t("optShowTabRoutines"), sw("show_tab_routines", t("optShowTabRoutines")), t("optShowTabRoutinesShort"), null) +
         subRow("tab_routines_only_used", "show_tab_routines", t("optTabRoutinesOnlyUsed"), t("optTabRoutinesOnlyUsedShort")),
       // Abschnitt "Magic Push" (seit 2.244.0): Reiter im Geräte-Fenster und der Standard-Empfänger neuer Meldungen (Standard: das globale Ziel)
-      magic:
+      magic: () =>
         row("show_tab_magic", t("optShowTabMagic"), sw("show_tab_magic", t("optShowTabMagic")), t("optShowTabMagicShort"), null) +
         subRow("tab_magic_only_used", "show_tab_magic", t("optTabMagicOnlyUsed"), t("optTabMagicOnlyUsedShort")) +
         ui.targetRow("magic", "optMagicTargetShort"),
@@ -11335,7 +11443,7 @@ class DevicePanel extends HTMLElement {
       devices: "secDevices", monitor: "secMonitor", routines: "secRoutines", magic: "secMagic", ai: "secAiSettings", updates: "secPanel",
     };
     // Dialog "Ansicht": nur der Block der Filter-Chips (Rahmen und Reiter baut _viewBodyHtml)
-    if (st.mode === "view") return fields.chips;
+    if (st.mode === "view") return fields.chips();
     // Die Versionszeile (Prüfen, Installieren, Vorabversionen) steht wie immer ganz oben, vor den Abschnitten (Wunsch des Nutzers, 2.88.0):
     // schnell erreichbar und beim Öffnen gleich zu sehen; im Abschnitt "Panel" › "Updates" bleiben nur die Einstellungen
     return (
@@ -11348,7 +11456,7 @@ class DevicePanel extends HTMLElement {
             <button type="button" class="set-sec-head" data-set="section" data-id="${id}" aria-expanded="${open}">
               <span><span class="set-sec-title">${escape(t(titles[id]))}${changed ? `<span class="set-badge">${escape(t("settingsChanged"))}</span>` : ""}</span>
               <span class="set-sec-sum">${escape(this._settingsSummary(id, d))}</span></span><span class="cbtn" aria-hidden="true">${mdi("chevronDown", 16)}</span></button>
-            ${open ? `<div class="set-sec-body">${fields[id]}</div>` : ""}</section>`;
+            ${open ? `<div class="set-sec-body">${fields[id]()}</div>` : ""}</section>`;
         })
         .join("") +
       (st.saveError ? `<div class="dlg-error">${escape(t("settingsSaveError"))} ${escape(st.saveError)}</div>` : "")
@@ -11585,10 +11693,6 @@ class DevicePanel extends HTMLElement {
         this._renderSettings();
       }
     });
-    // Zahlen: Entwurf beim Tippen nachführen, aber nur die Anzeige drumherum
-    // anpassen; ein Neuaufbau liesse den Cursor springen (wie unifi_dynamic).
-    // Ihr "change" (beim Verlassen) baut bewusst nichts neu auf, sonst ginge
-    // der Klick verloren, der den Fokus wegnimmt (z. B. auf "Speichern").
     // Reihenfolge der Chips: am Griff ziehen (Maus und Finger, Pointer-Events)
     // oder mit den Pfeiltasten. Beim Ziehen wird nur umgehängt, kein
     // Neuaufbau; erst beim Loslassen kommt die Folge in den Entwurf.
@@ -11647,6 +11751,10 @@ class DevicePanel extends HTMLElement {
       this._setChipOrder(order);
       this._renderSettings();
     });
+    // Zahlen: Entwurf beim Tippen nachführen, aber nur die Anzeige drumherum
+    // anpassen; ein Neuaufbau liesse den Cursor springen (wie unifi_dynamic).
+    // Ihr "change" (beim Verlassen) baut bewusst nichts neu auf, sonst ginge
+    // der Klick verloren, der den Fokus wegnimmt (z. B. auf "Speichern").
     dialog.addEventListener("input", (ev) => {
       const st = this._settings;
       const el = ev.target;
@@ -12053,17 +12161,19 @@ class DevicePanel extends HTMLElement {
     }
     // Uhrzeit der Tagesmeldung: Markierung, Fehler und Kurzzeile mit der
     // neuen Zeit, ohne Neuaufbau (Fokus im Zeitfeld bleibt).
-    const timeInput = dialog.querySelector('input[type="time"][data-opt]:not([data-opt="update_check_time"])');
-    const timeRow = timeInput?.closest(".opt");
-    if (timeRow) {
+    const TIMES = { battery_push_time: ["battery_push_mode", () => "optPushModeShortDaily"], updates_time: ["updates_mode", (mode) => (mode === "weekly" ? "optUpdModeShortWeekly" : "optUpdModeShortDaily")] };
+    for (const timeInput of dialog.querySelectorAll('input[type="time"][data-opt]')) {
       const key = timeInput.dataset.opt;
+      const timeRow = timeInput.closest(".opt");
+      if (!TIMES[key] || !timeRow) continue;
+      const [modeKey, short] = TIMES[key];
       timeInput.closest(".opt-input").classList.toggle("bad", Boolean(errors[key]));
       timeRow.classList.toggle("invalid", Boolean(errors[key]));
-      timeRow.classList.toggle("changed", changes.includes(key) || changes.includes("battery_push_mode"));
+      timeRow.classList.toggle("changed", changes.includes(key) || changes.includes(modeKey));
       const line = timeRow.querySelector("[data-short]");
       if (line) {
         line.className = errors[key] ? "opt-error" : "opt-short";
-        line.textContent = errors[key] || this._t("optPushModeShortDaily", st.draft[key]);
+        line.textContent = errors[key] || this._t(short(st.draft[modeKey]), st.draft[key]);
       }
     }
     // Uhrzeit der täglichen Prüfung (seit 2.25.0): Markierung, Fehler und "Automatisch"-Knopf nachführen, ohne Neuaufbau
@@ -12314,10 +12424,22 @@ class DevicePanel extends HTMLElement {
   _hacsUpdateEntity() {
     const hass = this._hass;
     if (!hass || !hass.entities || !hass.states) return null;
+    // hass kommt bei jeder Zustandsänderung im System neu: nur suchen, wenn sich die Entitäten geändert haben oder der Treffer nicht mehr passt
+    const hit = (st) => (st && REPO_URL_RE.test(String((st.attributes || {}).release_url || "").trim()) ? st : null);
+    const count = Object.keys(hass.states).length;
+    const kept = this._hacsFound;
+    if (kept?.entities === hass.entities) {
+      const st = kept.id ? hit(hass.states[kept.id]) : null;
+      if (st || (!kept.id && kept.count === count)) return st;
+    }
+    this._hacsFound = { entities: hass.entities, count, id: null };
     for (const e of Object.values(hass.entities)) {
       if (!e || !MARKET_PLATFORMS.includes(e.platform) || !String(e.entity_id).startsWith("update.")) continue;
-      const st = hass.states[e.entity_id];
-      if (st && REPO_URL_RE.test(String((st.attributes || {}).release_url || "").trim())) return st;
+      const st = hit(hass.states[e.entity_id]);
+      if (st) {
+        this._hacsFound.id = e.entity_id;
+        return st;
+      }
     }
     return null;
   }
@@ -12627,7 +12749,9 @@ class DevicePanel extends HTMLElement {
       v.installing = null;
       this._renderSettingsVersion();
     } else if (action === "restart") {
-      if (!window.confirm(this._t("verRestartConfirm"))) return;
+      // Dieselbe Rückfrage wie überall: sie warnt, wenn gerade ein Update läuft
+      this._askRestart(() => this._versionAction("restart-now"));
+    } else if (action === "restart-now") {
       v.restarting = true;
       v.restartError = null;
       v.restartFrom = this._versionState().installed;

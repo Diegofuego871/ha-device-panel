@@ -36,6 +36,7 @@ Bereich. Vorbild in Aufbau, Arbeitsweise und Design ist die Integration
   selben Commit. `tests/test_translations.py` prüft den gleichen Aufbau von
   README, Handbuch und CHANGELOG.
 - Release Notes auf Englisch.
+- Fehlertexte des Servers (`vol.Invalid`) bleiben deutsch; ihre englische Fassung steht in `panel/server-text.js` (Test in `tests/test_translations.py`).
 - Panel-Texte in `panel/strings.js`, Deutsch und Englisch mit denselben
   Schlüsseln; HA-Texte in `strings.json` = `translations/en.json` und
   `translations/de.json`.

@@ -1,0 +1,178 @@
+/**
+ * Fehlertexte des Servers auf Englisch (seit 2.268.0). Der Server antwortet mit festen deutschen Texten (vol.Invalid); im englischen Panel übersetzt sie
+ * diese Tabelle, wie bei gettext mit dem deutschen Text als Schlüssel. "*" steht für einen eingesetzten Wert, in der Übersetzung $1, $2 …
+ * tests/test_translations.py prüft, dass jeder Text der Integration hier steht.
+ */
+export const SERVER_TEXT = {
+  // Allgemein
+  "Text erwartet": "Text expected",
+  "Text mit * bis * Zeichen erwartet": "Text with $1 to $2 characters expected",
+  "Text mit höchstens * Zeichen erwartet": "Text with at most $1 characters expected",
+  "Höchstens * Zeichen erlaubt": "At most $1 characters allowed",
+  "Wert erwartet": "Value expected",
+  "Zahl fehlt": "Number missing",
+  "Ganze Zahl von * bis * erwartet": "Whole number from $1 to $2 expected",
+  "ganze Zahl von * bis * erwartet": "whole number from $1 to $2 expected",
+  "0 oder ganze Zahl von * bis * erwartet": "0 or a whole number from $1 to $2 expected",
+  "0 (aus) oder ganze Zahl von * bis * erwartet": "0 (off) or a whole number from $1 to $2 expected",
+  "Ganze Sekunden von * bis * erwartet": "Whole seconds from $1 to $2 expected",
+  "ganze Minuten von * bis * erwartet": "whole minutes from $1 to $2 expected",
+  "off oder ganze Minuten von * bis * erwartet": "off or whole minutes from $1 to $2 expected",
+  "*: ganze Zahl von * bis * erwartet": "$1: whole number from $2 to $3 expected",
+  "Wert ausserhalb des Bereichs (* bis *)": "Value out of range ($1 to $2)",
+  "Uhrzeit HH:MM erwartet": "Time HH:MM expected",
+  "Uhrzeit fehlt": "Time missing",
+  "Gerät nicht gefunden": "Device not found",
+  "Entität erwartet": "Entity expected",
+  "Die Entität gibt es nicht": "The entity does not exist",
+  "Integration erwartet": "Integration expected",
+  "Ende liegt nicht in der Zukunft": "The end is not in the future",
+  "Datum oder Zeit in Sekunden erwartet": "Date or time in seconds expected",
+  "Zeit ausserhalb des erlaubten Bereichs": "Time outside the allowed range",
+  "id fehlt": "id missing",
+  // Bedingungen (Magic Push und Routinen)
+  "Beginn und Ende der Uhrzeit dürfen nicht gleich sein": "Start and end of the time must not be the same",
+  "Wochentage 0 bis 6 erwartet": "Weekdays 0 to 6 expected",
+  "Bedingung erwartet": "Condition expected",
+  "Bedingungen erwartet": "Conditions expected",
+  "Bedingung unvollständig": "Condition incomplete",
+  "Bedingung ungültig": "Condition invalid",
+  "Bedingungen ungültig": "Conditions invalid",
+  "Bedingungen fehlen": "Conditions missing",
+  '"ändert sich" gibt es nur als einzige Bedingung': '"changes" is only possible as the single condition',
+  "Art der Bedingung unbekannt": "Unknown kind of condition",
+  "Diese Art von Bedingung gibt es bei Routinen nicht": "Routines do not have this kind of condition",
+  "Und oder Oder erwartet": "And or Or expected",
+  "Eine Gruppe braucht Bedingungen": "A group needs conditions",
+  "Eine Gruppe enthält Bedingungen, keine weitere Gruppe": "A group contains conditions, not another group",
+  "Höchstens * Gruppen": "At most $1 groups",
+  "Höchstens * Bedingungen": "At most $1 conditions",
+  "Ein Zeitfenster (von bis) braucht zusätzlich eine Gerätebedingung": "A time window (from to) also needs a device condition",
+  "Für über und unter wird eine Zahl gebraucht": "Above and below need a number",
+  "Für ist wird ein Zustand gebraucht": "Is needs a state",
+  "Zeitfenster ungültig": "Time window invalid",
+  "Das Zeitfenster hat keine Dauer: Beginn und Ende sind gleich": "The time window has no duration: start and end are the same",
+  // Magic Push
+  "Für die Meldung bei wieder normal fehlt der Text": "The text for the back to normal notification is missing",
+  "Für den Rücksetzwert wird eine Zahl gebraucht": "The reset value must be a number",
+  "Der Rücksetzwert muss bei unter mindestens so gross wie die Schwelle sein": "With below, the reset value must be at least the threshold",
+  "Der Rücksetzwert muss bei über höchstens so gross wie die Schwelle sein": "With above, the reset value may be at most the threshold",
+  "Meldung nicht gefunden": "Notification not found",
+  "Die Meldung gehört zu einem anderen Gerät": "The notification belongs to another device",
+  "Für die Push-Aktion fehlt die Routine": "The routine for the push action is missing",
+  "Die Routine der Push-Aktion gibt es nicht": "The routine of the push action does not exist",
+  "Höchstens * Meldungen insgesamt": "At most $1 notifications in total",
+  "Höchstens * Meldungen pro Gerät": "At most $1 notifications per device",
+  // Routinen
+  "Temperatur: Zahl von * bis * erwartet": "Temperature: number from $1 to $2 expected",
+  "Wert: Zahl erwartet": "Value: number expected",
+  "Auswahl: Text erwartet": "Option: text expected",
+  "Es fehlt der Wert, der gesetzt werden soll": "The value to set is missing",
+  "Schaltoptionen ungültig": "Switching options invalid",
+  "Diese Entität hat keine Schaltoptionen": "This entity has no switching options",
+  "Schaltoptionen gibt es nur beim Einschalten": "Switching options are only available when turning on",
+  "Diese Entität kennt nur das Setzen": "This entity can only be set",
+  "Farbtemperatur und Farbe schliessen sich aus": "Color temperature and color exclude each other",
+  "Diese Einstellung unterstützt die Entität nicht": "The entity does not support this setting",
+  "Diesen Modus unterstützt die Entität nicht": "The entity does not support this mode",
+  "Diese Auswahl gibt es bei der Entität nicht": "The entity does not have this option",
+  "Name: höchstens * Zeichen": "Name: at most $1 characters",
+  "Zurückschalten: Dauer fehlt": "Switch back: duration missing",
+  "Zurückschalten: Uhrzeit fehlt": "Switch back: time missing",
+  "Zurückschalten: Bedingungen fehlen": "Switch back: conditions missing",
+  "Dauer fehlt": "Duration missing",
+  "Datum ungültig": "Date invalid",
+  "Der Zeitpunkt liegt in der Vergangenheit": "The time is in the past",
+  "Uhrzeit und Wiederholung fehlen": "Time and repetition missing",
+  "Mindestens ein Wochentag": "At least one weekday",
+  "Tag des Monats fehlt": "Day of the month missing",
+  "Diese Entität gehört nicht zu den Szenen oder Gruppen": "This entity does not belong to the scenes or groups",
+  "Die Entität gehört nicht zu diesem Gerät": "The entity does not belong to this device",
+  "Diese Entität lässt sich nicht schalten": "This entity cannot be switched",
+  "Diese Aktion gibt es für diese Entität nicht": "This action does not exist for this entity",
+  "Umschalten lässt sich nicht zurückschalten": "Toggle cannot be switched back",
+  "Dieselbe Entität steht mehrfach in der Routine": "The same entity is in the routine more than once",
+  "Die geschaltete Entität darf nicht ihr eigener Auslöser sein": "The switched entity must not be its own trigger",
+  "Routine nicht gefunden": "Routine not found",
+  "Die Routine gehört zu einem anderen Gerät": "The routine belongs to another device",
+  "Höchstens * Routinen insgesamt": "At most $1 routines in total",
+  "Höchstens * Routinen pro Gerät": "At most $1 routines per device",
+  // Einstellungen
+  '"Erst melden nach" darf nicht kürzer sein als "Ausgefallen nach"': '"Notify only after" must not be shorter than "Offline after"',
+  '"Erst melden nach" darf nicht kürzer sein als "Ausgefallen nach" (*)': '"Notify only after" must not be shorter than "Offline after" ($1)',
+  'Keine KI-Aufgabe ausgewählt: In Home Assistant unter "KI-Vorschläge" (/config/ai) bei "Aufgaben zur Datengenerierung" eine KI-Task-Entität wählen, dann lässt sich die KI-Einschätzung einschalten':
+    'No AI task selected: choose an AI task entity in Home Assistant under "AI suggestions" (/config/ai) for "Data generation tasks", then the AI assessment can be turned on',
+  "Ungültiger Prompt: *": "Invalid prompt: $1",
+  "signal: * oder *..* dBm bzw. *..* LQI": "signal: $1 or $2..$3 dBm or $4..$5 LQI",
+  "off oder *..* dBm bzw. *..* LQI erwartet": "off or $1..$2 dBm or $3..$4 LQI expected",
+  "Liste von Integrationen (Domains) erwartet": "List of integrations (domains) expected",
+  "Liste von Label-IDs erwartet": "List of label IDs expected",
+  "Liste von Geräte-IDs erwartet": "List of device IDs expected",
+  "Liste von Gerätetypen erwartet": "List of device types expected",
+  "Liste von Verbindungsarten erwartet": "List of connection types expected",
+  "Liste von Chips erwartet (*)": "List of chips expected ($1)",
+  "Liste von update-Entitäten erwartet": "List of update entities expected",
+  "Liste aus * erwartet": "List of $1 expected",
+  "Zuordnung Integration → Verbindungsart erwartet": "Mapping integration → connection type expected",
+  "Zuordnung Integration → Gerätetyp erwartet": "Mapping integration → device type expected",
+  "Zuordnung Integration → ein/aus erwartet": "Mapping integration → on/off expected",
+  "Zuordnung Integration → Prozent erwartet": "Mapping integration → percent expected",
+  "Zuordnung Integration → Minuten erwartet": "Mapping integration → minutes expected",
+  "Zuordnung Integration → Anzahl erwartet": "Mapping integration → count expected",
+  "Zuordnung Integration → Zahl erwartet": "Mapping integration → number expected",
+  "Zuordnung Verbindungsart → Schwelle erwartet": "Mapping connection type → threshold expected",
+  "Zuordnung Integration → Verbindungsart → Schwelle erwartet": "Mapping integration → connection type → threshold expected",
+  "Integration → Verbindungsart erwartet (*)": "Integration → connection type expected ($1)",
+  "Integration → Gerätetyp erwartet (*)": "Integration → device type expected ($1)",
+  "Integration → true oder false erwartet": "Integration → true or false expected",
+  "Integration → ganze Zahl von * bis * erwartet": "Integration → whole number from $1 to $2 expected",
+  "Integration → ganze Zahl von * bis * oder off erwartet": "Integration → whole number from $1 to $2 or off expected",
+  "Integration → Verbindungsart → Schwelle erwartet": "Integration → connection type → threshold expected",
+  "Verbindungsart aus * erwartet": "Connection type from $1 expected",
+  "sensor-Entität erwartet": "sensor entity expected",
+  "Schnittstelle erwartet (zum Beispiel end0)": "Interface expected (for example end0)",
+  "ai_task-Entität erwartet": "ai_task entity expected",
+  "notify-Dienst oder notify-Entität erwartet": "notify service or notify entity expected",
+  "sieben Tage erwartet": "seven days expected",
+  'Tag mit "on" (Wahrheitswert) erwartet': 'Day with "on" (boolean) expected',
+  'Uhrzeit HH:MM in "*" erwartet': 'Time HH:MM in "$1" expected',
+  "Liste bekannter Meldungsarten erwartet": "List of known notification types expected",
+  '"summary" oder "single" erwartet': '"summary" or "single" expected',
+  // Sicherung und Status
+  "Keine Sicherung von Device Panel": "Not a Device Panel backup",
+  "Diese Sicherung stammt von einer neueren Version von Device Panel": "This backup comes from a newer version of Device Panel",
+  "Unbekannter Teil": "Unknown part",
+  "Dieser Teil läuft": "This part is running",
+  "Dieser Teil wurde eben erst neu gestartet": "This part was restarted just now",
+  "Neustart fehlgeschlagen: *": "Restart failed: $1",
+};
+
+// Angaben vor dem Doppelpunkt ("Helligkeit: ganze Zahl von …")
+const WORDS = {
+  Helligkeit: "Brightness",
+  Farbtemperatur: "Color temperature",
+  Farbe: "Color",
+  Position: "Position",
+  Lautstärke: "Volume",
+  Stufe: "Level",
+  Zurückschalten: "Switch back",
+  "Spätestens nach": "At the latest after",
+  Pause: "Pause",
+  Dauer: "Duration",
+};
+
+const patterns = Object.entries(SERVER_TEXT)
+  .filter(([de]) => de.includes("*"))
+  // Der genauere Text zuerst: "*: ganze Zahl …" passte sonst auch auf Texte mit eigenem Eintrag
+  .sort((a, b) => b[0].replace(/\*/g, "").length - a[0].replace(/\*/g, "").length)
+  .map(([de, en]) => [new RegExp(`^${de.split("*").map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("(.+?)")}$`), en]);
+
+/** Text des Servers auf Englisch; Unbekanntes (Texte von Home Assistant oder anderen Integrationen) bleibt unverändert. */
+export function serverText(text) {
+  if (SERVER_TEXT[text]) return SERVER_TEXT[text];
+  for (const [re, en] of patterns) {
+    const m = re.exec(text);
+    if (m) return en.replace(/\$(\d)/g, (_all, i) => WORDS[m[i]] || m[i]);
+  }
+  return text;
+}

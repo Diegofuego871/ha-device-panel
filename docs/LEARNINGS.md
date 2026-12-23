@@ -587,3 +587,16 @@ auftritt (HA-Frontend, nicht das Panel).
 - **Lebenszeichen und Protokoll in getrennten Dateien:** das Lebenszeichen darf nicht neuer sein als der letzte gespeicherte Stand, sonst gilt nach einem Absturz ein alter Zustand weiter.
 - **Nachschlagen einer Integration nie abbrechen:** `async_get_integration` abgebrochen lässt in HA eine Future für immer offen; mit `asyncio.shield` aufrufen.
 - **Im Test mit `freezer` steht auch die Uhr des Event Loops:** Zeitlimits laufen nur mit `freezer.tick` ab.
+
+## Aus dem zweiten Paket des Reviews (2.268.0)
+
+- **Zwei Zeiten derselben Zone** vergleicht und verrechnet Python nach der Wanduhr: in der Nacht der Zeitumstellung eine Stunde falsch. Für Vergleiche und Differenzen
+  `dt_util.as_utc` oder `.timestamp()`. Zeitgeber auf eine Uhrzeit mit `async_track_point_in_utc_time`, nicht `async_call_later` (das feuert Bruchteile zu früh).
+- **`async_setup_entry` scheitert:** Home Assistant ruft `async_unload_entry` dann nicht auf. Was schon läuft, muss das Einrichten selbst wieder abbauen.
+- **`_unrecorded_attributes`** hält nur den Inhalt aus der Datenbank; jede Änderung des Attributs legt trotzdem eine Zeile in `states` an. Werte, die mit der Zeit rutschen, nur alle paar Minuten nachführen.
+- **`requests`-Fehler enthalten die ganze Adresse** samt Token. Fehlertexte fremder Dienste nur über `labels.safe_error` speichern oder anzeigen.
+- **Statische Pfade sind ohne Anmeldung abrufbar:** kein Dateiname, aus dem sich etwas über die Installation erraten lässt.
+- **aiohttp liefert `.gz`**, sobald die Datei daneben liegt, ohne ihr Alter zu prüfen. Darum ein eigener Ordner je Stand, nie im Integrationsordner.
+- **`let`/`const { Date } = …` im Modul** überdeckt die Klasse des Browsers für das ganze Modul; so lässt sich die Zeitzone ohne Umbau der Rechnungen wechseln (Vergleich mit dem Browser über Millionen Fälle, auch an Umstellungstagen).
+- **AsyncMock mit `asyncio.gather`:** Ein echter Wechsel der Aufgabe lässt andere Aufrufer dazwischen, "genau einmal" gilt dann nicht mehr; stattdessen die Argumente prüfen.
+

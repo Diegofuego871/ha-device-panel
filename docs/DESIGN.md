@@ -14,7 +14,7 @@ die Screenshots in Diegofuego871/unifi_dynamic (`docs/`).
   --dp-text3: var(--disabled-text-color, #9e9e9e);
   --dp-divider: var(--divider-color, rgba(0,0,0,0.12));
   --dp-primary: var(--primary-color, #03a9f4);
-  --dp-success: var(--success-color, #43a047);
+  --dp-success: #2e8b57; /* seit 2.154.0 fest, unabhängig vom Thema */
   --dp-warning: var(--warning-color, #ff9800);
   --dp-error: var(--error-color, #db4437);
   --dp-hover: color-mix(in srgb, var(--dp-text) 5%, var(--dp-card));
@@ -27,10 +27,9 @@ die Screenshots in Diegofuego871/unifi_dynamic (`docs/`).
   --dp-input: var(--primary-background-color, #fff);
   --dp-shadow: 0 10px 30px rgba(0,0,0,0.25);
   /* Stufen (gut -> schlecht), wie Ping/WLAN in unifi_dynamic */
-  --dp-tier5: #4caf50;
-  --dp-tier4: #8bc34a;
-  --dp-tier3: #eba43f;
-  --dp-tier2: #a37fe0;
+  --dp-tier4: var(--dp-success);
+  --dp-tier3: color-mix(in srgb, var(--dp-success) 50%, #eba43f);
+  --dp-tier2: #eba43f;
   --dp-tier1: #e5625f;
 }
 ```
@@ -85,9 +84,7 @@ Status: online = `--dp-success` (Punkt + Pill "Verbunden"), ausgefallen =
 
 ## Layout
 
-- Werkzeugleiste: Logo, Suchfeld ("In allen Spalten suchen…"), Filter,
-  Spalten, Zahnrad. Darunter Zähler-Leiste als Segment (Alle / online /
-  ausgefallen).
+- Kopfzeile: Logo, Suchfeld, angeheftete Apps und Launcher-Knopf (rechts, seit 2.88.0). Darunter die Kacheln, dann die Filter-Chips.
 - Breite < 600 px: Werkzeugleiste kompakt, Dialoge als Blatt von unten (86 %
   Höhe), Tabs mit Kurzbeschriftung, Spalten-/Filterwahl als Blatt.
 - Erste Spalte (Name) bleibt beim horizontalen Scrollen stehen.
@@ -96,8 +93,7 @@ Status: online = `--dp-success` (Punkt + Pill "Verbunden"), ausgefallen =
 
 - Tipp auf Zeile → Geräteansicht. Tipp auf Kachel → Statistik-Fenster mit
   Tabs und Zeitraum (gemeinsam, pro Benutzer gemerkt).
-- Ladeanimationen (Loader) wählbar, mit gemeinsamem Takt, damit Neuaufbau
-  sie nicht neu startet.
+- Ladeanzeige: drei drehende Punkte (`_loaderHtml`, Regel "Ladeanzeige bei Grafiken" in `CLAUDE.md`), eine einzige Form.
 - Toasts für Bestätigungen, Fehler im Dialog selbst, nicht als Toast. In
   einem offenen Dialog auch die Bestätigung im Dialog (Einstellungen:
   "Gespeichert" in Grün neben den Knöpfen, seit 0.15.0); ein Toast läge
@@ -110,20 +106,9 @@ Status: online = `--dp-success` (Punkt + Pill "Verbunden"), ausgefallen =
   (Bereich, Verbindungsart, "Warnungen", Hinweise; die Suche bleibt),
   ist nur ohne Filter hervorgehoben und zählt alle Geräte. Suchfeld mit eigenem X (`.search-clear`, nur mit Eingabe; das X
   des Browsers ist ausgeblendet, iOS zeigt keines).
-- Ansicht (seit 0.19.0, `docs/mockups/view-v1/`): Desktop Knopf "Spalten"
-  (Pille mit Symbol) öffnet seit 0.26.0 den Dialog "Anpassen" wie in HA
-  (`docs/mockups/customize-v1/`, A; vorher ein Popover): Kopf mit Symbol,
-  Titel und Kurzzeile, Hinweis zu Auge und Griff, Zeile "Gerät · immer
-  sichtbar" mit grauem Auge, darunter die Spalten mit Griff, Name und Auge
-  (ausgeblendet: Name grau, Auge durchgestrichen, ohne Griff), unten
-  "Standard wiederherstellen" als Textknopf links und "Fertig" rechts.
-  Klick auf den Hintergrund oder Escape schliesst. Spaltenkopf als Knopf: Sortiersymbol erscheint beim
-  Darüberfahren, die sortierte Spalte in Primärfarbe mit Pfeil.
-  "Gruppen | Liste" als Segment zuoberst im Dialog (seit 1.12.0, vorher rechts
-  in der Chip-Zeile). Handy: runder
-  Knopf neben der Suche, Zeile "Sortiert nach" unter den Chips, Blatt
-  "Ansicht" (Sortier-Pillen, Richtung, Darstellung, Angaben mit Griff und
-  Auge, "Standard wiederherstellen" und "Fertig" wie im Dialog).
+- Ansicht: Dialog "Ansicht" (seit 2.87.0, ersetzt den Dialog "Anpassen" und das Blatt am Handy) mit den Reitern "Spalten" (Handy: "Sortierung") und
+  "Filter-Chips". Spalten mit Griff, Name und Auge; "Gruppen | Liste" zuoberst. Es ist ein Entwurf wie in den Einstellungen: erst "Speichern" hält ihn fest,
+  Schliessen stellt die Liste zurück. Spaltenkopf der Liste als Knopf: Sortiersymbol beim Darüberfahren, die sortierte Spalte in Primärfarbe mit Pfeil.
 - Kopf-Kacheln gleich hoch, auch auf dem Handy (Zeile mit `stretch`); der
   Ring bleibt fest und steht in seiner Kachel mittig.
 - Kachel "Verfügbarkeit" (seit 0.34.0, Variante B, Rückfrage des Nutzers):
@@ -137,7 +122,7 @@ Status: online = `--dp-success` (Punkt + Pill "Verbunden"), ausgefallen =
   72 px, Handy 52 px), Kopf in Grossbuchstaben, darunter "Alle umschalten"
   je Spalte; ausgeblendete Zeile sperrt die übrigen Schalter (gedämpft).
   Seit 0.30.0 vierte Spalte "Ausgefallen nach" mit Auswahl (`.ex-col.sel`,
-  156 px, 13 px Schrift, Rand in Primärfarbe bei Änderung); auf dem Handy
+  176 px, 13 px Schrift, Rand in Primärfarbe bei Änderung); auf dem Handy
   steht sie unter dem Namen mit der Beschriftung links (Spaltenkopf und
   "Alle umschalten" entfallen dort). Nicht überwachte Geräte: Gruppe und
   Pill "Nicht überwacht" (grau, wie "Deaktiviert").
@@ -336,10 +321,10 @@ HA-Nachbau prüfen.
 
 ## Magic Push (seit 2.6.0, docs/mockups/magic-push-v2, Variante C)
 
-- Vierter Reiter "Magic Push" im Geräte-Popup, zweizeilig mit "n aktiv" wie "Einstellungen". Liste: Karten
-  (Zeichen nach Geräteklasse, Name, Satz, Status, Schalter) mit Textknöpfen Bearbeiten/Umbenennen/Löschen; Löschen
+- Reiter "Magic Push" im Geräte-Popup (abschaltbar, seit 2.246.0 standardmässig aus). Liste: Karten
+  (Zeichen nach Geräteklasse, Name, Satz, Status, Schalter) mit Textknöpfen Bearbeiten/Protokoll/Löschen; Löschen
   fragt in der Karte nach.
-- Assistent in fünf Schritten mit Balken (im Bearbeiten-Modus antippbar), je Schritt eine grosse Frage. Zahl: Diagramm
+- Assistent in fünf Schritten (seit 2.15.0 Bedingungen, Wie lange, Versand, Text, Name) mit Balken (im Bearbeiten-Modus antippbar). Zahl: Diagramm
   mit gestrichelter Schwelle und roten Zonen, Zustand: Balken. Dauer als Segmente plus freie Zeit. Variablen als Chips
   (passende hervorgehoben). Vorschau als Meldungs-Karte (`.mg-pv`; `.pv` ist die Vorschau in den Einstellungen).
 
@@ -353,12 +338,10 @@ HA-Nachbau prüfen.
 
 
 
-## Magic Push in den Einstellungen und freie Entität (seit 2.10.0)
+## Magic Push: freie Entität (seit 2.10.0)
 
-- Reiter "Magic Push" in "Überwachung und Meldungen": nach Gerät gruppiert (Kopf mit Symbol, Name, Bereich · Integration,
-  rote Marke bei Ausfall), darunter Karten wie im Popup (Schalter, Bearbeiten, Löschen mit Rückfrage), kein "Neu".
-  Neun Reiter: Desktop 5 + 4, Handy 3 × 3.
-- Einstellungen auf dem Handy: nur Titel der Abschnitte, keine Vorschauzeile (`.set-sec-sum` unter 600 px aus).
+Die Übersicht aller Meldungen steht seit 2.75.0 im eigenen Fenster (App "Magic Push"), nicht mehr in den Einstellungen.
+
 - Schritt 1: unter den Entitäten des Geräts die gestrichelte Karte "Freie Entität wählen" mit Suchfeld und Trefferliste
   (Name, ID · Gerät, Wert); die gewählte steht als markierte Karte mit "frei gewählt" darüber.
 
@@ -399,39 +382,14 @@ HA-Nachbau prüfen.
 - Zeile "Schritt n von 5 · Angabe" über den Balken hat eine feste Höhe (18 px, `.mg-stephead`), damit ein Emoji (iPhone: höher als der Text) die Balken nicht verschiebt; lange Angaben werden mit "…" gekürzt (seit 2.17.2).
 - Schrittbalken im Kopf des Assistenten: 6 px dick (`.mg-stp`), Tippfläche 34 px hoch (`::after` mit `inset: -14px 0`).
 
-- Überall gleich: `chevHtml(open)` in `magic-push.js` (mdi chevronDown 24, Klasse `.mg-lchev`, 40 px Fläche, offen um 180°
-  gedreht): Bedingungs-Karten, Empfänger-Auswahl, "Freie Entität", Geräte-Karten der Übersicht. Keine Text-Dreiecke
-  (▾ ▴ ▸) mehr.
-
-## Magic Push: Zurücksetzen erst nach Dauer (seit 2.17.0)
-
-- Schritt 2 hat unter "für mindestens" einen zweiten Block "Zurücksetzen erst, wenn es nicht mehr gilt für mindestens"
-  (`.mg-rfor`, durch eine Linie getrennt): gleiche Reiterleiste (Sofort … 1 Std.) und eigene Zeit wie die Dauer, darunter
-  eine Erklärung, die sich mit dem Wert ändert. Bei "ändert sich" fehlt der Block.
-
-## Helles Design: deckende Fenster (seit 2.20.0)
-
-- Die Glasoptik (64 % Deckkraft, Unschärfe) gilt nur im dunklen Design und auf dem Handy-Blatt (bis 600 px, dort wirkt sie hell gut). Am Desktop im hellen Design setzt das Panel das Host-Attribut `light`
-  (aus `hass.themes.darkMode`, sonst `prefers-color-scheme`); `@media (min-width: 601px) { :host([light]) … }` macht Geräte-Popup, Zahnrad und Protokoll
-  deckend weiss ohne Unschärfe, Kacheln nur 3,5 % abgesetzt. Grau nur beim Darüberfahren. Der Simulator setzt
-  `themes.darkMode` über `?theme=light`.
-
-## Einheitlich speichern (seit 2.20.0)
-
-- Geräte-Popup und Zahnrad: Änderungen sind ein Entwurf, der Fuss zeigt "n Änderungen", "Abbrechen" und "Speichern"
-  (ohne Änderung "Gerät ausblenden" und "Schliessen"; nach dem Speichern "Gespeichert"). Jedes Schliessen mit Änderungen
-  (Abbrechen, Kreuz, Hintergrund, Escape, Geräteseite) zeigt dasselbe mittige Pop-up wie Magic Push (`dialog.discard-dlg`,
-  `.dd-card`, `.dd-btns`), Fokus auf "Weiter bearbeiten". Einzelaktionen (umbenennen, ausblenden, Listenaktionen) bleiben sofort.
-
-## Routinen (seit 2.21.0, docs/mockups/timer-v1; bis 2.54 hiessen sie Timer)
-
+- Pfeile überall als Pfeil-Knopf `.cbtn` (24 px, Pfeil 16 px, Regel "Pfeile" in `CLAUDE.md`), gedreht vom Rahmen `.mg-lchev`: `chevHtml(open)` für Bedingungs-Karten,
+  Empfänger-Auswahl, "Freie Entität" und Geräte-Karten. Keine Text-Dreiecke (▾ ▴ ▸).
 - Reiter "Routinen" im Popup: Uhr-Karten (`.rt-clock`, grosse Uhrzeit, Name, Ergebnis, Wochentage `.rt-days`, Zeile "nächster Lauf"
   mit Bearbeiten/Ausführen/Löschen); Countdown mit Ring. Neue Routine: gestrichelte Fläche "Neue Routine".
 - Assistent im eigenen Fenster wie Magic Push (`dialog.magic-dlg.routine-dlg`, vier Schritte); Wahl in Reiterform nur über
   `.sub-tabs`/`.mon-tabs` mit Kapsel (Regel Auswahlknöpfe), Wochentage als runde Knöpfe `.rt-wd`, Uhrzeit und Datum als
   `.rt-timein`/`.rt-datein`. Push als Schalter mit Vorschau der Mitteilung.
-- Einstellungen: Abschnitt "Routinen" gleich aufgebaut wie die Magic-Push-Übersicht (`mg-dcard` je Gerät, Suche, Filter
-  Alle/Aktiv/Aus/Läuft, "Alle einklappen"), darunter "Allgemein" mit den drei Optionen.
+- Einstellungen: Abschnitt "Routinen" nur mit den allgemeinen Optionen; die Übersicht steht seit 2.23.1 im Fenster "Alle Routinen".
 - Reiterleiste: fünf Reiter; Handy (bis 600 px) mit Symbol über dem Text (`::before`, Emoji), Text unverändert.
 
 ## Favoriten (seit 2.22.0)
@@ -443,14 +401,14 @@ HA-Nachbau prüfen.
 ## Fenster "Alle Routinen" (seit 2.23.0)
 
 - Blitz (42 px rund wie Protokoll und Zahnrad; Routinen haben überall dieses Symbol, die Glocke gehört Magic Push) in der Kopfzeile; öffnet ein Vollbild-Fenster (auch auf dem Desktop) mit der Übersicht
-  der Einstellungen (Suche, Filter, Karten pro Gerät mit Gerätename), nur Bearbeiten und Ein/Aus.
+  aller Routinen (Suche, Filter, Karten pro Gerät mit Gerätename); darin lässt sich alles tun: anlegen, bearbeiten, ausführen, ein- und ausschalten, löschen.
 
 ## Magic Push: Rückfrage beim Schliessen (seit 2.16.0)
 
 - "Änderungen verwerfen?" ist ein Pop-up in der Mitte des Assistenten-Fensters über abgedunkeltem Hintergrund
   (`.mgw-ov`/`.mgw-discard`), nicht in der Knopfleiste. Beide Knöpfe gleich breit, "Weiter bearbeiten" hat den Fokus.
-- Bedingungs-Karten: Entfernen-Knopf (`.mg-xbtn`) 44 × 44 px mit Symbol 22, Pfeil (`.mg-lchev`, mdi chevronDown, dreht
-  sich beim Öffnen) 40 px hoch und in Textfarbe, damit beides mit dem Finger leicht zu treffen ist.
+- Bedingungs-Karten: Entfernen-Knopf (`.mg-xbtn`) 44 × 44 px mit Symbol 22, Pfeil (`.cbtn` in `.mg-lchev`, dreht
+  sich beim Öffnen) mit grosser Tippfläche, damit beides mit dem Finger leicht zu treffen ist.
 
 ## Magic Push: Bedingungen auf Seite 1 (seit 2.15.0, docs/mockups/magic-conditions-v1, "Eine Seite")
 
@@ -462,7 +420,7 @@ HA-Nachbau prüfen.
 - Seite 2: Dauer-Reiter, eigene Zeit, darunter bei einer Bedingung das Diagramm mit Schwelle, bei mehreren eine
   Zeitleiste je Bedingung (`.mg-tl`) und die Zeile "Zusammen".
 
-## Magic Push: Übersicht in den Einstellungen (seit 2.13.0, docs/mockups/magic-overview-v1, Variante B)
+## Magic Push: Übersicht (seit 2.13.0, seit 2.75.0 im eigenen Fenster, docs/mockups/magic-overview-v1, Variante B)
 
 - Oben Hinweis, dann Suchfeld (wie `list-search`, "n von m", X), Filter "Alle / An / Aus / Ausgelöst" als zweizeilige
   Reiterleiste mit Zahlen, dann "n Meldungen auf m Geräten" mit "Alle einklappen".

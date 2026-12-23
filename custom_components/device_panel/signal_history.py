@@ -38,7 +38,7 @@ from homeassistant.util import dt as dt_util
 from . import activity
 from .availability import ONLINE
 from .battery_history import STATS_FROM_DAYS, _history, _statistics, held, thin
-from .const import CONF_SIGNAL_DAYS, CONF_SIGNAL_MB, DATA_AVAILABILITY, DEFAULT_SIGNAL_DAYS, DOMAIN, SIGNAL_WEAK_DBM, SIGNAL_WEAK_LQI, STORAGE_VERSION
+from .const import CONF_SIGNAL_DAYS, CONF_SIGNAL_MB, DATA_AVAILABILITY, DOMAIN, SIGNAL_WEAK_DBM, SIGNAL_WEAK_LQI, STORAGE_VERSION
 from .compat import device_entry_ids
 from .devices import (
     ble_listeners,
@@ -88,7 +88,6 @@ LONG_SAVE_SOON = 60
 # Weg des Bluetooth-Empfangs (seit 2.40.0, Wunsch des Nutzers): über welchen Empfänger (Adapter oder Proxy) ein Gerät gemeldet wird. Gespeichert
 # werden nur die Wechsel [Zeit, Quelle] (None = Lücke: ausgefallen oder nicht empfangen), so lange wie die eingestellte Aufbewahrung. Rückwirkend lässt
 # sich der Weg nicht herstellen, HA speichert ihn nirgends: er füllt sich ab dem Update.
-VIA_KEEP = DEFAULT_SIGNAL_DAYS * 86400  # Standard der Aufbewahrung
 VIA_CHANGES_MAX = 6
 # Obergrenze des Wegs je Gerät (seit 2.268.0): Ein Gerät zwischen zwei ähnlich starken Empfängern wechselt mehrmals je Stunde, das wären über 100'000
 # Wechsel im Jahr. Darüber wird der ältere Teil gröber, wie beim Empfang selbst: nach VIA_FINE je Stunde, nach KEEP_HOURS je Tag der überwiegende Empfänger.

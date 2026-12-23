@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import re
 import shutil
@@ -179,3 +180,55 @@ def test_activity_texts_complete() -> None:
     placeholders = lambda s: set(re.findall(r"\{(\w+)\}", s))  # noqa: E731
     for key in TEXTS["de"]:
         assert placeholders(TEXTS["de"][key]) == placeholders(TEXTS["en"][key]), key
+
+
+def _server_texts() -> set[str]:
+    """Alle Texte, mit denen der Server eine Eingabe ablehnt (vol.Invalid); eingesetzte Werte als "*"."""
+    out: set[str] = set()
+
+    def texts(node: ast.AST) -> list[str]:
+        if isinstance(node, ast.Constant):
+            return [str(node.value)]
+        if isinstance(node, ast.IfExp):
+            return texts(node.body) + texts(node.orelse)
+        if isinstance(node, ast.BinOp):
+            return [text.replace("%d", "*") for text in texts(node.left)]
+        if isinstance(node, ast.JoinedStr):
+            return ["".join(str(v.value) if isinstance(v, ast.Constant) else "*" for v in node.values)]
+        return []
+
+    for path in INTEGRATION.glob("*.py"):
+        if path.name == "config_flow.py":
+            continue  # der Optionsdialog hat eigene Übersetzungen
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Call) and getattr(node.func, "attr", "") == "Invalid" and node.args:
+                out |= set(texts(node.args[0]))
+    return out
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node.js fehlt")
+def test_every_server_text_has_an_english_version() -> None:
+    """Der Server lehnt mit festen deutschen Texten ab; im englischen Panel übersetzt sie server-text.js. Ein neuer Text gehört dort hinein."""
+    english = {"invalid wizard draft", "wizard draft too large", "action not possible for this entity"}
+    wanted = sorted(_server_texts() - english)
+    samples = [text.replace("*", "7") for text in wanted]
+    script = (
+        "import(process.argv[1]).then(({ SERVER_TEXT, serverText }) => {"
+        " const input = JSON.parse(process.argv[2]);"
+        " console.log(JSON.stringify({ keys: Object.keys(SERVER_TEXT), out: input.map(serverText), other: serverText('Fremder Text: 5'), nested: serverText('Helligkeit: ganze Zahl von 1 bis 100 erwartet') }));"
+        "})"
+    )
+    done = subprocess.run(["node", "--input-type=module", "-e", script, (INTEGRATION / "panel" / "server-text.js").as_uri(), json.dumps(samples)], capture_output=True, text=True, check=True, timeout=30)
+    result = json.loads(done.stdout)
+    pattern = lambda text: re.sub(r"-?\d+", "*", text)  # noqa: E731 - feste Zahlen im Text dürfen in der Tabelle als Platzhalter stehen
+    keys = {pattern(key) for key in result["keys"]}
+    missing = [text for text, sample, out in zip(wanted, samples, result["out"], strict=True) if out == sample or (text not in result["keys"] and pattern(text) not in keys and not text.startswith("Integration → "))]
+    assert not missing, f"fehlt in server-text.js: {missing}"
+    assert result["other"] == "Fremder Text: 5" and result["nested"] == "Brightness: whole number from 1 to 100 expected"
+
+
+def test_every_chip_has_a_name_in_the_options_dialog() -> None:
+    from custom_components.device_panel.const import CHIP_KEYS
+
+    for name in ("strings.json", "translations/de.json"):
+        assert set(_load(name)["selector"]["chip"]["options"]) == set(CHIP_KEYS), name

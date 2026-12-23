@@ -218,8 +218,10 @@ button.kwarn:focus-visible { outline: 2px solid var(--dp-primary); outline-offse
 .kt.pul .k svg { color: var(--dp-text2); }
 .pchart { position: relative; height: 84px; margin-top: 12px; }
 .pchart svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-/* Messpunkt auf der Kurve (seit 2.148.0): alle 10 s einmal von links nach rechts; Keyframes mit den Punkten der Kurve stehen im HTML (device-panel.js) */
-.pchart .pdot { position: absolute; z-index: 2; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 7px 2px currentColor; pointer-events: none; opacity: 0;
+/* Messpunkt auf der Kurve (seit 2.148.0): alle 10 s einmal von links nach rechts; Keyframes mit den Punkten der Kurve stehen im HTML (pulse.js) */
+.pchart .pdots { position: absolute; inset: 0; pointer-events: none; container-type: size; }
+@supports not (container-type: size) { .pchart .pdots { display: none; } }
+.pchart .pdot { position: absolute; left: 0; top: 0; z-index: 2; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 7px 2px currentColor; pointer-events: none; opacity: 0;
   animation-duration: 10s; animation-timing-function: linear; animation-iteration-count: infinite; animation-delay: 0s; }
 :host([data-anim="off"]) .pchart .pdot { display: none; }
 .pchart .base { stroke: var(--dp-divider); stroke-width: 1; }
@@ -840,7 +842,6 @@ button.ai-head:focus-visible { outline: 2px solid #7c4dff; outline-offset: -2px;
 .sl-unit.sub-tabs { display: inline-flex; width: auto; min-width: 0; margin: 0; flex: none; }
 .sl-unit .sub-tab { flex: none; padding: 6px 10px; font-size: 13px; }
 .tile-v small.seen-silent { color: var(--dp-error); }
-/* Welche Entität zuletzt gemeldet hat (seit 2.253.0): eine Zeile mit kleinem Puls, lange Namen kürzen */
 /* Auswahl plus Uhrzeit nebeneinander (Batterie täglich um …). */
 .opt-pair { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
 .opt-pair .opt-select { flex: 0 1 190px; }
@@ -1050,7 +1051,7 @@ button.ai-head:focus-visible { outline: 2px solid #7c4dff; outline-offset: -2px;
 .bk-rw.go:hover, .bk-rw.go:focus-visible { background: var(--dp-subtle); outline: 0; border-radius: 10px; }
 .bk-dv { padding: 8px 0; border-top: 1px solid var(--dp-divider); font-size: 14px; overflow-wrap: anywhere; }
 .bk-dv small { display: block; margin-top: 1px; color: var(--dp-text2); font-size: 12.5px; }
-.bk-ent { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px !important; }
+.bk-ent { white-space: pre-line; overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px !important; }
 .bk-diff s { color: var(--dp-text3); } .bk-diff b { color: var(--dp-primary); font-weight: 500; }
 .bk-g .bk-h { margin-top: 12px; }
 .bk-devs { margin-top: 6px; padding: 2px 10px; border-radius: 12px; background: var(--dp-subtle); }
@@ -1923,7 +1924,6 @@ dialog.device[open] > .dlg-body, dialog.settings[open] > .dlg-body, dialog.stat-
 .rn a { color: var(--dp-primary); }
 a.dlg-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: var(--dp-text); text-decoration: none; }
 
-.lg-pill.magic { background: var(--dp-primary-soft); color: var(--dp-primary); }
 /* Magic Push (seit 2.6.0, docs/mockups/magic-push-v2): Liste der Meldungen und Assistent im Geräte-Popup */
 .mg-rfor { margin-top: 24px; padding-top: 4px; border-top: 1px solid var(--dp-divider); }
 .mg-rfor .mg-note, .mg-rfor .opt-error { margin-top: 10px; }

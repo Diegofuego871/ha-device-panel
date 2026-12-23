@@ -37,6 +37,12 @@ for (const mobile of [false, true]) {
       }
     }
   };
+  // Dieselbe Rückfrage wie im Launcher (warnt bei laufenden Updates), nicht die des Browsers
+  const restart = async () => {
+    await tap('[data-ver="restart"]');
+    if (!(await wait(`return !!r.querySelector('dialog.discard-dlg[open] [data-dd="yes"]')`))) throw new Error("Rückfrage fehlt");
+    await tap('dialog.discard-dlg [data-dd="yes"]');
+  };
   const verText = () => ev(`return r.querySelector("dialog.settings .ver-slot")?.innerText.replace(/\\s+/g," ") || ""`);
   const open = async () => {
     await ev(`if (r.querySelector("dialog.settings").open) r.querySelector('dialog.settings [data-set="close"]').click()`);
@@ -111,7 +117,7 @@ for (const mobile of [false, true]) {
   check(`[${tag}] Neustart nötig`, t.includes("0.5.0 installiert – Neustart nötig") && await has('[data-ver="restart"]'), t);
   await p.screenshot({ path: `${outDir}/version-${tag}-restart.png` });
   await p.evaluate(() => { window.__services = []; });
-  await tap('[data-ver="restart"]');
+  await restart();
   await p.waitForTimeout(50);
   svc = await services();
   check(`[${tag}] Neustart mit Rückfrage ausgelöst`, svc.length === 1 && svc[0].domain === "homeassistant" && svc[0].service === "restart", JSON.stringify(svc));
@@ -131,7 +137,7 @@ for (const mobile of [false, true]) {
   await open();
   await p.waitForTimeout(400);
   await p.evaluate(() => { window.__services = []; });
-  await tap('[data-ver="restart"]');
+  await restart();
   await p.waitForTimeout(100);
   check(`[${tag}] erneut: Anzeige "startet neu"`, (await verText()).includes("Home Assistant startet neu"));
   await p.evaluate(() => { window.__version = { installed: "0.5.0", latest: "0.5.0" }; });
@@ -143,14 +149,14 @@ for (const mobile of [false, true]) {
   await p.evaluate(() => { window.__version = { installed: "0.4.0", latest: "0.5.0" }; window.__serviceFails = "Die Konfiguration ist ungültig"; });
   await open();
   await p.waitForTimeout(400);
-  await tap('[data-ver="restart"]');
+  await restart();
   await p.waitForTimeout(200);
   t = await verText();
   check(`[${tag}] Neustart abgelehnt: Fehler in der Zeile, Knopf bleibt`, t.includes("Neustart fehlgeschlagen") && t.includes("Die Konfiguration ist ungültig") && !t.includes("startet neu") && await has('[data-ver="restart"]'), t);
   await p.evaluate(() => { window.__serviceFails = null; });
 
   // 3d. Neustart ohne Fehler, aber nichts passiert (nach 5 Minuten): Knopf wieder da
-  await tap('[data-ver="restart"]');
+  await restart();
   await p.waitForTimeout(100);
   check(`[${tag}] erneut ausgelöst: "startet neu"`, (await verText()).includes("Home Assistant startet neu"));
   await ev(`${panel}._version.restartAt = Date.now() - 6 * 60 * 1000`);

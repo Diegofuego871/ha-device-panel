@@ -9,6 +9,9 @@
  * Das Protokoll eines Dienstes öffnet healthlog.js.
  */
 
+// Zeitformat und Zeitzone aus dem Benutzerprofil von Home Assistant
+const { Date } = await import(`./clock.js${new URL(import.meta.url).search}`);
+
 const MIN = 60;
 const MAX = 86400;
 // Schnellwahl des Abstands: Zahl und Einheit gehen für jeden anderen Wert von 1 Minute bis 24 Stunden
@@ -137,6 +140,8 @@ export class HealthCheckUi {
     }
     this.loaded = true;
     this._changed();
+    // Das offene Formular nachführen: welche Fälle ankreuzbar sind, kann sich geändert haben
+    if (this.form) this.refreshForm();
   }
 
   _apply(res) {
@@ -384,6 +389,19 @@ export class HealthCheckUi {
     };
   }
 
+  // Kästchen je Fehlerfall: ausgegraut, wenn die Meldung dafür aus ist oder es keinen Wert gibt (dann mit dem Grund darunter). Ein angekreuztes lässt sich
+  // immer abwählen, sonst käme man ohne die Meldung nicht mehr aus dem Fall heraus
+  checksHtml() {
+    const { escape } = this.h;
+    const f = this.form;
+    return CASES.map((k) => {
+      const on = this.isAvailable(k);
+      const checked = f.cases.includes(k);
+      return `<label class="hc-chk${on ? "" : " off"}"><input type="checkbox" data-hc="f-case" data-kind="${k}" ${checked ? "checked" : ""} ${on || checked ? "" : "disabled"}>
+        <span class="hc-chk-t"><b>${escape(this.caseLabel(k))}</b>${on ? "" : `<small>${escape(this.t(`hcOff_${k}`))}</small>`}</span></label>`;
+    }).join("");
+  }
+
   renderForm(force = false) {
     const dlg = this.formDlg;
     const f = this.form;
@@ -392,12 +410,6 @@ export class HealthCheckUi {
     const p = this.parts();
     const bad = this.problems();
     const field = (key, body) => `<label class="hc-field"><span class="hc-label">${escape(this.t(key))}</span>${body}</label>`;
-    // Kästchen je Fehlerfall: ausgegraut, wenn die Meldung dafür aus ist oder es keinen Wert gibt (dann mit dem Grund darunter)
-    const checks = CASES.map((k) => {
-      const on = this.isAvailable(k);
-      return `<label class="hc-chk${on ? "" : " off"}"><input type="checkbox" data-hc="f-case" data-kind="${k}" ${f.cases.includes(k) ? "checked" : ""} ${on ? "" : "disabled"}>
-        <span class="hc-chk-t"><b>${escape(this.caseLabel(k))}</b>${on ? "" : `<small>${escape(this.t(`hcOff_${k}`))}</small>`}</span></label>`;
-    }).join("");
     dlg.innerHTML = `<form class="hc-form" novalidate>
       <div class="dlg-head"><span class="dlg-avatar app app-health">${mdi("heartPulse", 28)}</span><div class="dlg-title"><h2>${escape(this.t(f.id ? "hcEditTitle" : "hcAddTitle"))}</h2></div>
         <button type="button" class="dlg-close" data-hc="f-cancel" title="${escape(this.t("close"))}" aria-label="${escape(this.t("close"))}">${mdi("close", 18)}</button></div>
@@ -410,7 +422,7 @@ export class HealthCheckUi {
         ${field("hcSuffix", `<input class="hc-in" type="text" data-hc="f-suffix" value="${escape(f.suffix)}" placeholder="/fail" autocomplete="off" spellcheck="false" maxlength="200">
           <small class="hc-t2">${escape(this.t("hcSuffixHint"))}</small><div data-hcp="offer">${p.offer}</div><small class="hc-t2 hc-prev" data-hcp="prev">${p.prev}</small><span data-hcp="err-suffix">${p["err-suffix"]}</span>`)}
         <div class="hc-label hc-chk-head">${escape(this.t("hcCasesTitle"))}</div>
-        <div class="hc-checks">${checks}</div>
+        <div class="hc-checks" data-hc-checks>${(f.checks = this.checksHtml())}</div>
         <div class="set-title">${escape(this.t("hcChapDash"))}</div>
         ${field("hcDash", `<input class="hc-in" type="url" inputmode="url" data-hc="f-dash" value="${escape(f.dash)}" placeholder="https://…" autocomplete="off" spellcheck="false" maxlength="500">
           <small class="hc-t2">${escape(this.t("hcDashHint"))}</small><div data-hcp="offer-dash">${p["offer-dash"]}</div><span data-hcp="err-dash">${p["err-dash"]}</span>`)}
@@ -433,6 +445,14 @@ export class HealthCheckUi {
     for (const [key, html] of Object.entries(p)) {
       const el = dlg.querySelector(`[data-hcp="${key}"]`);
       if (el && el.innerHTML !== html) el.innerHTML = html;
+    }
+    const checks = dlg.querySelector("[data-hc-checks]");
+    const next = this.checksHtml();
+    if (checks && f.checks !== next) {
+      const focus = this.host.shadowRoot.activeElement?.dataset?.kind;
+      f.checks = next;
+      checks.innerHTML = next;
+      if (focus) checks.querySelector(`[data-kind="${focus}"]`)?.focus();
     }
     const active = this.host.shadowRoot.activeElement;
     const suffix = dlg.querySelector('[data-hc="f-suffix"]');
@@ -480,7 +500,9 @@ export class HealthCheckUi {
       f.saving = false;
       const known = { invalid_name: "hcErrName", invalid_url: "hcErrUrl", invalid_suffix: "hcErrSuffix", invalid_dashboard: "hcErrDash", too_many: "hcErrTooMany" }[err?.code];
       f.error = known ? this.t(known) : this.t("hcSaveFailed", this.h.errText(err));
-      this.renderForm();
+      // Formular inzwischen zu (oder ein anderes offen): der Fehler darf nicht untergehen
+      if (this.form === f) this.renderForm();
+      else this.host._toast(`${String(f.name).trim()}: ${f.error}`);
     }
   }
 

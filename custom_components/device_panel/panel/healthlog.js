@@ -9,6 +9,7 @@
  * werden verworfen, geholte Zeiträume 30 Sekunden behalten. Die URL steht ganz im Reiter "Dienst" (Ausnahme vom Geheimnis-Grundsatz); das Protokoll kennt sie nicht.
  */
 // Dynamisch und mit dem Cache-Buster wie alle anderen Module: ein statischer Import holte nach einem Update die alte Datei aus dem Zwischenspeicher
+const { Date } = await import(`./clock.js${new URL(import.meta.url).search}`);
 const { applySuffix, suggest, validUrl } = await import(`./healthcheck.js${new URL(import.meta.url).search}`);
 
 const RANGES = [3, 12, 24, 168, 720, 4320, 8760];
@@ -265,7 +266,7 @@ export class HealthLogUi {
   _dayLabel(date) {
     const now = new Date();
     if (date.toDateString() === now.toDateString()) return this._t("hlToday");
-    if (date.toDateString() === new Date(now.getTime() - 86400000).toDateString()) return this._t("hlYesterday");
+    if (date.toDateString() === new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).toDateString()) return this._t("hlYesterday");
     return date.toLocaleDateString(this._locale(), { weekday: "long", day: "numeric", month: "long" });
   }
 
@@ -422,6 +423,16 @@ export class HealthLogUi {
   _days(d) {
     const count = Math.round(d.hours / 24);
     const today = new Date(d.now);
+    // Tageswerte (ab 6 Monaten) sind nach dem Kalender des Servers benannt: auch "heute" ist dort der Tag von Home Assistant
+    const zone = this.host._hass?.config?.time_zone;
+    if (d.daily && zone) {
+      try {
+        const [y, m, day] = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(today).split("-").map(Number);
+        today.setFullYear(y, m - 1, day);
+      } catch {
+        // Zone, die der Browser nicht kennt
+      }
+    }
     today.setHours(0, 0, 0, 0);
     return Array.from({ length: count }, (_v, i) => new Date(today.getFullYear(), today.getMonth(), today.getDate() - (count - 1 - i)));
   }

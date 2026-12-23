@@ -43,7 +43,6 @@ const LABEL_SILENT = [60, 360, 720, 1440, 2880, 10080, 43200];
 const LABEL_LISTS = ["notify_exclude_integrations", "battery_push_exclude_integrations", "new_exclude_integrations", "charge_integrations", "updates_integrations_on", "updates_integrations_off"];
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const isTime = (key) => key === "updates_time";
-// Geräte einer Integration, die schon beim Öffnen aufgeklappt sind: keine (die Liste bleibt kurz)
 const SEARCH_MIN = 8;
 // Erklärungen (seit 2.187.0, docs/mockups/wizard-info-v1, B): ⓘ hinter einer Position in den Schritten "Meldungen" und "Labels" öffnet ein Fenster in einfachen
 // Worten. Je Eintrag: Titel und Text (wzI_<id>_t, wzI_<id>), auf Wunsch ein Kasten "Beispiel" (wzI_<id>_el, wzI_<id>_e); Grafik nur bei drei Zahlen.
@@ -441,12 +440,18 @@ export class WizardUi {
     return this.afterTypes().filter((x) => !d.exD.has(x.id));
   }
 
+  // Erster Schritt mit einem Fehler zwischen zwei Schritten (beide eingeschlossen): Vorspringen und "Fertigstellen" gehen sonst an ihm vorbei
+  firstInvalid(from, to) {
+    const list = this.steps();
+    return list.slice(list.indexOf(from), list.indexOf(to) + 1).find((step) => this.invalid(step)) || "";
+  }
+
   // Fehler der Meldungs-Zahlen: Text oder ""
-  invalid() {
+  invalid(step = this.s?.step) {
     const s = this.s;
-    if (s?.step === "quiet" && s.d) return this.sysInvalid();
-    if (s?.step === "labels" && s.d) return this.labelsInvalid();
-    if (s?.step !== "messages" || !s.d) return "";
+    if (step === "quiet" && s.d) return this.sysInvalid();
+    if (step === "labels" && s.d) return this.labelsInvalid();
+    if (step !== "messages" || !s.d) return "";
     const limits = s.opts.limits || {};
     const num = (k) => (/^\d+$/.test(String(s.d.v[k]).trim()) ? Number(s.d.v[k]) : NaN);
     for (const key of VALUE_KEYS.filter((k) => !isTime(k))) {
@@ -637,7 +642,7 @@ export class WizardUi {
   searchHtml(key, show) {
     if (!show) return "";
     const { escape, mdi } = this.h;
-    return `<label class="list-search">${mdi("search", 16)}<input type="search" data-wz-q="${key}" placeholder="${escape(this.t(key === "integ" ? "wzISearch" : "wzDSearch"))}" value="${escape(this.s.q[key])}" aria-label="${escape(this.t(key === "integ" ? "wzISearch" : "wzDSearch"))}"></label>`;
+    return `<label class="list-search">${mdi("search", 16)}<input type="search" data-wz-q="${key}" placeholder="${escape(this.t(key === "integ" ? "wzISearch" : "wzDSearch"))}" value="${escape(this.s.q[key])}" aria-label="${escape(this.t(key === "integ" ? "wzISearch" : "wzDSearch"))}">${this.host._fieldClearHtml("data-fc", "", this.s.q[key])}</label>`;
   }
 
   // Schritt 1: Integrationen
@@ -1174,15 +1179,37 @@ export class WizardUi {
     return [...calls.values()];
   }
 
+  // Alle Geräte in einem Befehl (der Server prüft Batterien und Ladungen dann einmal statt je Gerät). Zwischen Update und Neustart läuft noch das alte
+  // Backend, das ihn nicht kennt: dann einzeln
+  async saveDevices(calls) {
+    const hass = this.host._hass;
+    for (let i = 0; i < calls.length; i += 200) {
+      const items = calls.slice(i, i + 200);
+      try {
+        await hass.callWS({ type: "device_panel/set_devices_settings", items });
+      } catch (err) {
+        if (err?.code !== "unknown_command") throw err;
+        for (const call of items) await hass.callWS({ type: "device_panel/set_device_settings", ...call });
+      }
+    }
+  }
+
   async finish() {
     const s = this.s;
     if (!s || s.busy) return;
+    // Zuerst alles prüfen: die Geräte wären sonst schon gespeichert, wenn der Server einen Wert ablehnt
+    const list = this.steps();
+    const bad = this.firstInvalid(list[0], list[list.length - 1]);
+    if (bad) {
+      this.go(bad);
+      return;
+    }
     s.busy = true;
     s.saveError = "";
     this.render();
     try {
       // Erst die Geräte, dann der Abschluss: scheitert ein Aufruf, bleibt der Assistent offen und lässt sich wiederholen
-      for (const call of this.deviceCalls()) await this.host._hass.callWS({ type: "device_panel/set_device_settings", ...call });
+      await this.saveDevices(this.deviceCalls());
       await this.host._hass.callWS({ type: "device_panel/set_options", values: this.values() });
     } catch (err) {
       s.busy = false;
@@ -1244,7 +1271,7 @@ export class WizardUi {
         const list = this.steps();
         const to = btn.dataset.step;
         // Vorwärts nur mit gültiger Seite; zurück und auf die eigene Seite immer
-        if (list.includes(to) && (list.indexOf(to) <= list.indexOf(this.s.step) || !this.invalid())) this.go(to);
+        if (list.includes(to) && (list.indexOf(to) <= list.indexOf(this.s.step) || !this.invalid())) this.go((list.indexOf(to) > list.indexOf(this.s.step) && this.firstInvalid(this.s.step, to)) || to);
       }
       else if (a === "ask-no") {
         this.s.ask = false;

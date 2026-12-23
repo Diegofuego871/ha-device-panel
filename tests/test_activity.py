@@ -109,7 +109,7 @@ async def test_startup_entry_and_ws(hass: HomeAssistant, hass_ws_client) -> None
     first = activity.snapshot(hass)["entries"][0]
     assert first["cat"] == "system" and first["title"] == "Device Panel" and first["text"].startswith("started (version ")
     client = await hass_ws_client(hass)
-    await client.send_json({"id": 1, "type": f"{DOMAIN}/get_log"})
+    await client.send_json({"id": 1, "type": f"{DOMAIN}/set_log", "debug": False})
     result = (await client.receive_json())["result"]
     assert result["debug"] is False and result["max"] == DEFAULT_LOG_ENTRIES and result["entries"][0]["cat"] == "system"
     await client.send_json({"id": 2, "type": f"{DOMAIN}/set_log", "debug": True})
@@ -127,7 +127,7 @@ async def test_ws_log_needs_admin(hass: HomeAssistant, hass_ws_client, hass_admi
     token = await hass.auth.async_create_refresh_token(user, "https://example.test")
     access = hass.auth.async_create_access_token(token)
     client = await hass_ws_client(hass, access)
-    await client.send_json({"id": 1, "type": f"{DOMAIN}/get_log"})
+    await client.send_json({"id": 1, "type": f"{DOMAIN}/set_log", "debug": True})
     response = await client.receive_json()
     assert response["success"] is False and response["error"]["code"] == "unauthorized"
 

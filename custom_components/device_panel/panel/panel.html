@@ -129,6 +129,12 @@
     syncTheme();
   }, 5000);
 
+  // Home Assistant nimmt das iframe beim Verlassen aus der Seite; der Browser meldet das dem Panel nicht (kein disconnectedCallback). Sonst hielten seine
+  // Abonnements am Elternfenster die ganze Umgebung fest. Nur beim endgültigen Verlassen: aus dem Zurück-Cache käme das Panel sonst leer zurück.
+  window.addEventListener("pagehide", (ev) => {
+    if (!ev.persisted) el.remove();
+  });
+
   try {
     const themeObserver = new MutationObserver(syncTheme);
     themeObserver.observe(window.parent.document.documentElement, {

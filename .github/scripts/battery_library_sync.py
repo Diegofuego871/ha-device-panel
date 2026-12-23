@@ -8,7 +8,8 @@ verschwindet die Quelle, bleibt der letzte Stand.
 
 Prüfung: gültiges JSON, Geräteliste, jeder Eintrag mit bekannten Feldern und kurzen Texten ohne Steuerzeichen. Einzelne ungültige
 Einträge fallen weg; sind es zu viele, ist die Datei kaputt und nichts wird übernommen. Bremse: schrumpft die Liste stark gegenüber
-dem bisherigen Stand (oder liegt sie unter einer Mindestzahl), wird nichts übernommen und der Lauf schlägt fehl, damit jemand nachsieht.
+dem bisherigen Stand (oder liegt sie unter einer Mindestzahl) oder ändern sich viele Batterietypen auf einmal, wird nichts übernommen und der Lauf schlägt
+fehl, damit jemand nachsieht; stimmt die Änderung, übernimmt sie ein Lauf von Hand mit dem Haken "allow_changes".
 
 Eigene Einträge (seit 2.267.0): data/battery_library_own.json, gleicher Aufbau ({"devices": [...]}), von Hand gepflegt. Sie werden mit der
 Kopie zusammengeführt: ein eigener Eintrag mit gleichem Hersteller, Modell, Modell-ID, Hardware-Version und Zuordnung ersetzt den der Quelle
@@ -21,6 +22,7 @@ Nur Standardbibliothek: der Workflow läuft ohne Home Assistant.
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -31,6 +33,9 @@ MAX_BYTES = 5_000_000
 MIN_DEVICES = 500
 # Höchstens dieser Anteil darf gegenüber dem bisherigen Stand wegfallen
 MAX_DROP = 0.2
+# Höchstens dieser Anteil bestehender Einträge darf auf einmal einen anderen Batterietyp bekommen (und nie Anstoss bei weniger als CHANGED_MIN)
+MAX_CHANGED = 0.1
+CHANGED_MIN = 25
 # Höchstens dieser Anteil ungültiger Einträge, sonst gilt die ganze Datei als kaputt
 MAX_INVALID = 0.05
 FIELDS = ("manufacturer", "model", "model_match_method", "model_id", "hw_version", "battery_type", "battery_quantity")
@@ -109,6 +114,14 @@ def merge(upstream: list[dict[str, Any]], own: list[dict[str, Any]]) -> tuple[li
     return merged + added, replaced, len(added)
 
 
+def changed_types(previous: dict[str, Any] | None, devices: list[dict[str, Any]]) -> int:
+    """Bestehende Einträge, deren Batterietyp oder Anzahl nun anders lautet: viele auf einmal sind eher eine Manipulation als Pflege."""
+    if not isinstance(previous, dict) or os.environ.get("ALLOW_CHANGES") == "1":
+        return 0
+    old = {_key(x): (x.get("battery_type"), x.get("battery_quantity", 1)) for x in previous.get("devices", []) if isinstance(x, dict)}
+    return sum(1 for x in devices if (was := old.get(_key(x))) is not None and was != (x.get("battery_type"), x.get("battery_quantity", 1)))
+
+
 def build(raw: bytes, previous: dict[str, Any] | None, own_raw: bytes | None = None) -> dict[str, Any]:
     """Die geprüfte Fassung aus der geladenen Datei (und den eigenen Einträgen); Rejected, wenn sie nicht übernommen werden darf."""
     if len(raw) > MAX_BYTES:
@@ -131,6 +144,9 @@ def build(raw: bytes, previous: dict[str, Any] | None, own_raw: bytes | None = N
         raise Rejected(f"Liste stark geschrumpft: {before} → {len(devices)}")
     ignored = sorted({x for x in data.get("ignored_domains") or [] if _text_ok(x, 100)})
     devices, replaced, added = merge(devices, own_devices(own_raw))
+    changed = changed_types(previous, devices)
+    if before and changed > max(CHANGED_MIN, before * MAX_CHANGED):
+        raise Rejected(f"zu viele geänderte Batterietypen auf einmal: {changed} von {before} (bitte ansehen; mit ALLOW_CHANGES=1 trotzdem übernehmen)")
     return {
         "source": UPSTREAM,
         "license": "MIT, Copyright (c) Andrew Jackson, see LICENSE-battery-library",

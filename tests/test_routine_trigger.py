@@ -332,7 +332,7 @@ async def test_time_start_with_trigger_end(hass: HomeAssistant, rig, freezer) ->
     await _tick(hass, freezer, 61)
     assert len(on) == 1 and manager.runtime(saved["id"])["revert_action"] == "off"
     payload = routines.routine_payload(hass, manager, manager.get(saved["id"]))
-    assert payload["waiting_end"] is True and payload["reverting"] is True and payload["back_condition_text"]
+    assert payload["waiting_end"] is True and payload["reverting"] is True
     assert DOOR in payload["condition_entities"]
     await _set(hass, DOOR, "on")
     await _tick(hass, freezer, 1)
@@ -409,7 +409,7 @@ async def test_preview_and_payload(hass: HomeAssistant, rig) -> None:
     assert preview["next_runs"] == [] and preview["name"]
     saved = await manager.async_save_routine(_trig(device, plug, conditions=_tree(_is(MOTION), {"entity_id": LUX, "kind": "below", "value": 20})))
     payload = routines.routine_payload(hass, manager, manager.get(saved["id"]))
-    assert payload["condition_text"] and set(payload["condition_entities"]) == {MOTION, LUX}
+    assert set(payload["condition_entities"]) == {MOTION, LUX}
     assert payload["due"] is None and payload["next_runs"] == [] and payload["waiting_end"] is False
     # Zeit-Routine mit Uhrzeit-Rückschalten: die Vorschau nennt den Zeitpunkt
     runs = routines.next_runs({"kind": "repeat", "repeat": "daily", "time": "20:00", "weekdays": None, "mday": None, "back_kind": "time", "back_time": "23:30"}, _at(12, 0).timestamp(), ZURICH)

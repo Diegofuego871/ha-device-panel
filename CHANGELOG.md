@@ -19,6 +19,16 @@ The second part of the complete review: notifications that got lost, routines th
 - **Fewer writes to disk:** the availability history is written only when something changed (a small file holds the sign of life), the signal history is split into a small and a large file, and a rule in Magic Push no longer writes every time a value drops below the threshold without a notification.
 - **Path of the signal ("Connected via"):** a device that changes its receiver very often (more than 1000 changes) is stored more coarsely with age: every change for 7 days, then the predominant receiver per hour, after 31 days per day. The limit in MB now covers the path too, so that one such device no longer pushes out the histories of all others.
 - **Less work in the browser:** the table updates only rows that changed, the status window loads the settings only for their tab, and the dashboard cards load their texts and styles (about 800 KB) only on pages with a card.
+- **View, times:** times and days follow the time format (12 or 24 hours) and the time zone from your profile in Home Assistant.
+- **English panel:** error messages of the server, for example when saving a routine or a notification in Magic Push, now appear in English.
+- **Push actions of Magic Push** are valid for 7 days and only while the notification is switched on. An old phone can no longer start a routine with a notification from months ago.
+- **Restore preview** names everything an entry does: all devices of a routine, the push actions, the members of recipient groups and the computer a health check calls.
+- **Old backups:** a backup from before 2.266.0 adds the battery type to the content of the battery notification, like the update did.
+- **Restart from the version line** uses the same question as the launcher, which warns while an update is running.
+- **Own settings:** the counter in the device window and the chip "Own setting" now include charging, battery type and excluded signs of life.
+- **Panel files** are delivered compressed: about 650 KB instead of 2.4 MB when the panel opens for the first time after an update.
+- **Sensor "Errors (24 hours)":** the attribute `last` only names the area, because all users can read it. Title and text are in the panel.
+- **Even less load:** fewer states in the recorder for the availability sensor, fewer writes for charging, health checks and logs, faster restore and faster setup assistant with many devices, and less work in the browser with the settings or a long history open.
 
 ### Fixed
 
@@ -39,10 +49,24 @@ The second part of the complete review: notifications that got lost, routines th
 - **Lists in the settings:** the search for words such as "Matter" filters again. The previews of notifications have their intended look again. Searching the battery library no longer shows "switched off" for a minute after switching it on.
 - **Undo after restoring a backup** keeps rules and routines whose entity is missing at the moment. "Restart Home Assistant afterwards" in the app "Updates" stays on when an update is tried again.
 - **Older Home Assistant versions (2024.12 to 2025.5):** the action "Pause monitoring" and backing up user data work.
+- **More lost notifications:** new devices found shortly before a restart are reported afterwards. A daily notification in Magic Push is no longer skipped when its timer fires a moment too early. Quiet hours and the backup notification are right in the night of the time change. If no member of a recipient group can be reached, the log says so instead of "sent".
+- **More routines and updates:** a trigger "for at least" survives a short "unavailable" at the end. If a device is deleted, the switch back of the others stays correct. A pause set in the options dialog of Home Assistant no longer ends at once. The update queue continues when an update was installed elsewhere, and does not start anything after a reload.
+- **Charging:** a charge that ended during a restart is closed, and a Live Activity ends on the old phone when you change the target.
+- **Wrong or missing displays in the panel:** the list stays visible while Home Assistant restarts, a discarded change disappears at once, an active connection filter keeps its chip, "Standard would be" names the right value, the reception window follows your own threshold, the header names the filters "Label" and "Battery type", and the AI assessment shows the date when it is older than today.
+- **Magic Push and routines:** a cleared time returns to the default, a negative time or "0" is an error, "Specific date" without a date can no longer be saved, a missing entity no longer shows "is NaN", and the switches in the lists show the real state after an error.
+- **Windows with forms:** new phones and notifications switched on in the meantime appear in an open form, errors after closing are shown as a note, and errors in the app "Updates" and in the log stay visible until the next action.
+- **Setup assistant:** an invalid value can no longer be skipped, so nothing is saved halfway.
+- **Backup:** an expired pause is not restored, and "Undo" also removes personal settings of users who had none before.
+- **Log:** days of the time change have the right limits. **Pause "1 month"** at the end of a month ends on the last day of the next month.
+- **Failed setup:** if the integration cannot start, everything already running is stopped, and the next attempt starts cleanly.
 
 ### Security
 
 - **Removing the integration** now deletes all its files, including the one with the secret ping addresses.
+- **Error texts of other services** are stored without addresses, because these can contain access tokens.
+- **Icons of notifications** have names that cannot be guessed. Before, anyone who reaches your Home Assistant could find out without login which integrations you use.
+- **Favicons in the launcher** are fetched without the login from the address and without shared cookies.
+- **Recipient groups from a backup** can no longer contain each other.
 
 ## [2.267.2] - 2026-12-23
 
@@ -3736,7 +3760,7 @@ Signal window: receiver names without addresses, hint for a distant receiver.
 
 ### Changed
 
-- Receiver names are shown without Bluetooth addresses: Home Assistant often names a proxy "Name (E4:B3:23:17:F5:3A)", which made the lines in the legend, in the list of changes and in "Connected via" long. If two receivers have the same name, the address stays for them, so that they can still be told apart. The stored names stay unchanged.
+- Receiver names are shown without Bluetooth addresses: Home Assistant often names a proxy "Name (AA:BB:CC:00:01:F1)", which made the lines in the legend, in the list of changes and in "Connected via" long. If two receivers have the same name, the address stays for them, so that they can still be told apart. The stored names stay unchanged.
 
 ## [2.49.0] - 2026-10-15
 
@@ -3856,7 +3880,7 @@ AI assessment: the reason of a failure is visible, and the AI gets more facts.
 
 ### Fixed
 
-- AI assessment: Bluetooth addresses no longer reach the AI. Home Assistant often names a Bluetooth proxy "Name (B0:A7:32:46:E3:C2)", and that name went into the facts as "connected via" although no addresses are meant to be sent. The address is removed before.
+- AI assessment: Bluetooth addresses no longer reach the AI. Home Assistant often names a Bluetooth proxy "Name (AA:BB:CC:00:02:F2)", and that name went into the facts as "connected via" although no addresses are meant to be sent. The address is removed before.
 
 ## [2.41.2] - 2026-10-14
 

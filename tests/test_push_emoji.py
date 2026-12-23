@@ -62,7 +62,7 @@ async def test_title_uses_emoji(hass: HomeAssistant) -> None:
     hass.config.language = "de"
     default = values_from({})
     assert push.title(hass, default, "outage", "outage_title", name="Lampe") == "🔴 Ausgefallen: Lampe"
-    assert push.title(hass, default, "group", "outage_title_many", count=3) == "🚨 Sammelausfall: 3 Geräte"
+    assert push.title(hass, default, "group", "outage_title_integ", integration="Hue", count=3) == "🚨 Hue: 3 Geräte ausgefallen"
     assert push.title(hass, default, "updates", "update_title") == "⬆️ Home Assistant Update"
     own = values_from({"emoji_outage": "🔥🔥", "emoji_online": ""})
     assert push.title(hass, own, "outage", "outage_title", name="Lampe") == "🔥🔥 Ausgefallen: Lampe"

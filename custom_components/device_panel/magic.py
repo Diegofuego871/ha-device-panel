@@ -1641,7 +1641,6 @@ def rule_payload(hass: HomeAssistant, magic: MagicPush, rule: dict[str, Any]) ->
         **{k: v for k, v in rule.items() if not k.startswith("_")},
         # Immer der Baum (bei einer Bedingung mit genau einer), für das Panel; dazu die ganze Bedingung als Satz
         "conditions": rule_tree(rule),
-        "condition_text": condition_text(hass, rule),
         "active": rt["since"] is not None,
         "since": rt["since"],
         "fired": bool(rt["fired"]),

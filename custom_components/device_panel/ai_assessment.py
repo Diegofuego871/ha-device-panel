@@ -556,7 +556,8 @@ def split_answer(text: str) -> tuple[str, str]:
     """Erste Zeile als Überschrift, wenn sie kurz ist und Text folgt; sonst nur Text."""
     clean = text.strip()
     head, _, rest = clean.partition("\n")
-    head = re.sub(r"^[#*\s]+|[*\s]+$", "", head)
+    # strip statt eines Suchmusters: "[*\s]+$" sucht an jeder Stelle neu, eine Zeile aus 64 KB Leerzeichen blockierte Home Assistant 17 Sekunden
+    head = head.lstrip("#* \t\r\f\v\u00a0").rstrip("* \t\r\f\v\u00a0")
     rest = rest.strip()
     if rest and 0 < len(head) <= 80:
         return head, rest

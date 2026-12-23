@@ -17,6 +17,9 @@
  * Der Server beschneidet nach den Einstellungen "Protokolle" (Panel › Speicher): Grösse in MB und Einträge je Meldung oder Routine.
  */
 
+// Zeitformat und Zeitzone aus dem Benutzerprofil von Home Assistant
+const { Date } = await import(`./clock.js${new URL(import.meta.url).search}`);
+
 // "all": ab dem ältesten Eintrag (der Server kennt seit 2.105.0 keine Zeitgrenze mehr, nur noch Grösse und Zahl der Einträge)
 const RANGES = [
   ["7d", 7],
@@ -53,10 +56,10 @@ const isoDay = (sec) => {
   const d = new Date(sec * 1000);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
-// Beginn des Tages (Ortszeit) einer "JJJJ-MM-TT"-Angabe in Sekunden, sonst null
-const dayStart = (iso) => {
+// Beginn des Tages (Ortszeit) einer "JJJJ-MM-TT"-Angabe in Sekunden, sonst null; plus: so viele Kalendertage später (ein Tag hat 23 bis 25 Stunden)
+const dayStart = (iso, plus = 0) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
-  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime() / 1000 : null;
+  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + plus).getTime() / 1000 : null;
 };
 
 export class ProtocolUi {
@@ -239,9 +242,10 @@ export class ProtocolUi {
       const r = await this.host._callWithTimeout({ type: "device_panel/set_log", debug: on }, 10000);
       this.host._debugOn = Boolean(r.debug);
       this.host._apps?.paintDots?.();
-      s.error = null;
+      s.actError = "";
     } catch (err) {
-      s.error = this.h.errText(err);
+      // Eigenes Feld: das Laden danach gelingt und nähme den Fehler sonst gleich wieder weg
+      s.actError = this.h.errText(err);
     }
     this.load();
   }
@@ -263,7 +267,7 @@ export class ProtocolUi {
       const from = dayStart(first);
       const toStart = dayStart(last);
       if (from !== null && toStart !== null) {
-        return { since: from, until: Math.min(toStart + DAY - 1, now), dates: { from: first, to: last } };
+        return { since: from, until: Math.min(dayStart(last, 1) - 1, now), dates: { from: first, to: last } };
       }
     }
     const days = (RANGES.find(([id]) => id === s.range) || RANGES[1])[1];
@@ -529,8 +533,15 @@ export class ProtocolUi {
     if (d.total > d.entries.length) {
       more = d.entries.length >= LIMIT_MAX ? `<p class="mg-hint">${this.esc(t("prCutoff", LIMIT_MAX, this.num(d.total)))}</p>` : `<button type="button" class="qbtn pr-more" data-pr="more">${this.esc(t("prMore"))}</button>`;
     }
-    const err = s.error ? `<div class="dlg-error">${this.esc(t("prError", s.error))}</div>` : "";
+    const err = this.errorHtml();
     return `${err}<div class="pr-list" role="list">${rows}</div>${empty}${more}<p class="pr-note">${this.esc(t("prSystemNote", this.num(d.max)))}</p>`;
+  }
+
+  // Fehler des Ladens und der letzten Aktion (Leeren, Debug, Download)
+  errorHtml() {
+    const s = this.s;
+    const line = (text) => `<div class="dlg-error">${this.esc(text)}</div>`;
+    return `${s.actError ? line(this.t("rgError", s.actError)) : ""}${s.error ? line(this.t("prError", s.error)) : ""}`;
   }
 
   fmtStamp(sec) {
@@ -721,7 +732,7 @@ export class ProtocolUi {
     const notes = [];
     if (d.oldest) notes.push(t("prOldest", this.host._fmtDateY(d.oldest)));
     notes.push(t("prKeep", this.num(d.max_mb), this.num(d.max_entries)));
-    const err = s.error ? `<div class="dlg-error">${this.esc(t("prError", s.error))}</div>` : "";
+    const err = this.errorHtml();
     body.innerHTML = loading(`${err}<div class="pr-kpis">${this.kpis(d)}</div>${this.chart(d)}
       <div class="pr-table" role="list">${rows ? this.head() + rows : ""}</div>${empty}${more}<p class="pr-note">${this.esc(notes.join(" "))}</p>`);
   }
@@ -802,7 +813,7 @@ export class ProtocolUi {
     if (d.total > d.entries.length) {
       more = d.entries.length >= LIMIT_MAX ? `<p class="mg-hint">${this.esc(t("prCutoff", LIMIT_MAX, this.num(d.total)))}</p>` : `<button type="button" class="qbtn pr-more" data-pr="more">${this.esc(t("prMore"))}</button>`;
     }
-    const err = s.error ? `<div class="dlg-error">${this.esc(t("prError", s.error))}</div>` : "";
+    const err = this.errorHtml();
     const note = d.oldest ? `<p class="pr-note">${this.esc(t("prOldest", this.host._fmtDateY(d.oldest)))} ${this.esc(t("prAllNote"))}</p>` : `<p class="pr-note">${this.esc(t("prAllNote"))}</p>`;
     return `${err}${this.chart(d)}<div class="pr-list" role="list">${rows}</div>${empty}${more}${note}`;
   }
@@ -979,8 +990,9 @@ export class ProtocolUi {
         if (!got.length || rows.length >= (r.total || 0)) break;
       }
       this.host._downloadText(this.tableText(rows, kind), `device-panel-${kind}-${this.host._bkDate()}.txt`);
+      s.actError = "";
     } catch (err) {
-      s.error = this.h.errText(err);
+      s.actError = this.h.errText(err);
     }
     s.downloading = false;
     if (this.s === s) {
@@ -1029,9 +1041,9 @@ export class ProtocolUi {
       }
       case "bar": {
         const t0 = Number(el.dataset.t);
-        const days = el.dataset.step === "week" ? 7 : 1;
-        const last = isoDay(Math.min(t0 + days * DAY - 3600, this.now()));
-        s.own = { from: isoDay(t0 + 3600), to: last };
+        const first = isoDay(t0 + 3600);
+        const last = isoDay(Math.min(dayStart(first, el.dataset.step === "week" ? 6 : 0) + 3600, this.now()));
+        s.own = { from: first, to: last };
         s.range = "own";
         s.limit = PAGE;
         this.renderBar();
@@ -1099,8 +1111,9 @@ export class ProtocolUi {
         this.host._askConfirm({ title: "logClearTitle", note: "logClearNote", no: "logClearNo", yes: "logClearYes", noIcon: "close", yesIcon: "trash" }, async () => {
           try {
             await this.host._hass.callWS({ type: "device_panel/clear_log" });
+            s.actError = "";
           } catch (err) {
-            s.error = this.h.errText(err);
+            s.actError = this.h.errText(err);
           }
           this.load();
         });

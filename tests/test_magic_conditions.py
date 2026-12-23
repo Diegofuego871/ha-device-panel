@@ -234,7 +234,8 @@ async def test_payload_variables_and_restart(hass: HomeAssistant, setup, hass_ws
     assert "conditions" in got["variables"]["common"]
     # die Entität eines anderen Geräts kommt als zusätzliche mit
     assert outside in [e["entity_id"] for e in got["extra_entities"]]
-    assert "unter 12" in rule["condition_text"] or "below 12" in rule["condition_text"]
+    text = magic.condition_text(hass, rule)
+    assert "unter 12" in text or "below 12" in text
     # eine einzelne Bedingung liefert ebenfalls einen Baum
     single = await magic_push.async_save_rule(_rule(device, temp, name="Einzeln"))
     await client.send_json({"id": 2, "type": f"{DOMAIN}/magic_list"})

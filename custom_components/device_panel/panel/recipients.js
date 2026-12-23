@@ -57,6 +57,8 @@ export class RecipientGroupsUi {
   // Die Liste kommt auf Abruf (nur Administratoren), nie mit den Daten für alle
   async load() {
     if (!this.host._hass || !this.admin) return;
+    const stamp = () => JSON.stringify([this.own, this.ha]);
+    const before = stamp();
     try {
       this._apply(await this.host._hass.callWS({ type: "device_panel/recipient_groups" }));
       this.error = "";
@@ -64,7 +66,9 @@ export class RecipientGroupsUi {
       this.error = this.h.errText(err);
     }
     this.loaded = true;
-    this._changed();
+    // Blosses Öffnen ändert nichts am Ziel: der Assistent lädt seine Auswahl nur neu, wenn sich die Gruppen geändert haben
+    this._changed(before !== stamp());
+    this.refreshMembers();
   }
 
   _apply(res) {
@@ -79,10 +83,10 @@ export class RecipientGroupsUi {
   }
 
   // Alles nachführen, was die Gruppen zeigt: das Kapitel in den Einstellungen, die Liste und im Einrichtungsassistenten die Auswahl des Ziels
-  _changed() {
+  _changed(targets = true) {
     if (this.host._settings && this.host.shadowRoot.querySelector("dialog.settings")?.open) this.host._renderSettings();
     this.renderList();
-    this.host._wizard?.refreshTargets?.();
+    if (targets) this.host._wizard?.refreshTargets?.();
   }
 
   // ----- Kapitel in den Einstellungen (Überwachung und Meldungen, ganz oben in "Allgemein") -----
@@ -231,6 +235,28 @@ export class RecipientGroupsUi {
     return "";
   }
 
+  // Auswahl und gewählte Mitglieder im offenen Formular nachführen (frisch geladene Dienste), ohne das Namensfeld oder eine offene Auswahl anzufassen
+  refreshMembers() {
+    const body = this.formDlg?.querySelector("[data-rg-fbody]");
+    if (!this.form || !body) return;
+    const select = body.querySelector('[data-rg="f-add"]');
+    if (select && select !== this.host.shadowRoot.activeElement) select.innerHTML = this.membersHtml().options;
+    const pills = body.querySelector(".rg-chosen");
+    if (pills) pills.innerHTML = this.membersHtml().pills;
+  }
+
+  membersHtml() {
+    const { escape, mdi } = this.h;
+    const f = this.form;
+    const chosen = new Set(f.members);
+    // Nur der lesbare Name (wie in den Marken); die Kennung steht im Tooltip und nur dann in Klammern, wenn zwei Dienste denselben Namen ergäben
+    const names = new Map();
+    for (const c of this.candidates) names.set(memberLabel(c), (names.get(memberLabel(c)) || 0) + 1);
+    const options = `<option value="">${escape(this.t("rgMemberAdd"))}</option>${this.candidates.filter((c) => !chosen.has(c)).map((c) => `<option value="${escape(c)}" title="${escape(c)}">${escape(names.get(memberLabel(c)) > 1 ? `${memberLabel(c)} (${c})` : memberLabel(c))}</option>`).join("")}`;
+    const pills = f.members.map((m) => `<span class="rg-pill x${this.candidates.includes(m) ? "" : " miss"}" title="${escape(this.candidates.includes(m) ? m : this.t("rgMissing", m))}">${escape(memberLabel(m))}<button type="button" class="rg-x" data-rg="rm" data-m="${escape(m)}" aria-label="${escape(this.t("rgRemoveMember", memberLabel(m)))}">${mdi("close", 12)}</button></span>`).join("");
+    return { options, pills };
+  }
+
   renderForm(force = false) {
     const dlg = this.formDlg;
     const f = this.form;
@@ -238,18 +264,13 @@ export class RecipientGroupsUi {
     const { escape, mdi } = this.h;
     const edit = Boolean(f.id);
     const slug = serviceName(f.name);
-    const chosen = new Set(f.members);
-    // Nur der lesbare Name (wie in den Marken); die Kennung steht im Tooltip und nur dann in Klammern, wenn zwei Dienste denselben Namen ergäben
-    const names = new Map();
-    for (const c of this.candidates) names.set(memberLabel(c), (names.get(memberLabel(c)) || 0) + 1);
-    const options = this.candidates.filter((c) => !chosen.has(c)).map((c) => `<option value="${escape(c)}" title="${escape(c)}">${escape(names.get(memberLabel(c)) > 1 ? `${memberLabel(c)} (${c})` : memberLabel(c))}</option>`).join("");
-    const pills = f.members.map((m) => `<span class="rg-pill x${this.candidates.includes(m) ? "" : " miss"}" title="${escape(this.candidates.includes(m) ? m : this.t("rgMissing", m))}">${escape(memberLabel(m))}<button type="button" class="rg-x" data-rg="rm" data-m="${escape(m)}" aria-label="${escape(this.t("rgRemoveMember", memberLabel(m)))}">${mdi("close", 12)}</button></span>`).join("");
+    const { options, pills } = this.membersHtml();
     const blocked = Boolean(this.problems(f)) || f.saving;
     const state = `<div class="rg-chap"><i></i>${escape(this.t("rgChapName"))}</div>
         <input class="rg-field" type="text" data-rg="f-name" maxlength="${this.nameMax * 2}" value="${escape(f.name)}"${edit ? " readonly" : ""} placeholder="${escape(this.t("rgNamePh"))}" autocomplete="off" aria-label="${escape(this.t("rgChapName"))}">
         <div class="rg-prev" data-rg-prev>${this.previewHtml(slug, edit)}</div>
         <div class="rg-chap"><i></i>${escape(this.t("rgChapMembers"))} <span class="rg-t2">${escape(this.t("rgMemberCount", f.members.length, this.maxMembers))}</span></div>
-        <label class="rg-sel"><select data-rg="f-add" aria-label="${escape(this.t("rgMemberAdd"))}"${f.members.length >= this.maxMembers ? " disabled" : ""}><option value="">${escape(this.t("rgMemberAdd"))}</option>${options}</select>${mdi("chevronDown", 18)}</label>
+        <label class="rg-sel"><select data-rg="f-add" aria-label="${escape(this.t("rgMemberAdd"))}"${f.members.length >= this.maxMembers ? " disabled" : ""}>${options}</select>${mdi("chevronDown", 18)}</label>
         <div class="rg-pills rg-chosen">${pills}</div>
         <p class="rg-hint">${escape(this.t("rgMemberHint"))}</p>
         <div class="opt-error" role="alert" data-rg-err>${escape(f.error)}</div>`;
@@ -307,7 +328,9 @@ export class RecipientGroupsUi {
     } catch (err) {
       f.saving = false;
       f.error = this.errorText(err);
-      this.renderForm();
+      // Formular inzwischen zu (oder ein anderes offen): der Fehler darf nicht untergehen
+      if (this.form === f) this.renderForm();
+      else this.host._toast(`${f.name.trim()}: ${f.error}`);
     }
   }
 

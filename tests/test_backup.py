@@ -341,7 +341,7 @@ async def test_panel_settings_roundtrip(hass: HomeAssistant, setup) -> None:  # 
 
 async def test_users_roundtrip(hass: HomeAssistant, setup) -> None:  # noqa: F811
     """Persönliche Einstellungen je Benutzer (2.197.0): sichern, ändern, wiederherstellen; unbekannter Benutzer wird übersprungen."""
-    from homeassistant.components.frontend.storage import async_user_store
+    from custom_components.device_panel.compat import user_store as async_user_store  # auch für ältere Versionen von Home Assistant
 
     anna = await hass.auth.async_create_user("Anna", group_ids=["system-users"])
     ben = await hass.auth.async_create_user("Ben", group_ids=["system-users"])
@@ -351,7 +351,6 @@ async def test_users_roundtrip(hass: HomeAssistant, setup) -> None:  # noqa: F81
     await store.async_set_item("core", {"default_panel": "device-panel"})  # gehört Home Assistant
     await store.async_set_item("device_panel_start", {"prev": "lovelace"})  # Zustand, keine Einstellung
 
-    assert "users" not in backup.DEFAULT_SECTIONS
     file = await backup.async_export(hass, ["users"])
     items = file["sections"]["users"]["items"]
     # Ben hat nichts und steht leer darin (für "Rückgängig"); Systembenutzer fehlen

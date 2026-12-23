@@ -23,6 +23,7 @@
  */
 
 const MODULE_VERSION = new URL(import.meta.url).search;
+const { Date } = await import(`./clock.js${MODULE_VERSION}`);
 const { triggerMethods, triggerDefaults, triggerFromRoutine, triggerPayload } = await import(`./routine-trigger.js${MODULE_VERSION}`);
 
 // Letzter Schritt (Name und Prüfung); die Seite "Optionen" (5) steht in steps() zwischen 1 und 2, nur wenn die Entität etwas kann
@@ -37,7 +38,6 @@ const BACK_PRESETS = [600, 1800, 3600, 10800];
 const UNITS = [60, 3600, 86400];
 const PREVIEW_DELAY_MS = 300;
 export const DOMAIN_EMOJI = { number: "🎚️", select: "🔽", switch: "🔌", light: "💡", fan: "🌀", cover: "🪟", lock: "🔒", valve: "🚿", siren: "🚨", humidifier: "💧", input_boolean: "🔘", climate: "🌡️", media_player: "🔊" };
-// Schnellwahl unter den Reglern (zusätzlich zu "Wie zuletzt")
 // Regler-Beschreibung vom Server auf brauchbare Zahlen bringen (seit 2.101.0): Eine Entität kann Unsinn melden (Text statt
 // Zahl, min grösser als max, Schritt 0). Der Regler fällt dann auf die üblichen Grenzen zurück, statt kaputt zu gehen.
 const SPEC_DEFAULTS = { percent: [0, 100, 1], number: [0, 100, 1], kelvin: [2000, 6500, 1], temperature: [7, 35, 0.5] };
@@ -62,6 +62,7 @@ function cleanSpec(spec) {
   return spec;
 }
 
+// Schnellwahl unter den Reglern (zusätzlich zu "Wie zuletzt")
 const QUICK = { brightness_pct: [25, 50, 100], percentage: [25, 50, 100], position: [0, 50, 100], volume_pct: [25, 50, 75] };
 // Farben zur Wahl: Name (Schlüssel rtCol_*), Anzeige, Wert für die Lampe
 const COLOURS = [
@@ -732,13 +733,8 @@ export class RoutineUi {
     };
   }
 
-  // Attribut für Aktionen: in den Einstellungen "data-set", im Fenster mit allen Routinen (all.dlg) "data-rta"
-  a(all, action) {
-    return all.dlg ? `data-rta="${action}"` : `data-set="${action}"`;
-  }
-
   allQuery(all) {
-    return String(all?.dlg ? all.query || "" : this.host._settings?.search?.routines || "").trim();
+    return String(all?.query || "").trim();
   }
 
   haystack(rt) {
@@ -811,12 +807,12 @@ export class RoutineUi {
     }
   }
 
-  // Schalter "Alle Routinen pausieren"; pausiert, steht darunter in Warnfarbe, dass nichts schaltet
   // Text der Warnung: mit "bis" nennt er den Zeitpunkt, an dem alles wieder läuft (seit 2.175.0)
   pausedNote(until) {
     return until > 0 ? this.t("rtPausedUntilNote", this.host._fmtTime(until, true, true)) : this.t("rtPausedNote");
   }
 
+  // Schalter "Alle Routinen pausieren"; pausiert, steht darunter in Warnfarbe, dass nichts schaltet
   pauseHtml(all) {
     const esc = (v) => this.esc(v);
     const t = (k, ...a) => this.t(k, ...a);
@@ -832,21 +828,21 @@ export class RoutineUi {
     const esc = (v) => this.esc(v);
     const t = (k, ...a) => this.t(k, ...a);
     // "Alle Routinen pausieren" ganz oben (seit 2.79.0, Spiegel der Einstellung "Routinen"): gilt sofort, ohne "Speichern"
-    let html = all.dlg && typeof all.paused === "boolean" ? this.pauseHtml(all) : "";
-    html += `<p class="mg-note">${esc(t(all.dlg ? "rtAllDlgIntro" : "rtAllIntro"))}</p>`;
+    let html = typeof all.paused === "boolean" ? this.pauseHtml(all) : "";
+    html += `<p class="mg-note">${esc(t("rtAllDlgIntro"))}</p>`;
     if (all.flash) html += `<div class="mg-flash" role="status">${esc(all.flash)}</div>`;
     if (all.error && !all.routines) {
-      return `${html}<div class="dlg-error">${esc(t("rtLoadError", all.error))}</div><button type="button" class="qbtn" ${this.a(all, "routine-reload")}>${esc(t("rtRetry"))}</button>`;
+      return `${html}<div class="dlg-error">${esc(t("rtLoadError", all.error))}</div><button type="button" class="qbtn" data-rta="routine-reload">${esc(t("rtRetry"))}</button>`;
     }
     if (all.err) html += `<div class="dlg-error">${esc(all.err)}</div>`;
     if (!all.routines) return `${html}<p class="mg-note">${esc(t("rtLoading"))}</p>`;
     if (!all.routines.length) return `${html}<p class="mg-empty">${esc(t("rtAllEmpty"))}</p>`;
-    const q = all.dlg ? String(all.query || "") : String(this.host._settings?.search?.routines || "");
+    const q = String(all.query || "");
     const ph = t("listSearch");
-    html += `<label class="list-search" data-for="routines">${this.h.mdi("search", 18)}<input type="search" data-lsearch="routines" value="${esc(q)}" placeholder="${esc(ph)}" aria-label="${esc(ph)}" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false"><span class="n"></span>${this.host._fieldClearHtml(all.dlg ? "data-rta-clear" : "data-lclear", "routines", q)}</label>`;
+    html += `<label class="list-search" data-for="routines">${this.h.mdi("search", 18)}<input type="search" data-lsearch="routines" value="${esc(q)}" placeholder="${esc(ph)}" aria-label="${esc(ph)}" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false"><span class="n"></span>${this.host._fieldClearHtml("data-rta-clear", "routines", q)}</label>`;
     const c = this.allCounts(all.routines);
     // Reiter mit Herz (seit 2.26.0): nur, solange es eine Lieblings-Routine gibt; das Fenster öffnet dann auf diesem Reiter
-    if (all.dlg && !all.tabInit) {
+    if (!all.tabInit) {
       all.tabInit = true;
       if (c.fav) all.filter = "fav";
     }
@@ -854,7 +850,7 @@ export class RoutineUi {
     const filter = all.filter || "all";
     const tabs = [["all", "rtFilterAll"], ["on", "rtFilterOn"], ["off", "rtFilterOff"], ["running", "rtFilterRunning"], ...(c.fav ? [["fav", "rtFilterFav"]] : [])];
     html += `<div class="sub-tabs mg-tabs mg-filter" role="tablist">${tabs
-      .map(([k, label]) => `<button type="button" role="tab" class="sub-tab two${k === filter ? " on" : ""}${k === "fav" ? " fav" : ""}" ${this.a(all, "routine-filter")} data-v="${k}" aria-selected="${k === filter}"${k === "fav" ? ` aria-label="${esc(t(label))}"` : ""}><span class="tab-l">${k === "fav" ? this.h.mdi("heart", 16) : esc(t(label))}</span> <span class="tab-s">${c[k]}</span></button>`)
+      .map(([k, label]) => `<button type="button" role="tab" class="sub-tab two${k === filter ? " on" : ""}${k === "fav" ? " fav" : ""}" data-rta="routine-filter" data-v="${k}" aria-selected="${k === filter}"${k === "fav" ? ` aria-label="${esc(t(label))}"` : ""}><span class="tab-l">${k === "fav" ? this.h.mdi("heart", 16) : esc(t(label))}</span> <span class="tab-s">${c[k]}</span></button>`)
       .join("")}</div>`;
     return `${html}<div data-rt-all-zone data-q="${esc(q)}">${this.overviewListHtml(all, devices)}</div>`;
   }
@@ -868,7 +864,7 @@ export class RoutineUi {
     all.shown = { n, total: all.routines.length, filtering: this.isFiltering(all) };
     if (!n) return `<p class="mg-note mg-none">${esc(t("listSearchNone"))}</p>`;
     const anyOpen = items.some(({ rt }) => this.isOpen(all, rt.id, n));
-    let html = `<div class="mg-allcount"><span class="mg-count">${esc(t("rtAllCount", n))}</span><button type="button" class="linkbtn" ${this.a(all, "routine-fold-all")}>${esc(t(anyOpen ? "rtFoldAll" : "rtUnfoldAll"))}</button></div>`;
+    let html = `<div class="mg-allcount"><span class="mg-count">${esc(t("rtAllCount", n))}</span><button type="button" class="linkbtn" data-rta="routine-fold-all">${esc(t(anyOpen ? "rtFoldAll" : "rtUnfoldAll"))}</button></div>`;
     for (const { rt, g } of items) {
       const open = this.isOpen(all, rt.id, n);
       const multi = (rt.targets || []).length > 1;
@@ -876,7 +872,7 @@ export class RoutineUi {
       const sub = open
         ? [esc(g.name), g.holder ? "" : [g.dev?.area, g.dev?.integration?.name].filter(Boolean).map(esc).join(" · "), g.holder ? "" : `<span class="mg-dopen" data-rta-open data-device="${esc(g.id)}" role="link">${esc(t("rtAllOpenDevice"))} ›</span>`].filter(Boolean).join(" · ")
         : [multi ? esc(t("rtTgSwitches", rt.targets.length)) : "", this.nextHtml(rt)].filter(Boolean).join(" · ");
-      html += `<div class="mg-dcard${open ? "" : " closed"}"><div class="mg-dwrap"><button type="button" class="mg-dhead" ${this.a(all, "routine-fold-dev")} data-id="${esc(rt.id)}" aria-expanded="${open}">
+      html += `<div class="mg-dcard${open ? "" : " closed"}"><div class="mg-dwrap"><button type="button" class="mg-dhead" data-rta="routine-fold-dev" data-id="${esc(rt.id)}" aria-expanded="${open}">
         <span class="mg-devic emo" aria-hidden="true">${routineEmoji(rt.domain)}</span>
         <span class="mg-t"><b>${esc(rt.name)}</b>${sub ? `<small class="${open ? "" : "mg-dsum"}">${sub}</small>` : ""}</span>${open ? "" : `<span class="mg-dslot" aria-hidden="true"></span>`}${this.chevHtml(open)}</button>${open ? "" : `<span class="mg-dsw">${this.switchHtml(rt, all)}</span>`}</div>`;
       if (open) html += this.overviewCardHtml(rt, all, g.id, true);
@@ -903,7 +899,7 @@ export class RoutineUi {
   switchHtml(rt, all) {
     // Reiter des Geräts (seit 2.174.0): derselbe Schalter wie in der aufgeklappten Karte (data-rt="toggle")
     if (all?.rt) return `<label class="switch"><input type="checkbox" data-rt="toggle" data-id="${this.esc(rt.id)}"${rt.enabled ? " checked" : ""} aria-label="${this.esc(rt.name)}"><span></span></label>`;
-    return `<label class="switch"><input type="checkbox" ${this.a(all, "routine-toggle")} data-id="${this.esc(rt.id)}"${rt.enabled ? " checked" : ""} aria-label="${this.esc(rt.name)}"><span></span></label>`;
+    return `<label class="switch"><input type="checkbox" data-rta="routine-toggle" data-id="${this.esc(rt.id)}"${rt.enabled ? " checked" : ""} aria-label="${this.esc(rt.name)}"><span></span></label>`;
   }
 
   overviewCardHtml(rt, all, here, nameInHead = false) {
@@ -913,17 +909,17 @@ export class RoutineUi {
     const sw = this.switchHtml(rt, all);
     const acts = confirming
       ? ""
-      : `<div class="mg-acts"><button type="button" class="linkbtn" ${this.a(all, "routine-edit")} data-device="${esc(rt.device_id)}" data-id="${esc(rt.id)}">${esc(t("rtActEdit"))}</button>
-        <button type="button" class="linkbtn" ${this.a(all, "routine-run")} data-id="${esc(rt.id)}"${(all.dlg ? all.busy : this.ui.busy) === rt.id ? " disabled" : ""}>${esc(t("rtActRun"))}</button>
+      : `<div class="mg-acts"><button type="button" class="linkbtn" data-rta="routine-edit" data-device="${esc(rt.device_id)}" data-id="${esc(rt.id)}">${esc(t("rtActEdit"))}</button>
+        <button type="button" class="linkbtn" data-rta="routine-run" data-id="${esc(rt.id)}"${all.busy === rt.id ? " disabled" : ""}>${esc(t("rtActRun"))}</button>
         <button type="button" class="linkbtn" data-proto="routine" data-id="${esc(rt.id)}" data-device="${esc(rt.device_id)}" data-name="${esc(rt.name)}">${esc(t("prAct"))}</button>
-        <button type="button" class="linkbtn danger" ${this.a(all, "routine-delete")} data-id="${esc(rt.id)}">${esc(t("rtActDelete"))}</button>
-        <button type="button" class="linkbtn fav${this.isStar(rt.id) ? " on" : ""}" ${this.a(all, "routine-star")} data-id="${esc(rt.id)}" aria-pressed="${this.isStar(rt.id)}" title="${esc(t(this.isStar(rt.id) ? "rtFavRemove" : "rtFavAdd"))}" aria-label="${esc(t(this.isStar(rt.id) ? "rtFavRemove" : "rtFavAdd"))}">${this.h.mdi(this.isStar(rt.id) ? "heart" : "heartOutline", 20)}</button></div>`;
+        <button type="button" class="linkbtn danger" data-rta="routine-delete" data-id="${esc(rt.id)}">${esc(t("rtActDelete"))}</button>
+        <button type="button" class="linkbtn fav${this.isStar(rt.id) ? " on" : ""}" data-rta="routine-star" data-id="${esc(rt.id)}" aria-pressed="${this.isStar(rt.id)}" title="${esc(t(this.isStar(rt.id) ? "rtFavRemove" : "rtFavAdd"))}" aria-label="${esc(t(this.isStar(rt.id) ? "rtFavRemove" : "rtFavAdd"))}">${this.h.mdi(this.isStar(rt.id) ? "heart" : "heartOutline", 20)}</button></div>`;
     const confirm = confirming
       ? `<div class="mg-confirm"><b>${esc(t("rtDeleteAsk", rt.name))}</b><small>${esc(t("rtDeleteNote"))}</small>
-          <div class="mg-btns small"><button type="button" class="dlg-btn" ${this.a(all, "routine-delete-no")}>${this.h.mdi("close", 18)}${esc(t("rtCancel"))}</button><button type="button" class="dlg-btn danger" ${this.a(all, "routine-delete-yes")} data-id="${esc(rt.id)}">${this.h.mdi("trash", 18)}${esc(t("rtDeleteYes"))}</button></div></div>`
+          <div class="mg-btns small"><button type="button" class="dlg-btn" data-rta="routine-delete-no">${this.h.mdi("close", 18)}${esc(t("rtCancel"))}</button><button type="button" class="dlg-btn danger" data-rta="routine-delete-yes" data-id="${esc(rt.id)}">${this.h.mdi("trash", 18)}${esc(t("rtDeleteYes"))}</button></div></div>`
       : "";
     // Ergebnis von "Ausführen" im Fenster mit allen Routinen (seit 2.74.0): direkt in der Karte, oben in einer langen Liste sähe man es nicht
-    const ran = all.dlg && all.ran?.id === rt.id ? `<div class="${all.ran.ok ? "mg-flash" : "dlg-error"} rt-ran" role="status" data-rt-ran>${esc(all.ran.text)}</div>` : "";
+    const ran = all.ran?.id === rt.id ? `<div class="${all.ran.ok ? "mg-flash" : "dlg-error"} rt-ran" role="status" data-rt-ran>${esc(all.ran.text)}</div>` : "";
     const status = this.statusHtml(rt);
     // Wartet auf das Zurückschalten: wann, steht in der Zeile (Reiter "Läuft", seit 2.26.0)
     const backWord = rt.reverting && rt.revert_local && canBack(rt.action) ? (rt.action === "set" ? t("rtRestoreWord") : this.t(`rtRes_${resKey(rt.domain, opposite(rt.action))}`)) : "";
@@ -1063,6 +1059,7 @@ export class RoutineUi {
       delay_s: rt.delay_s || 1800,
       delayOwn: delayPreset || !rt.delay_s ? { text: "", unit: 60 } : delay,
       date: rt.date || "",
+      dateOn: Boolean(rt.date),
       time: rt.time || "06:30",
       repeat: rt.repeat || "daily",
       weekdays: rt.weekdays?.length ? [...rt.weekdays] : [0, 1, 2, 3, 4],
@@ -1244,12 +1241,12 @@ export class RoutineUi {
     return `<button type="button" class="mg-add" data-rt="tg-add"${this.canNext(1) ? "" : " disabled"}>${this.h.mdi("plus", 18)}${this.esc(this.t("rtTgAdd"))}</button><p class="mg-hint">${this.esc(this.t("rtTgHint", n, MAX_TARGETS))}</p>`;
   }
 
-  // Der Entwurf als Angaben für den Server; jedes Ziel mit eigener Aktion, Optionen und "Danach"
   tgBackMode(x) {
     const d = this.wiz.draft;
     return d.backKind !== "none" ? (x.action === "set" ? "restore" : x.back_mode || "opposite") : "opposite";
   }
 
+  // Der Entwurf als Angaben für den Server; jedes Ziel mit eigener Aktion, Optionen und "Danach"
   payload() {
     const d = this.wiz.draft;
     const [first, ...more] = this.targets();
@@ -1560,7 +1557,8 @@ export class RoutineUi {
       if (!/^\d{2}:\d{2}$/.test(d.time || "") && d.kind !== "countdown") return false;
       if (d.kind === "countdown") return !this.delayError();
       // Datum darf fehlen: dann gilt das nächste Eintreffen der Uhrzeit (seit 2.22.0)
-      if (d.kind === "once") return !this.wiz.pvError;
+      // Schalter "Bestimmtes Datum" an, aber kein Datum: nicht still auf "nächstes Eintreffen" ausweichen
+      if (d.kind === "once") return !this.wiz.pvError && !(d.dateOn && !d.date);
       if (d.repeat === "weekly") return d.weekdays.length > 0;
       if (d.repeat === "monthly") return Number.isInteger(d.mday) && d.mday >= -1 && d.mday !== 0 && d.mday <= 31;
       return true;
@@ -2056,12 +2054,12 @@ export class RoutineUi {
         <p class="mg-hint">${esc(t("rtCountdownNote"))}</p>`;
     } else if (d.kind === "once") {
       // Schalter "Bestimmtes Datum" (aus = nächstes Eintreffen der Uhrzeit, an = Datum, zuerst morgen)
-      html += `<div class="mg-optrow"><div>${esc(t("rtDateSwitch"))}</div><label class="switch"><input type="checkbox" data-rt="date-on"${d.date ? " checked" : ""} aria-label="${esc(t("rtDateSwitch"))}"><span></span></label></div>${
-        d.date ? `<input class="mg-input rt-datein" type="date" data-rt="date" value="${esc(d.date)}" min="${esc(this.data.today || "")}" aria-label="${esc(t("rtDate"))}">` : ""
+      html += `<div class="mg-optrow"><div>${esc(t("rtDateSwitch"))}</div><label class="switch"><input type="checkbox" data-rt="date-on"${d.dateOn ? " checked" : ""} aria-label="${esc(t("rtDateSwitch"))}"><span></span></label></div>${
+        d.dateOn ? `<input class="mg-input rt-datein" type="date" data-rt="date" value="${esc(d.date)}" min="${esc(this.data.today || "")}" aria-label="${esc(t("rtDate"))}">` : ""
       }
         <div class="mg-k">${esc(t("rtTime"))}</div>
         <input class="mg-input rt-timein" type="time" data-rt="time" value="${esc(d.time)}" aria-label="${esc(t("rtTime"))}">
-        <p class="mg-hint">${esc(t(d.date ? "rtOnceNote" : "rtOnceNoteNoDate"))}</p>`;
+        <p class="mg-hint">${esc(t(d.dateOn ? "rtOnceNote" : "rtOnceNoteNoDate"))}</p>`;
     } else {
       html += `<div class="mg-k">${esc(t("rtTime"))}</div>
         <input class="mg-input rt-timein" type="time" data-rt="time" value="${esc(d.time)}" aria-label="${esc(t("rtTime"))}">
@@ -2654,6 +2652,7 @@ export class RoutineUi {
         this.requestPreview();
         break;
       case "date-on":
+        d.dateOn = el.checked;
         d.date = el.checked ? this.tomorrow() : "";
         this.paint();
         this.syncNav();

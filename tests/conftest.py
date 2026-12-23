@@ -21,6 +21,15 @@ pytest_plugins = "pytest_homeassistant_custom_component"
 GITHUB: dict[str, tuple[Any, str | None]] = {}
 
 
+@pytest.fixture
+def expected_lingering_timers() -> bool:
+    """
+    Die Tests entladen die Integration am Schluss nicht; ihre Zeitgeber (Debug-Modus 48 Stunden, Beobachtung eines Updates) laufen dann noch. Die
+    Test-Bibliothek von Home Assistant 2024.12 zählt das als Fehler, neuere nur als Warnung.
+    """
+    return True
+
+
 @pytest.fixture(autouse=True)
 def isolated_push_icons(tmp_path, monkeypatch):
     """

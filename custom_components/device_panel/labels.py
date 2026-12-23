@@ -5,7 +5,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
-_MAC_RE = re.compile(r"\s*\(?\b[0-9A-Fa-f]{2}(?:[:-][0-9A-Fa-f]{2}){5}\b\)?")
+# (?<!\s): nur am Anfang einer Folge von Leerzeichen beginnen, sonst dauerte die Suche bei tausenden hintereinander Sekunden
+_MAC_RE = re.compile(r"(?<!\s)\s*\(?\b[0-9A-Fa-f]{2}(?:[:-][0-9A-Fa-f]{2}){5}\b\)?")
 # Adresse in einem Fehlertext: der Rechnername bleibt, Pfad und Parameter (dort stehen Token) und ein Benutzerteil fallen weg
 _URL_RE = re.compile(r"\b([a-z][a-z0-9+.-]{1,20}://)(?:[^\s/@'\"<>]*@)?([^\s/?#'\"<>)]+)[^\s'\"<>)]*", re.IGNORECASE)
 _PATH_RE = re.compile(r"\b(url|path): ?/[^\s'\"<>)]*", re.IGNORECASE)

@@ -454,7 +454,7 @@ def connection_map(value: Any) -> dict[str, str]:
     for domain, kind in value.items():
         kind = kind.strip().lower() if isinstance(kind, str) else kind
         if not isinstance(domain, str) or not _DOMAIN_RE.match(domain) or kind not in CONNECTION_MANUAL:
-            raise vol.Invalid("Integration → Verbindungsart erwartet (zigbee, thread, zwave, matter, ble, wifi, ethernet, network, cloud)")
+            raise vol.Invalid("Integration → Verbindungsart erwartet (zigbee, thread, zwave, matter, ble, wifi, ethernet, network, cloud, usb)")
         out[domain] = kind
     return dict(sorted(out.items()))
 

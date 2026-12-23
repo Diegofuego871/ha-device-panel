@@ -106,6 +106,8 @@ async def test_areas_and_floors_in_order(hass: HomeAssistant, setup, hass_ws_cli
     eg = floors.async_create("Erdgeschoss", level=0)
     og = floors.async_create("Obergeschoss", level=1)
     areas = ar.async_get(hass)
+    if not hasattr(areas, "async_reorder"):
+        pytest.skip("Eigene Reihenfolge der Bereiche gibt es in dieser Version von Home Assistant nicht")
     bad = areas.async_create("Bad", floor_id=og.floor_id)
     kueche = areas.async_create("Küche", floor_id=eg.floor_id)
     garten = areas.async_create("Garten")

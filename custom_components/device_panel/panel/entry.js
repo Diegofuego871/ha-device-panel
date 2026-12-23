@@ -14,9 +14,7 @@ style.textContent = `
   device-panel { height: 100%; }
 `;
 document.head.appendChild(style);
-const { watchTheme } = await import(`./frame.js${V}`);
-watchTheme(window);
-
 // Merkmal für das Panel: eigener Menüknopf und eigene Abstände (im iframe-Panel macht das Home Assistant)
 globalThis.__dpOwnHead = true;
-await import(`./device-panel.js${V}`);
+// Beide zugleich anfordern: nacheinander kostete das erste Öffnen einen Weg zum Server mehr
+await Promise.all([import(`./frame.js${V}`).then(({ watchTheme }) => watchTheme(window)), import(`./device-panel.js${V}`)]);

@@ -39,11 +39,12 @@ export class UpdApp {
     if (!dlg.open) {
       this.ui = { view: "list", step: "list", filter: "all", sel: new Set(), backup: true, restartAfter: false, busy: false, loaded: false };
       this.error = "";
+      this.actError = "";
       this.frame();
       if (typeof dlg.showModal === "function") dlg.showModal();
       else dlg.setAttribute("open", "");
     }
-    await this.load(true);
+    await this.load();
     // Vor der Antwort geschlossen: kein Takt für ein Fenster, das niemand sieht
     if (!this.dlg?.open) return;
     window.clearInterval(this._timer);
@@ -120,9 +121,12 @@ export class UpdApp {
 
   // --- Daten -----------------------------------------------------------------
 
-  async load(first = false) {
+  async load() {
+    // Ein Start zwischen Frage und Antwort überholt diese Antwort: sie zeigte noch die Warteschlange von vorher
+    const seq = (this._seq = (this._seq || 0) + 1);
     try {
       const res = await this.host._hass.callWS({ type: "device_panel/updates_list" });
+      if (seq !== this._seq) return;
       this.data = res;
       this.host._updCount = res.available.length;
       // Der Neustart-Hinweis gilt auch für den Launcher und die Punkte in der Kopfzeile (seit 2.258.0): nicht erst mit dem nächsten Abruf der Liste
@@ -131,8 +135,8 @@ export class UpdApp {
       this.host._apps?.paintDots?.();
       this.error = "";
       const active = res.queue.some((q) => q.status === "waiting" || q.status === "running");
-      if (first && !this.ui.loaded) {
-        // Beim ersten Öffnen: läuft schon etwas, gleich den Stand zeigen; sonst alles vorwählen
+      if (!this.ui.loaded) {
+        // Bei der ersten Antwort (auch wenn der erste Versuch scheiterte): läuft schon etwas, gleich den Stand zeigen; sonst alles vorwählen
         this.ui.view = active ? "run" : "list";
         this.ui.sel = new Set(res.available.filter((u) => !u.restart).map((u) => u.entity_id));
       }
@@ -141,6 +145,7 @@ export class UpdApp {
       const open = new Set(res.available.map((u) => u.entity_id));
       for (const id of [...this.ui.sel]) if (!open.has(id)) this.ui.sel.delete(id);
     } catch (err) {
+      if (seq !== this._seq) return;
       // Verbindung weg (Home Assistant startet gerade neu, Handy im Ruhezustand): kein Fehlerbild, der nächste Takt holt den Stand neu (seit 2.213.0).
       // Vorher stand nach einem Neustart aus diesem Fenster eine rote Zeile "result".
       if (!this.h.isConnectionError?.(err)) this.error = this.h.errText(err);
@@ -271,15 +276,17 @@ export class UpdApp {
     this.render();
     try {
       const res = await this.host._hass.callWS({ type: "device_panel/updates_start", entity_ids: ids, backup: this.ui.backup && this.backupPossible(ids), restart_after: this.restartOption(ids) && this.ui.restartAfter });
+      this._seq = (this._seq || 0) + 1;
       this.data.queue = res.queue;
       this.data.restart_after = Boolean(res.restart_after);
       // Der Schalter gilt nur für diesen Start und steht danach wieder auf aus
       this.ui.restartAfter = false;
       this.ui.view = "run";
       this.ui.step = "list";
-      this.error = "";
+      this.actError = "";
     } catch (err) {
-      this.error = this.h.errText(err);
+      // Bleibt bis zum nächsten Start stehen: der Takt lädt alle paar Sekunden erfolgreich und leerte den Fehler sonst
+      this.actError = this.h.errText(err);
       this.ui.step = "list";
     }
     this.ui.busy = false;
@@ -355,7 +362,7 @@ export class UpdApp {
       cb.innerHTML = this.ui.checking ? `<span class="ap-spin">${this.h.mdi("reset", 18)}</span>` : this.h.mdi(this.ui.checkState === "ok" ? "check" : this.ui.checkState === "err" ? "close" : "reset", 18);
     }
     const closeBtn = (cls = "") => `<button type="button" class="dlg-btn${cls}" data-ua="close">${this.h.mdi("close", 18)}${escape(t("close"))}</button>`;
-    const err = this.error ? `<div class="dlg-error">${escape(this.error)}</div>` : "";
+    const err = [this.actError, this.error].filter(Boolean).map((x) => `<div class="dlg-error">${escape(x)}</div>`).join("");
     const rst = this.restartHtml();
     if (!this.ui.loaded) {
       sub.textContent = "";
