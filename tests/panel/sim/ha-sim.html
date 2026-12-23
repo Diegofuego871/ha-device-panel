@@ -2624,7 +2624,9 @@
     const KEYS = new Set(["name", "name_by_user", "names", "area", "area_name", "model", "manufacturer", "integration_name", "title", "friendly_name", "label",
       "sw_version", "hw_version", "via", "via_name", "original_name", "entity_name", "device_name", "text", "message", "summary", "notes", "floor", "floor_name",
       "hub", "hub_name", "network", "network_name", "role", "detail", "reason", "what", "old", "new", "device", "assessment", "answer", "question", "release_notes",
-      "body", "note", "description", "unit", "unit_of_measurement", "source", "error", "status_text", "latest_version", "installed_version", "version"]);
+      "body", "note", "description", "unit", "unit_of_measurement", "source", "error", "status_text", "latest_version", "installed_version", "version",
+      // Batterietyp (Battery Notes, Bibliothek, eigene Angabe) und Felder aus den Zuständen von Home Assistant
+      "battery_type", "battery_type_bn", "battery_type_lib", "battery_type_setting", "release_summary", "release_url", "entity_picture"]);
     const poison = (v, k) => {
       if (Array.isArray(v)) return v.map((x) => poison(x, k));
       if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([kk, vv]) => [kk, poison(vv, kk)]));
@@ -2634,7 +2636,14 @@
     window.__xssHit = (el) => { window.__xssHits++; const ctx = el && el.parentElement ? el.parentElement.outerHTML.slice(0, 600) : ""; fetch("/__xss", { method: "POST", body: ctx }).catch(() => {}); };
     const ha = document.querySelector("home-assistant").hass;
     const orig = ha.callWS;
-    ha.callWS = async (msg) => poison(await orig(msg), "");
+    ha.callWS = async (msg) => {
+      const res = await orig(msg);
+      // Bei der Suche in der Bibliothek ist "type" der Batterietyp (sonst eine Art, an der das Panel Entscheide festmacht)
+      if (msg.type === "device_panel/battery_library_search") for (const item of res.items || []) item.battery_type = item.type = `${item.type}${P}`;
+      return poison(res, "");
+    };
+    // Auch, was das Panel direkt aus hass.states und hass.entities liest (Updates, Hersteller-Texte): dort kommt nichts über callWS
+    for (const table of [ha.states, ha.entities]) for (const key of Object.keys(table || {})) table[key] = poison(table[key], "");
   }
   // Eigenes Panel wie ab Home Assistant 2026.9 (2.259.0, panel_custom mit embed_iframe und handle_safe_area): kein Kopf von Home Assistant, ein leeres
   // iframe über die ganze Höhe, darin das Modul entry.js als <script type="module">, danach das Element mit hass, narrow, panel und route. Die Abstände

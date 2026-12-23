@@ -443,8 +443,9 @@ def test_panel_files_are_served_compressed(tmp_path) -> None:
     with patch.object(panel_files.tempfile, "mkdtemp", side_effect=OSError("voll")):
         (source / "a.js").write_text("neuer")
         assert panel_files.prepare(source, cache) == source
-    panel_files.restore(source, tmp_path / "weg")
-    assert (tmp_path / "weg" / "a.js").read_text() == "neuer"
+    # Entfernt und ohne Neustart wieder eingerichtet: derselbe Ordner, wieder komprimiert
+    panel_files.restore(source, cache / "weg")
+    assert (cache / "weg" / "a.js").read_text() == "neuer" and (cache / "weg" / "a.js.gz").is_file()
 
 
 async def test_panel_is_delivered_with_gzip(hass: HomeAssistant, setup, hass_client_no_auth) -> None:  # noqa: F811

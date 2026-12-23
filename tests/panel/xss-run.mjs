@@ -12,6 +12,8 @@ const dir = fileURLToPath(new URL("./suites/", import.meta.url));
 const wanted = process.argv.slice(2);
 const suites = readdirSync(dir).filter((f) => f.endsWith("-e2e.mjs")).filter((f) => !wanted.length || wanted.some((w) => f.startsWith(w))).sort();
 const jobs = Math.max(1, Number(process.env.PANEL_JOBS) || 4);
+// Höchstdauer je Suite: manche warten vergeblich auf einen Text, den es vergiftet nicht gibt (geprüft ist bis dahin, was sie schon geöffnet haben)
+const LIMIT_MS = (Number(process.env.PANEL_XSS_LIMIT) || 240) * 1000;
 const server = await startServer(8950);
 const bySuite = {};
 let next = 0;
@@ -19,15 +21,16 @@ async function worker() {
   while (next < suites.length) {
     const suite = suites[next++];
     const before = xssHits.length;
+    const begin = Date.now();
     await new Promise((ok) => {
       const c = spawn(process.execPath, [dir + suite], { stdio: "ignore", env: process.env });
-      const timer = setTimeout(() => c.kill(), 240000);
+      const timer = setTimeout(() => c.kill(), LIMIT_MS);
       c.on("close", () => { clearTimeout(timer); ok(); });
     });
     await new Promise((r) => setTimeout(r, 300));
     const n = xssHits.length - before;
     if (jobs === 1 && n) bySuite[suite] = n;
-    console.log(`${n && jobs === 1 ? "✗" : "·"} ${suite}${jobs === 1 ? `: ${n} Treffer` : ""}`);
+    console.log(`${n && jobs === 1 ? "✗" : "·"} ${suite}${jobs === 1 ? `: ${n} Treffer` : ""} (${Math.round((Date.now() - begin) / 1000)} s)`);
   }
 }
 await Promise.all(Array.from({ length: Math.min(jobs, suites.length) }, worker));

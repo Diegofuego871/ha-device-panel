@@ -12,13 +12,13 @@ const check = (l, c, i = "") => { ok &&= !!c; console.log(`${c ? "PASS" : "FAIL"
 const R = `document.querySelector("device-panel").shadowRoot`;
 const TEXT = {
   de: {
-    title: "Empfang", ranges: ["24 Std.", "7 Tage", "30 Tage", "3 Monate", "6 Monate", "12 Monate"], weak: "Schwach unter LQI 60", weakOwn: "Schwach unter -85 dBm", log: "Vom Panel aufgezeichnet, seit ",
+    title: "Empfang", ranges: ["24 Std.", "7 Tage", "30 Tage", "3 Monate", "6 Monate", "12 Monate"], weak: "Schwach unter LQI 61", weakOwn: "Schwach unter -85 dBm", log: "Vom Panel aufgezeichnet, seit ",
     notRec: "Der Recorder zeichnet den Sensor nicht auf (in seiner Konfiguration ausgeschlossen), deshalb zeichnet ihn das Panel selbst auf.", soon: "Erste Werte nach wenigen Minuten.", steady: "Wert unverändert seit ",
     hist: "Aus dem Verlauf des Recorders (Sensor des Geräts).", stats: "Aus dem Recorder (Langzeitstatistik", empty: "Das Panel zeichnet den Empfang", none: "Für den Empfang dieses Geräts",
     facts: /^MedianLQI \d+\|SchlechtesterLQI \d+\|BesterLQI \d+$/, legend: "Median|Spanne schlechtester bis bester Wert", noData: "Keine Daten für diesen Zeitraum.",
   },
   en: {
-    title: "Signal", ranges: ["24 h", "7 days", "30 days", "3 months", "6 months", "12 months"], weak: "Weak below LQI 60", weakOwn: "Weak below -85 dBm", log: "Recorded by the panel since ",
+    title: "Signal", ranges: ["24 h", "7 days", "30 days", "3 months", "6 months", "12 months"], weak: "Weak below LQI 61", weakOwn: "Weak below -85 dBm", log: "Recorded by the panel since ",
     notRec: "The recorder does not record the sensor (excluded in its configuration), so the panel records it itself.", soon: "First values after a few minutes.", steady: "Value unchanged since ",
     hist: "From the recorder history (sensor of the device).", stats: "From the recorder (long-term statistics", empty: "The panel records the signal", none: "There is no history for the signal",
     facts: /^MedianLQI \d+\|WorstLQI \d+\|BestLQI \d+$/, legend: "Median|Range from worst to best value", noData: "No data for this period.",

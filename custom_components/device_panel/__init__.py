@@ -504,7 +504,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     for key in (push_icon.STORE_KEY, AVAILABILITY_STORE_KEY, ALIVE_STORE_KEY, SIGNAL_RECENT_STORE_KEY, SILENCE_STORE_KEY, NET_PEAKS_STORE_KEY, DEVICES_STORE_KEY, NOTIFY_STORE_KEY, BATTERY_STORE_KEY, NEW_STORE_KEY, UPDATES_STORE_KEY, CHARGE_STORE_KEY, SIGNAL_STORE_KEY, MAGIC_STORE_KEY, RECIPIENT_GROUPS_STORE_KEY, ROUTINES_STORE_KEY, AI_MEMORY_STORE_KEY, SUMMARY_STORE_KEY, PUSH_STORE_KEY, HEALTHCHECK_STORE_KEY, HEALTHLOG_STORE_KEY, QUIET_STORE_KEY, BACKUP_ALERT_STORE_KEY, update_check.PANEL_STORE_KEY):
         await Store(hass, STORAGE_VERSION, key).async_remove()
     # Komprimierte Panel-Dateien (seit 2.268.0)
-    await hass.async_add_executor_job(lambda: shutil.rmtree(hass.config.path(".cache", DOMAIN), ignore_errors=True))
+    await hass.async_add_executor_job(lambda: shutil.rmtree(_panel_cache(hass), ignore_errors=True))
     # Gespeicherte Bibliothek der Batterietypen (seit 2.264.0)
     await Store(hass, battery_library.STORE_VERSION, battery_library.STORE_KEY).async_remove()
     # Heruntergeladene Icons der Meldungen; der statische Pfad bleibt bis zum
@@ -588,6 +588,11 @@ async def _async_register_push_icons(hass: HomeAssistant) -> None:
     hass.data[DATA_PUSH_ICONS] = {"dir": folder, "lock": asyncio.Lock(), "missing": {}, "secret": secret}
 
 
+def _panel_cache(hass: HomeAssistant) -> Path:
+    """Ordner der komprimierten Panel-Dateien (panel_files.py)."""
+    return Path(hass.config.path(".cache", DOMAIN))
+
+
 def _register_cards(hass: HomeAssistant) -> None:
     """Dashboard-Karten anmelden (seit 2.216.0): HA bindet das Modul beim Laden der Seite ein, dann erscheinen die Karten im Auswahldialog.
 
@@ -624,7 +629,7 @@ async def _async_register_panel(hass: HomeAssistant) -> None:
         _LOGGER.warning("%s fehlt, Panel wird nicht registriert", PANEL_HTML_FILE)
         return
     # Der Pfad gilt, bis Home Assistant neu startet: nach einem Reload nicht nochmals vorbereiten (das räumte den benutzten Ordner weg)
-    cache = Path(hass.config.path(".cache", DOMAIN, "panel"))
+    cache = _panel_cache(hass)
     if (served := hass.data.get(DATA_PANEL_FILES)) is not None:
         # Entfernt und ohne Neustart wieder eingerichtet: der angemeldete Ordner wurde gelöscht
         await hass.async_add_executor_job(panel_files.restore, panel_dir, served)

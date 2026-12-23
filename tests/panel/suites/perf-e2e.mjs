@@ -101,7 +101,7 @@ async function open(query = "", mobile = false) {
     for (let i = 0; i < 50 && !cards.every((c) => c.shadowRoot.querySelector(".kt")); i += 1) await new Promise((x) => setTimeout(x, 50));
     return { early, tiles: cards.map((c) => c.shadowRoot.querySelectorAll(".kt").length), shared: cards[0].shadowRoot.adoptedStyleSheets[0] === cards[1].shadowRoot.adoptedStyleSheets[0], styled: getComputedStyle(cards[0].shadowRoot.querySelector(".cgrid")).display, text: cards[1].shadowRoot.textContent.includes("Lampe") };
   });
-  check("Karten: mit Karte kommen Texte und Stile, einmal für alle", js(loaded) === js(["card.js", "strings.js", "styles.js"]) && js(two) === js({ early: [6, 3], tiles: [3, 1], shared: true, styled: "grid", text: true }), js([loaded, two]));
+  check("Karten: mit Karte kommen Texte und Stile, einmal für alle", js(loaded) === js(["card.js", "strings.js", "styles.js", "clock.js", "pulse.js"]) && js(two) === js({ early: [6, 3], tiles: [3, 1], shared: true, styled: "grid", text: true }), js([loaded, two]));
   check("Karten: keine Skriptfehler", errors.length === 0, errors.join(" | "));
   await ctx.close();
 }

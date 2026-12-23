@@ -14,7 +14,7 @@ Einstieg für jede neue Claude-Code-Session. Zuerst diese Datei lesen, dann
   - `panel/clock.js`: Klasse `Date`, die in der Zeitzone aus dem HA-Profil rechnet, dazu `clockOpts` (Zeitformat). Jedes Modul, das mit Ortszeit rechnet, holt sich `const { Date } = await import("./clock.js…")`; nie `globalThis.Date` für Anzeigen. Einstellung über `setClock(hass)`.
   - `panel/server-text.js`: englische Fassung der deutschen Servertexte (`vol.Invalid`), deutscher Text als Schlüssel. Ein neuer Text im Backend gehört dort hinein (Test in `test_translations.py`). `errText` übersetzt von selbst.
   - `panel/pulse.js`: Messpunkt des Pulses für Panel und Karte (`transform` in `cqw`/`cqh`).
-  - `panel_files.py`: Panel-Dateien komprimiert aus `.cache/device_panel/panel/<Hash>`; ausgeliefert wird bis zum Neustart derselbe Ordner. Änderungen an Dateien im Integrationsordner wirken darum erst nach einem Neustart von Home Assistant.
+  - `panel_files.py`: Panel-Dateien komprimiert aus `.cache/device_panel/<Hash>`; ausgeliefert wird bis zum Neustart derselbe Ordner. Änderungen an Dateien im Integrationsordner wirken darum erst nach einem Neustart von Home Assistant.
   - WS `set_devices_settings` (Assistent, viele Geräte auf einmal), `get_log` entfernt.
   - `labels.safe_error` für jeden Fehlertext fremder Dienste, der gespeichert oder angezeigt wird. Symbole der Meldungen mit HMAC im Namen (`device_panel.push_icons`).
   - Gescheitertes Einrichten räumt auf (`_async_teardown`).

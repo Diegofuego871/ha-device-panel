@@ -38,7 +38,7 @@ def expected_lingering_timers() -> bool:
 
 
 @pytest.fixture(autouse=True)
-def isolated_push_icons(tmp_path, monkeypatch):
+def isolated_push_icons(tmp_path, tmp_path_factory, monkeypatch):
     """
     Push-Icons je Test in einem eigenen Ordner. Sonst läge er im gemeinsamen Konfigurationsordner der Tests
     (.storage/device_panel_icons): Dateien aus einem Test wären im nächsten noch da, und gleichzeitige Läufe
@@ -47,6 +47,8 @@ def isolated_push_icons(tmp_path, monkeypatch):
     import custom_components.device_panel as integration  # noqa: PLC0415 - wie die Testmodule, nicht beim Sammeln
 
     monkeypatch.setattr(integration, "_icon_dir", lambda _hass: tmp_path / "push_icons")
+    # Komprimierte Panel-Dateien: ein Ordner je Testprozess (für jeden Test neu zu packen dauerte zu lange)
+    monkeypatch.setattr(integration, "_panel_cache", lambda _hass: tmp_path_factory.getbasetemp() / "panel_cache")
 
 
 @pytest.fixture(autouse=True)
